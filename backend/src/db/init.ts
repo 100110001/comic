@@ -2,12 +2,13 @@ import mysql from "mysql2/promise";
 import fs from "fs";
 import path from "path";
 import dotenv from "dotenv";
+import { parsePort } from "../utils/config-input";
 dotenv.config();
 
 export async function init() {
   const conn = await mysql.createConnection({
     host: process.env.DB_HOST ?? "localhost",
-    port: Number(process.env.DB_PORT ?? 3306),
+    port: parsePort(process.env.DB_PORT, "DB_PORT", 3306),
     user: process.env.DB_USER ?? "root",
     password: process.env.DB_PASSWORD,
     multipleStatements: true,

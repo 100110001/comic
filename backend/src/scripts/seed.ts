@@ -3,6 +3,7 @@ import dotenv from "dotenv";
 import { progress, done } from "../utils/progress";
 import type { Comic } from "./scan";
 import path from "node:path";
+import { parsePort } from "../utils/config-input";
 dotenv.config();
 
 const BATCH_SIZE = 200;
@@ -33,7 +34,7 @@ export async function seed(comics: Comic[], root?: string) {
   const total = comics.length;
   const conn = await mysql.createConnection({
     host: process.env.DB_HOST ?? "localhost",
-    port: Number(process.env.DB_PORT ?? 3306),
+    port: parsePort(process.env.DB_PORT, "DB_PORT", 3306),
     user: process.env.DB_USER ?? "root",
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME ?? "comic",

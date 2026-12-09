@@ -1,6 +1,6 @@
 import dotenv from "dotenv";
 import path from "node:path";
-import { z } from "zod";
+import { parsePort } from "./utils/config-input";
 dotenv.config();
 
 function env(key: string): string | undefined {
@@ -21,19 +21,6 @@ export function validateConfig() {
   if (missing.length > 0) {
     throw new Error(`Missing required env vars: ${missing.join(", ")}`);
   }
-}
-
-const portSchema = z
-  .string()
-  .min(1)
-  .refine((value) => !/[^0-9]/.test(value))
-  .transform(Number)
-  .pipe(z.int().min(1).max(65535));
-
-function portEnv(key: string, fallback: number): number {
-  const parsed = portSchema.safeParse(env(key) ?? String(fallback));
-  if (!parsed.success) throw new Error(`${key} 必须为 1～65535 的十进制整数`);
-  return parsed.data;
 }
 
 function positiveEnv(key: string, fallback: number): number {
@@ -64,18 +51,18 @@ export const config = {
     maxBytes: positiveEnv("WAIFU2X_CACHE_MB", 2048) * 1024 * 1024,
     timeoutMs: positiveEnv("WAIFU2X_TIMEOUT_MS", 60000),
   },
-  port: portEnv("PORT", 8888),
+  port: parsePort(env("PORT"), "PORT", 8888),
   comicRoot: env("COMIC_ROOT") ?? "",
   imageMaxConcurrentReads: positiveEnv("IMAGE_MAX_CONCURRENT_READS", 1),
   db: {
     host: env("DB_HOST") ?? "",
-    port: portEnv("DB_PORT", 3306),
+    port: parsePort(env("DB_PORT"), "DB_PORT", 3306),
     user: env("DB_USER") ?? "",
     password: env("DB_PASSWORD") ?? "",
     name: env("DB_NAME") ?? "",
   },
   redis: {
     host: env("REDIS_HOST") ?? "127.0.0.1",
-    port: portEnv("REDIS_PORT", 6379),
+    port: parsePort(env("REDIS_PORT"), "REDIS_PORT", 6379),
   },
 };
