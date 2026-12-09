@@ -78,15 +78,37 @@ export async function getSuperResolutionFileController(
   req: Request,
   res: Response,
 ) {
+  const unavailable = (message: string) => {
+    if (res.destroyed) return;
+    if (res.headersSent) {
+      // sendFile 有自定义回调时不会再转交错误；部分图片不能追加 JSON。
+      res.destroy();
+      return;
+    }
+    // sendFile 可能已经准备好文件头；回退 JSON 不能沿用长度或一天缓存。
+    for (const header of [
+      "Content-Type",
+      "Content-Length",
+      "Content-Encoding",
+      "Content-Range",
+      "ETag",
+      "Last-Modified",
+      "Accept-Ranges",
+      "Content-Disposition",
+    ])
+      res.removeHeader(header);
+    res.setHeader("Cache-Control", "no-store");
+    fail(res, message, 1, 404);
+  };
   try {
     const parsed = jobKeySchema.safeParse(req.params.key);
-    if (!parsed.success) return fail(res, "超分缓存不可用，请使用原图", 1, 404);
+    if (!parsed.success) return unavailable("超分缓存不可用，请使用原图");
     const file = await superResolution.file(parsed.data);
     res.sendFile(file, { maxAge: "1d", immutable: true }, (error) => {
-      if (error && !res.headersSent) fail(res, "超分缓存已失效", 1, 404);
+      if (error) unavailable("超分缓存已失效");
     });
   } catch {
-    fail(res, "超分缓存不可用，请使用原图", 1, 404);
+    unavailable("超分缓存不可用，请使用原图");
   }
 }
 
