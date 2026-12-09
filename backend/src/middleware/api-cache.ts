@@ -1,15 +1,15 @@
 import { createHash } from "node:crypto";
-import type { Request, RequestHandler } from "express";
+import type { Request, RequestHandler, Response } from "express";
 import { apiCacheGet, cacheSet } from "../db/redis";
 
 /** 仅缓存显式接入的稳定查询，身份与依赖组共同隔离响应。 */
 export function cacheResponse(
-  identity: (req: Request) => unknown | null,
+  identity: (req: Request, res: Response) => unknown | null,
   dependencies: (req: Request) => string[],
 ): RequestHandler {
   return async (req, res, next) => {
     if (req.method !== "GET") return next();
-    const id = identity(req);
+    const id = identity(req, res);
     if (id === null) return next();
     const groups = dependencies(req);
     const key =

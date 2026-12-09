@@ -1,4 +1,4 @@
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import {
   updateComicProgress,
@@ -61,17 +61,39 @@ export async function getComicDetailController(req: Request, res: Response) {
   }
 }
 
-export async function getComicsController(req: Request, res: Response) {
+export interface ComicPaginationLocals {
+  comicPagination: { pageOffset: number; pageSize: number };
+}
+
+export function validateComicPagination(
+  req: Request,
+  res: Response<unknown, ComicPaginationLocals>,
+  next: NextFunction,
+) {
+  const page = positiveIdSchema.safeParse(req.query.pageOffset ?? "1");
+  const size = positiveIdSchema.safeParse(req.query.pageSize ?? "20");
+  if (!page.success || !size.success) {
+    return fail(res, "pageOffset 和 pageSize 必须为正安全整数");
+  }
+  const pageSize = Math.min(req.query.random === "1" ? 500 : 100, size.data);
+  if (!Number.isSafeInteger((page.data - 1) * pageSize)) {
+    return fail(res, "分页偏移量超出安全整数范围");
+  }
+  // 缓存身份和业务查询共用已经验证、限制大小后的分页值。
+  res.locals.comicPagination = { pageOffset: page.data, pageSize };
+  next();
+}
+
+export async function getComicsController(
+  req: Request,
+  res: Response<unknown, ComicPaginationLocals>,
+) {
   try {
-    const pageOffset = Math.max(1, parseInt(String(req.query.pageOffset ?? 1)));
+    const { pageOffset, pageSize } = res.locals.comicPagination;
     const random = req.query.random === "1";
     const recent = !random && req.query.sort === "recent";
     const seed = parseInt(String(req.query.seed ?? ""));
     const hasSeed = Number.isInteger(seed);
-    const pageSize = Math.min(
-      random ? 500 : 100,
-      Math.max(1, parseInt(String(req.query.pageSize ?? 20))),
-    );
     const keyword = String(req.query.keyword ?? "").trim();
 
     const { rows, total } = await getComics({

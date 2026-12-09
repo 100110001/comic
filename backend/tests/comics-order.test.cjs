@@ -48,8 +48,8 @@ function routeFixture() {
         if (name === "../config") return { config: {} };
         if (["../services/comic-directory", "./comic-directory"].includes(name)) return {};
         if (name === "../middleware/api-cache") return {
-          cacheResponse: (identity) => (req, _res, next) => {
-            identities.push(JSON.stringify(identity(req)));
+          cacheResponse: (identity) => (req, res, next) => {
+            identities.push(JSON.stringify(identity(req, res)));
             next();
           },
         };
@@ -67,9 +67,12 @@ function routeFixture() {
     async request(query) {
       let body;
       const req = { query };
-      const res = { json(value) { body = value; }, status() { return this; } };
-      handlers[0](req, res, () => {});
-      await handlers[1](req, res);
+      const res = { locals: {}, json(value) { body = value; }, status() { return this; } };
+      for (const handler of handlers) {
+        let continued = false;
+        await handler(req, res, () => { continued = true; });
+        if (!continued) break;
+      }
       assert.equal(body.code, 0);
       return queries.at(-1);
     },
