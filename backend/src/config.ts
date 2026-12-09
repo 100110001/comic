@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
 import path from "node:path";
+import { z } from "zod";
 dotenv.config();
 
 function env(key: string): string | undefined {
@@ -20,12 +21,19 @@ export function validateConfig() {
   if (missing.length > 0) {
     throw new Error(`Missing required env vars: ${missing.join(", ")}`);
   }
-  const port = parseInt(process.env.PORT!);
-  if (isNaN(port))
-    throw new Error(`PORT must be a number, got: "${process.env.PORT}"`);
-  const dbPort = parseInt(process.env.DB_PORT!);
-  if (isNaN(dbPort))
-    throw new Error(`DB_PORT must be a number, got: "${process.env.DB_PORT}"`);
+}
+
+const portSchema = z
+  .string()
+  .min(1)
+  .refine((value) => !/[^0-9]/.test(value))
+  .transform(Number)
+  .pipe(z.int().min(1).max(65535));
+
+function portEnv(key: string, fallback: number): number {
+  const parsed = portSchema.safeParse(env(key) ?? String(fallback));
+  if (!parsed.success) throw new Error(`${key} 必须为 1～65535 的十进制整数`);
+  return parsed.data;
 }
 
 function positiveEnv(key: string, fallback: number): number {
@@ -56,18 +64,18 @@ export const config = {
     maxBytes: positiveEnv("WAIFU2X_CACHE_MB", 2048) * 1024 * 1024,
     timeoutMs: positiveEnv("WAIFU2X_TIMEOUT_MS", 60000),
   },
-  port: parseInt(env("PORT") ?? "8888"),
+  port: portEnv("PORT", 8888),
   comicRoot: env("COMIC_ROOT") ?? "",
   imageMaxConcurrentReads: positiveEnv("IMAGE_MAX_CONCURRENT_READS", 1),
   db: {
     host: env("DB_HOST") ?? "",
-    port: parseInt(env("DB_PORT") ?? "3306"),
+    port: portEnv("DB_PORT", 3306),
     user: env("DB_USER") ?? "",
     password: env("DB_PASSWORD") ?? "",
     name: env("DB_NAME") ?? "",
   },
   redis: {
     host: env("REDIS_HOST") ?? "127.0.0.1",
-    port: parseInt(env("REDIS_PORT") ?? "6379"),
+    port: portEnv("REDIS_PORT", 6379),
   },
 };
