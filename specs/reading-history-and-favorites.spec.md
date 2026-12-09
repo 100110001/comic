@@ -16,6 +16,7 @@ scope: feature
 - `PUT /api/comics/:id/progress`，body `{ chapterId, pageNumber }`：记录该漫画的最新阅读位置。`chapterId` 必须属于该漫画，否则拒绝。同一漫画重复上报时覆盖旧记录，不产生第二条。
 - `POST /api/comics/:id/favorite`：收藏该漫画；已收藏时重复调用无副作用。
 - `DELETE /api/comics/:id/favorite`：取消收藏；未收藏时重复调用无副作用。
+- 以上进度、收藏和取消收藏接口的路径漫画 ID 遵循 `comics-browsing.spec.md` 的正安全整数规则；非法路径 ID 在进入业务服务前返回 400，不写入记录或失效缓存。进度正文的 `chapterId`、`pageNumber` 仍沿用原解析方式，路径校验不改变零起始页码语义。
 - `GET /api/mine/recent`：最近阅读列表，每本漫画一条，按最近更新时间倒序；每条含漫画信息、`chapterId`、章节标题与 `pageNumber`。
 - 最近阅读和收藏列表只展示未软删除漫画；最近阅读响应顶层附带 `deletedComicIds`，包含当前数据库中已软删除漫画的 ID，用于本机断点展示过滤。收藏作者保留零作品条目，作品数只统计未软删除漫画。
 - `GET /api/mine/favorites`：收藏列表，按收藏时间倒序，含漫画信息与话数/图片数。

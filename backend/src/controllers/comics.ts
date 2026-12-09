@@ -10,13 +10,15 @@ import {
 } from "../services/comics";
 import { ServiceError } from "../services/service-error";
 import { ok, fail } from "../utils/response";
+import { positiveIdSchema } from "../utils/route-input";
 
 export async function openComicDirectoryController(
   req: Request,
   res: Response,
 ) {
-  const id = Number(req.params.id);
-  if (!Number.isSafeInteger(id) || id <= 0) return fail(res, "漫画 ID 无效");
+  const parsedId = positiveIdSchema.safeParse(req.params.id);
+  if (!parsedId.success) return fail(res, "漫画 ID 必须为正安全整数");
+  const id = parsedId.data;
   try {
     const result = await openComicSourceDirectory(id);
     if (!result) return fail(res, "漫画不存在", 1, 404);
@@ -90,8 +92,9 @@ export async function updateComicProgressController(
   res: Response,
 ) {
   try {
-    const id = parseInt(String(req.params.id));
-    if (isNaN(id)) return fail(res, "Invalid id");
+    const parsedId = positiveIdSchema.safeParse(req.params.id);
+    if (!parsedId.success) return fail(res, "漫画 ID 必须为正安全整数");
+    const id = parsedId.data;
 
     const chapterId = parseInt(String(req.body?.chapterId));
     const pageNumber = parseInt(String(req.body?.pageNumber));
@@ -110,8 +113,9 @@ export async function updateComicProgressController(
 
 export async function favoriteComicController(req: Request, res: Response) {
   try {
-    const id = parseInt(String(req.params.id));
-    if (isNaN(id)) return fail(res, "Invalid id");
+    const parsedId = positiveIdSchema.safeParse(req.params.id);
+    if (!parsedId.success) return fail(res, "漫画 ID 必须为正安全整数");
+    const id = parsedId.data;
 
     const result = await favoriteComic(id);
     ok(res, result);
@@ -124,8 +128,9 @@ export async function favoriteComicController(req: Request, res: Response) {
 
 export async function unfavoriteComicController(req: Request, res: Response) {
   try {
-    const id = parseInt(String(req.params.id));
-    if (isNaN(id)) return fail(res, "Invalid id");
+    const parsedId = positiveIdSchema.safeParse(req.params.id);
+    if (!parsedId.success) return fail(res, "漫画 ID 必须为正安全整数");
+    const id = parsedId.data;
 
     const result = await unfavoriteComic(id);
     ok(res, result);
