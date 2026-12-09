@@ -1,6 +1,33 @@
 import type { Request, Response } from "express";
-import { getComicDetail, getComics, getRandomComics } from "../services/comics";
+import {
+  getComicDetail,
+  getComics,
+  getRandomComics,
+  openComicSourceDirectory,
+} from "../services/comics";
 import { ok, fail } from "../utils/response";
+
+export async function openComicDirectoryController(
+  req: Request,
+  res: Response,
+) {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return fail(res, "漫画 ID 无效");
+  try {
+    const result = await openComicSourceDirectory(id);
+    if (!result) return fail(res, "漫画不存在", 1, 404);
+    ok(res, result);
+  } catch (error) {
+    fail(
+      res,
+      error instanceof Error && !("code" in error)
+        ? error.message
+        : "打开漫画原文件目录失败",
+      1,
+      500,
+    );
+  }
+}
 
 // ID 已由路由在缓存之前验证并规范化。
 export async function getComicDetailController(req: Request, res: Response) {

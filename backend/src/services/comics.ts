@@ -1,4 +1,21 @@
 import { db } from "../db/knex";
+import { config } from "../config";
+import { openComicDirectory, resolveComicDirectory } from "./comic-directory";
+
+export async function openComicSourceDirectory(id: number) {
+  const comic = await db("comics")
+    .whereNull("deleted_at")
+    .select("cover_path")
+    .where({ id })
+    .first();
+  if (!comic) return null;
+  const directory = await resolveComicDirectory(
+    config.comicRoot,
+    comic.cover_path,
+  );
+  await openComicDirectory(directory);
+  return { comicId: id };
+}
 
 export function comicQuery() {
   return db("comics")
