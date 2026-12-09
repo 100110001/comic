@@ -8,6 +8,7 @@ import { router } from "./routes/index";
 import { pagesRouter } from "./routes/pages";
 import { config } from "./config";
 import { imageTransferLimit } from "./middleware/image-transfer-limit";
+import { requestContext } from "./middleware/request-context";
 import {
   readingProgressJson,
   imageReferencesJson,
@@ -17,16 +18,21 @@ import { observeRequests } from "./services/request-monitor";
 
 const app: express.Express = express();
 
-app.use(cors());
+app.use(requestContext);
+app.use(cors({ exposedHeaders: ["X-Request-Id"] }));
 app.use(observeRequests);
-morgan.token("decoded-url", (req) => {
-  try {
-    return decodeURIComponent(req.url ?? "");
-  } catch {
-    return req.url ?? "";
-  }
-});
-app.use(morgan("[:date[iso]] :method :decoded-url :status :response-time ms"));
+morgan.token("request-id", (_req, res) =>
+  String(res.getHeader("X-Request-Id") ?? "-"),
+);
+// 不解码路径、不记录查询串；转义控制字符以保持每条日志只有一行。
+morgan.token("safe-path", (_req, res) =>
+  JSON.stringify((res as express.Response).locals.requestPath),
+);
+app.use(
+  morgan(
+    "[:date[iso]] :request-id :method :safe-path :status :response-time ms",
+  ),
+);
 app.put("/api/comics/:id/progress", readingProgressJson);
 app.post("/api/images/resolve", imageReferencesJson);
 app.post("/api/super-resolution/jobs", imageReferencesJson);

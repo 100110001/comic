@@ -4,6 +4,7 @@ export type RequestCategory = "api" | "image" | "upscale";
 type CacheOutcome = "hit" | "miss" | "unavailable" | "unused";
 interface RecordEntry {
   id: number;
+  requestId: string;
   category: RequestCategory;
   method: string;
   path: string;
@@ -91,6 +92,7 @@ export const observeRequests: RequestHandler = (req, res, next) => {
         : "unused";
     const entry: RecordEntry = {
       id: ++sequence,
+      requestId: res.locals.requestId,
       category,
       method: req.method,
       path: requestPath.slice(0, 512),

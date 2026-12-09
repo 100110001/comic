@@ -501,7 +501,7 @@
     const visible = data.traffic.records.filter(
       (r) =>
         (category === "all" || r.category === category) &&
-        (r.path + " " + r.method).toLowerCase().includes(term) &&
+        (r.path + " " + r.method + " " + (r.requestId || "")).toLowerCase().includes(term) &&
         (status === "all" ||
           (status === "failed" && (r.aborted || r.status >= 400)) ||
           (status === "success" &&
@@ -530,6 +530,10 @@
         readable = decodeURIComponent(r.path);
       } catch {}
       pathCell.append(el("code", readable));
+      if (r.requestId) {
+        const requestId = el("div", "请求 ID：" + r.requestId, "muted");
+        pathCell.append(requestId);
+      }
       tr.append(
         el("td", clock(r.requestedAt)),
         el("td", r.method),

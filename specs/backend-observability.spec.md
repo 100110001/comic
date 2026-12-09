@@ -22,7 +22,10 @@ scope: feature
 - `redis` 为 `ready` 或 `unavailable`，仅表达已有客户端连接状态；观测不主动重连。基础信息采样合并在途请求，结果复用15秒；等待至多3秒，超时仍保留底层在途探测以免后续刷新重复占用资源。
 - `traffic` 包含进程起始时间 `startedAt`、保留上限 `limit=500`、累计完成数 `total`、分类累计 `totals`、最近结束在前的 `records`。
 - HTTP分类 `image` 为 `/static/` 原图，`upscale` 为 `/api/super-resolution/` 专用接口与增强文件，其余 `/api/` 为 `api`；统一图片解析 `/api/images/resolve` 属于普通接口。GET存活检查、就绪检查、后台快照、超分监视、策略及任务状态轮询不计入业务请求。
-- 每条HTTP明细包含 `id`、`category`、`method`、`path`、`status`、`aborted`、`requestedAt`、`elapsedMs`、`bytes`、`cache`；只记录路径，不记录查询参数、正文或请求头，路径最多512字符。
+- 每条HTTP明细包含 `id`、`requestId`、`category`、`method`、`path`、`status`、`aborted`、`requestedAt`、`elapsedMs`、`bytes`、`cache`；只记录路径，不记录查询参数、正文或请求头，路径最多512字符。`id` 仍为请求完成时的流水号，不替代关联 ID。
+- 进入 Express 应用的每次请求由服务端生成 UUID 关联 ID，忽略来访同名头；`X-Request-Id` 响应头、访问日志和被采集的 HTTP 明细共用该 ID。跨源浏览器可读取该响应头。缓存命中也获得新 ID，响应正文与缓存身份不包含 ID。
+- 访问日志记录时间、服务端关联 ID、方法、状态、耗时及进入应用时捕获的原编码路径；路径最多512字符并 JSON 转义，不解码百分号、不记录查询串或 URL 用户信息。路径本身仍可能含用户数据，此规则不等于全部业务异常日志已脱敏。
+- 预检响应在 CORS 中结束：带 ID，但不记访问日志或业务明细。被排除的轮询、health 等仍不计入明细；500条保留上限不变。停机入口直接返回的503、Node在进入应用前拒绝的请求不保证有ID，不能据此承诺任意ID均可在面板中找到。
 - 请求在完成或断连时只记录一次；断连标记 `aborted=true`、`status=0`，与HTTP错误一起计入失败数。耗时从进入业务处理前开始，包含原图并发额度等待。
 - `bytes` 是完成响应的Content-Length，不是网络实际流量；HEAD、304、204为零，缺少长度或连接中断为 `null`。累计保留已知字节与未知大小次数，不猜测缺失值。
 - 普通接口缓存结果为 `hit`、`miss`、`unavailable`、`unused`，章节图片列表与下述稳定查询标记Redis读取结果；读取失败不冒充正常未命中。缓存不可用仍沿用业务查询降级。
