@@ -1,5 +1,6 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
+import { z } from "zod";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -14,6 +15,13 @@ import {
 } from "../utils/image-metadata";
 
 export const chaptersRouter: Router = Router();
+
+const chapterIdSchema = z
+  .string()
+  .min(1)
+  .refine((value) => !/[^0-9]/.test(value))
+  .transform(Number)
+  .pipe(z.int().positive());
 
 const COMIC_ROOT = config.comicRoot;
 
@@ -111,13 +119,9 @@ function completeDimensions(id: number, images: PendingImage[]) {
 
 chaptersRouter.get("/:id/images", async (req: Request, res: Response) => {
   try {
-    const rawId = req.params.id;
-    const id =
-      typeof rawId === "string" && rawId.length > 0 && !/[^0-9]/.test(rawId)
-        ? Number(rawId)
-        : NaN;
-    if (!Number.isSafeInteger(id) || id <= 0)
-      return fail(res, "章节 ID 必须为正安全整数");
+    const parsedId = chapterIdSchema.safeParse(req.params.id);
+    if (!parsedId.success) return fail(res, "章节 ID 必须为正安全整数");
+    const id = parsedId.data;
 
     const chapter = await db("chapters").where({ id }).first();
     if (!chapter) return fail(res, "章节不存在，请刷新漫画详情", 1, 404);
