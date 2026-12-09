@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { z } from "zod";
 import { submitSuperResolutionJobs } from "../services/super-resolution-jobs";
 import { ServiceError } from "../services/service-error";
 import { ok, fail } from "../utils/response";
@@ -9,6 +10,21 @@ import {
 } from "../services/super-resolution";
 
 import { superResolutionPolicy } from "../services/super-resolution-policy";
+
+const jobKeysSchema = z
+  .string()
+  .transform((value) => value.split(","))
+  .pipe(
+    z
+      .array(
+        z
+          .string()
+          .length(64)
+          .refine((key) => !/[^a-f0-9]/.test(key)),
+      )
+      .min(1)
+      .max(SUPER_RESOLUTION_WINDOW_SIZE),
+  );
 
 export async function getSuperResolutionPolicyController(
   _req: Request,
@@ -64,17 +80,12 @@ export function getSuperResolutionMonitorController(
 }
 
 export function getSuperResolutionJobsController(req: Request, res: Response) {
-  const keys =
-    typeof req.query.keys === "string" ? req.query.keys.split(",") : [];
-  if (
-    keys.length < 1 ||
-    keys.length > SUPER_RESOLUTION_WINDOW_SIZE ||
-    keys.some((key) => !/^[a-f0-9]{64}$/.test(key))
-  ) {
+  const parsed = jobKeysSchema.safeParse(req.query.keys);
+  if (!parsed.success) {
     return fail(res, "无效任务标识");
   }
   res.setHeader("Cache-Control", "no-store");
-  ok(res, superResolution.status(keys));
+  ok(res, superResolution.status(parsed.data));
 }
 
 export async function getSuperResolutionFileController(

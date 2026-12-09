@@ -20,6 +20,7 @@ scope: feature
 - `POST /api/super-resolution/jobs` 保留兼容既有客户端，接收 `images`，一到十一项 `{ id, version }`；顺序代表当前页、后续页的优先级。版本必须匹配当前文件；新客户端沿用章节接口的 `size-mtimeMs-ctimeMs`，兼容旧客户端 `size-trunc(mtimeMs)`；路径从数据库读取，并校验真实路径在漫画根内。
 - 提交返回任务列表，每项包含 `key`、`imageId`、`status`；状态为 `queued`、`running`、`ready`、`failed`。就绪时包含结果 `url`，失败时包含中文 `error`。
 - `GET /api/super-resolution/jobs?keys=...` 查询最多十一个任务，响应不缓存。未知、被清理或已淘汰的任务返回 `failed`、`imageId=0`，客户端按已绑定键对应原图。
+- 轮询 `keys` 必须为单个字符串，逗号分隔一至十一个恰好 64 位小写十六进制任务键；不去除空白，保留列表顺序和重复键。缺省、空项、非法字符、长度或数量越界及重复查询参数返回 HTTP 400、`code=1`、`data=null`、“无效任务标识”，不调用状态服务。合法轮询响应设置 `no-store`。
 - `GET /api/super-resolution/files/:key` 返回 WebP；结果 URL 携带缓存代际，图片可缓存一天。文件可能被清理或淘汰，就绪状态不承诺结果永久可下载，客户端须回退原图。
 - `DELETE /api/super-resolution/cache` 停止运行任务、清空队列和任务状态、移除衍生文件并更新缓存代际；客户端清空前将共享全局超分策略保存为关闭并回原图。
 
