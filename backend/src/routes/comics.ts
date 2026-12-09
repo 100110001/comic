@@ -3,10 +3,10 @@ import { invalidateApiCache } from "../db/redis";
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { db } from "../db/knex";
-import { comicQuery } from "../services/comics";
 import {
   getComicDetailController,
   getComicsController,
+  getRandomComicsController,
 } from "../controllers/comics";
 import { ok, fail } from "../utils/response";
 import { positiveIdSchema } from "../utils/route-input";
@@ -46,19 +46,7 @@ comicsRouter.get(
 );
 
 // 随机（必须在 /:id 前注册）
-comicsRouter.get("/random", async (req: Request, res: Response) => {
-  try {
-    const size = Math.min(
-      100,
-      Math.max(1, parseInt(String(req.query.pageSize ?? 30))),
-    );
-    res.setHeader("Cache-Control", "no-store");
-    const rows = await comicQuery().orderByRaw("RAND()").limit(size);
-    ok(res, rows, { pageSize: size, total: rows.length });
-  } catch {
-    fail(res, "Failed to fetch random comics", 1, 500);
-  }
-});
+comicsRouter.get("/random", getRandomComicsController);
 
 // 详情
 comicsRouter.get(

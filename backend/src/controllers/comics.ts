@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { getComicDetail, getComics } from "../services/comics";
+import { getComicDetail, getComics, getRandomComics } from "../services/comics";
 import { ok, fail } from "../utils/response";
 
 // ID 已由路由在缓存之前验证并规范化。
@@ -37,5 +37,19 @@ export async function getComicsController(req: Request, res: Response) {
     ok(res, rows, { pageOffset, pageSize, total });
   } catch {
     fail(res, "Failed to fetch comics", 1, 500);
+  }
+}
+
+export async function getRandomComicsController(req: Request, res: Response) {
+  try {
+    const size = Math.min(
+      100,
+      Math.max(1, parseInt(String(req.query.pageSize ?? 30))),
+    );
+    res.setHeader("Cache-Control", "no-store");
+    const rows = await getRandomComics(size);
+    ok(res, rows, { pageSize: size, total: rows.length });
+  } catch {
+    fail(res, "Failed to fetch random comics", 1, 500);
   }
 }

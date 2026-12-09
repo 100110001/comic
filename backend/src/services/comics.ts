@@ -58,6 +58,10 @@ export interface ComicListOptions {
   seed?: number;
 }
 
+export async function getRandomComics(size: number) {
+  return comicQuery().orderByRaw("RAND()").limit(size);
+}
+
 export async function getComics({
   pageOffset,
   pageSize,
