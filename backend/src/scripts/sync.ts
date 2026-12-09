@@ -1,18 +1,87 @@
 import { scan, saveScan } from "./scan";
-import { syncComics } from "./seed";
+import { syncComics, type ImportStep } from "./seed";
 import { clearCache } from "./clear-cache";
 import { config } from "../config";
+import { randomUUID } from "node:crypto";
+
+type Stage =
+  Exclude<ImportStep, "database-complete"> | "validate" | "save" | "cache";
+const failureHints: Record<Stage, string> = {
+  validate: "用法: comics:sync（不接受参数）",
+  connect: "连接数据库失败，请检查数据库服务与配置",
+  lock: "取得维护锁失败，请确认其他维护任务已结束后重试",
+  scan: "扫描失败或未发现漫画，请检查漫画库挂载、目录结构和扫描文件写入权限",
+  import: "内容导入失败，已成功批次可能保留，请检查数据库后重试",
+  "mark-missing": "缺失标记失败，内容批次可能已提交；标记提交结果需核实",
+  save: "保存导入后扫描结果失败，请检查文件写入权限和磁盘空间",
+  cache: "缓存收尾失败，数据库已完成，请检查 Redis 服务",
+  close: "数据库连接收尾失败，请稍后重试并检查数据库连接",
+};
 
 async function main() {
-  if (process.argv.length > 2)
-    throw new Error("用法: comics:sync（不接受参数）");
-  await syncComics(scan, config.comicRoot, async (comics) => {
-    saveScan(comics);
-    await clearCache(true);
-  });
+  const started = performance.now();
+  const result: {
+    event: "comic_sync_result";
+    runId: string;
+    status: "success" | "failed";
+    stage: Stage;
+    scannedComics: number | null;
+    database: "not-started" | "partial-or-unknown" | "completed";
+    cache: "not-started" | "unknown" | "cleared" | "skipped";
+  } = {
+    event: "comic_sync_result",
+    runId: randomUUID(),
+    status: "failed",
+    stage: "validate",
+    scannedComics: null,
+    database: "not-started",
+    cache: "not-started",
+  };
+  try {
+    if (process.argv.length > 2) throw new Error(failureHints.validate);
+    await syncComics(
+      () => {
+        const comics = scan();
+        result.scannedComics = comics.length;
+        return comics;
+      },
+      config.comicRoot,
+      async (comics) => {
+        result.stage = "save";
+        saveScan(comics);
+        result.stage = "cache";
+        result.cache = "unknown";
+        result.cache = await clearCache(true);
+      },
+      (step) => {
+        if (step === "database-complete") {
+          result.database = "completed";
+        } else {
+          result.stage = step;
+          if (step === "import") result.database = "partial-or-unknown";
+        }
+      },
+    );
+    result.status = "success";
+  } catch {
+    process.exitCode = 1;
+  }
+  // 单条有界摘要，先换行避免接在进度条末尾；不序列化原始异常。
+  try {
+    const record = JSON.stringify({
+      ...result,
+      durationMs: Math.round(performance.now() - started),
+      ...(result.status === "failed"
+        ? { message: failureHints[result.stage] }
+        : {}),
+    });
+    if (result.status === "failed") console.error(`\n${record}`);
+    else console.log(`\n${record}`);
+  } catch {
+    // 输出故障不改变业务结果或退出状态。
+  }
 }
 
-void main().catch((err) => {
-  console.error("同步失败:", err);
+void main().catch(() => {
   process.exitCode = 1;
 });

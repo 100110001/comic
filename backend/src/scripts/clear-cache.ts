@@ -1,16 +1,29 @@
 import { invalidateProjectCache, redis } from "../db/redis";
 
-export async function clearCache(optional = false) {
+function printResult(message: string, warning = false) {
+  try {
+    if (warning) console.warn(message);
+    else console.log(message);
+  } catch {
+    // 输出失败不能把已完成的缓存失效误报为跳过。
+  }
+}
+
+export async function clearCache(
+  optional = false,
+): Promise<"cleared" | "skipped"> {
   try {
     await redis.connect();
     const generation = await invalidateProjectCache();
-    console.log(`缓存已清理（代际 ${generation}）`);
+    printResult(`缓存已清理（代际 ${generation}）`);
+    return "cleared";
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.warn(
-      `Redis 不可用，缓存清理${optional ? "已跳过" : "失败"}: ${message}`,
+    printResult(
+      `Redis 不可用，缓存清理${optional ? "已跳过" : "失败"}；请检查 Redis 服务与连接配置`,
+      true,
     );
     if (!optional) throw err;
+    return "skipped";
   } finally {
     redis.disconnect();
   }

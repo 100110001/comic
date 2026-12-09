@@ -24,6 +24,15 @@ interface ChangedRow {
   values: Value[];
 }
 
+export type ImportStep =
+  | "connect"
+  | "lock"
+  | "scan"
+  | "import"
+  | "mark-missing"
+  | "database-complete"
+  | "close";
+
 export async function seed(comics: Comic[], root?: string) {
   checkScan(comics, root);
   await runImport(() => comics, root);
@@ -34,8 +43,9 @@ export async function syncComics(
   scan: () => Comic[],
   root: string,
   afterImport: (comics: Comic[]) => Promise<void>,
+  onProgress?: (step: ImportStep) => void,
 ) {
-  await runImport(scan, root, afterImport);
+  await runImport(scan, root, afterImport, onProgress);
 }
 
 function checkScan(comics: Comic[], root?: string) {
@@ -50,7 +60,17 @@ async function runImport(
   scan: () => Comic[],
   root?: string,
   afterImport?: (comics: Comic[]) => Promise<void>,
+  onProgress?: (step: ImportStep) => void,
 ) {
+  // 进度观察不能改变导入行为或阻止连接收尾。
+  const report = (step: ImportStep) => {
+    try {
+      onProgress?.(step);
+    } catch {
+      // 业务成功与否由导入决定，不由观察者决定。
+    }
+  };
+  report("connect");
   const sourceRoot = root === undefined ? undefined : path.resolve(root);
   const conn = await mysql.createConnection({
     host: process.env.DB_HOST ?? "localhost",
@@ -61,10 +81,13 @@ async function runImport(
     multipleStatements: true,
   });
 
+  report("lock");
   await withImportLock(conn, async (checkConnection) => {
+    report("scan");
     const comics = scan();
     checkScan(comics, root);
     checkConnection();
+    report("import");
     const scannedIds = new Set<number>();
     const total = comics.length;
     let newComicCount = 0;
@@ -196,6 +219,7 @@ async function runImport(
     }
 
     // 只有完整导入成功后才提交删除/恢复状态；失败时保留之前的可见状态。
+    report("mark-missing");
     const [dbComics] = await conn.query<mysql.RowDataPacket[]>(
       "SELECT id, title, author, cover_path, source_root, deleted_at FROM comics",
     );
@@ -249,6 +273,7 @@ async function runImport(
       }
     }
 
+    report("database-complete");
     done(
       `导入完成 — 新增漫画: ${newComicCount}  新增章节: ${newChapterCount}  新增图片: ${newImageCount}` +
         (missingCount > 0
@@ -258,6 +283,8 @@ async function runImport(
     checkConnection();
     await afterImport?.(comics);
     checkConnection();
+    // 只有正文成功才进入关闭阶段，避免收尾覆盖原失败阶段。
+    report("close");
   });
 }
 

@@ -131,6 +131,24 @@ npm run comics:organize -- --root "<漫画库>" --dry-run
 修复使用同一条持锁连接执行所有 Knex 查询，失败前已成功更新保留，不承诺整体回滚。
 目录整理和独立扫描尚未接入这把锁，不要与初始化、同步或排序修复并行运行。
 独立扫描或连接不同 MySQL 服务的同步仍可能写同一个 `data/scan.json`。完整边界见[导入并发调查](导入并发调查.md)。
+
+`comics:sync` 结束时会尝试输出一条 `event: "comic_sync_result"` 的 JSON 摘要。
+成功写 stdout，失败写 stderr 并退出 1；摘要前换行，避免接在进度条末尾。
+
+| 字段 | 含义 |
+| --- | --- |
+| `runId`、`durationMs` | 本次运行编号、执行耗时；不包括模块加载 |
+| `status` | `success` 或 `failed`；缓存按可选策略跳过仍可成功 |
+| `stage` | `validate` 参数、`connect` 连接、`lock` 获锁、`scan` 扫描、`import` 内容导入、`mark-missing` 缺失标记、`save` 导入后快照、`cache` 缓存、`close` 连接收尾 |
+| `scannedComics` | 本次扫描的漫画数量，未知为 `null`；不是新增条数 |
+| `database` | `not-started` 未开始导入；`partial-or-unknown` 可能已有批次或提交结果不确定；`completed` 内容和缺失标记均已确认完成 |
+| `cache` | `not-started` 未进入缓存阶段；`unknown` 已进入但未取得最终结果；`cleared` 确认成功；`skipped` 未确认成功、按可选策略跳过，不证明 Redis 完全未改变 |
+| `message` | 失败时的固定中文处理提示，不含原异常或连接凭据 |
+
+例如 `status=failed, stage=save, database=completed` 表示数据库已完成，但本地扫描快照保存失败；
+不能将其解释为数据库已回滚。`scan()` 自身首次保存快照失败则归 `scan` 阶段。
+本步只输出终端，不保存历史；配置等模块加载失败、进程崩溃、强制中止或输出故障不保证有结果行。
+现有扫描树、路径与进度日志仍保留，摘要安全化不等于全部终端输出脱敏。
 同步使用本次扫描结果，`data/scan.json` 仅保留供检查，不作为下一次同步的输入。
 目录整理遇到同名目标不覆盖，保留冲突项和未清空的 original，报告非零退出状态；
 单个漫画出错后继续处理其余漫画，已完成的移动不回滚。含直接符号链接的漫画跳过并报错，
