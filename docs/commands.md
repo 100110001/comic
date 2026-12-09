@@ -307,3 +307,9 @@ gh workflow run release.yml --ref master -f tag=v1.2.2
 不会打印原 SQL、异常堆栈或配置。共享后台任务的 requestId 为 null，超分任务可按 taskKey
 定位。CLI、第三方库和未被 Controller 捕获的异常尚未全部纳入该保证，不能据此认为全部
 日志都已脱敏。日志输出失败不会覆盖业务响应。
+
+
+进入 Express 错误链的剩余请求失败现有统一兜底：未发头时返回固定错误JSON，
+有效框架状态保持、未知错误500；5xx或已发头失败可按 `operation=http.unhandled`
+及请求ID查找安全日志。已开始传输的失败会断开连接，不追加第二段JSON。
+这不处理脱离请求链的后台异常；进程级致命异常仍按原策略退出，普通未匹配404保持原行为。

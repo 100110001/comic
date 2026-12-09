@@ -9,6 +9,7 @@ import { pagesRouter } from "./routes/pages";
 import { config } from "./config";
 import { imageTransferLimit } from "./middleware/image-transfer-limit";
 import { requestContext } from "./middleware/request-context";
+import { requestError } from "./middleware/request-error";
 import {
   readingProgressJson,
   imageReferencesJson,
@@ -61,5 +62,6 @@ app.use(
   }),
 );
 app.use("/api", router);
+app.use(requestError);
 
 export default app;

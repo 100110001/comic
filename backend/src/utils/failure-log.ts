@@ -1,4 +1,5 @@
 type Operation =
+  | "http.unhandled"
   | "comic.open-directory"
   | "comic.detail"
   | "comic.list"
