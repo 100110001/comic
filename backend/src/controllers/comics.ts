@@ -1,10 +1,14 @@
 import type { Request, Response } from "express";
 import {
+  updateComicProgress,
+  favoriteComic,
+  unfavoriteComic,
   getComicDetail,
   getComics,
   getRandomComics,
   openComicSourceDirectory,
 } from "../services/comics";
+import { ServiceError } from "../services/service-error";
 import { ok, fail } from "../utils/response";
 
 export async function openComicDirectoryController(
@@ -78,5 +82,56 @@ export async function getRandomComicsController(req: Request, res: Response) {
     ok(res, rows, { pageSize: size, total: rows.length });
   } catch {
     fail(res, "Failed to fetch random comics", 1, 500);
+  }
+}
+
+export async function updateComicProgressController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const id = parseInt(String(req.params.id));
+    if (isNaN(id)) return fail(res, "Invalid id");
+
+    const chapterId = parseInt(String(req.body?.chapterId));
+    const pageNumber = parseInt(String(req.body?.pageNumber));
+    if (isNaN(chapterId) || isNaN(pageNumber) || pageNumber < 0) {
+      return fail(res, "chapterId and pageNumber are required");
+    }
+
+    const result = await updateComicProgress(id, chapterId, pageNumber);
+    ok(res, result);
+  } catch (err) {
+    if (err instanceof ServiceError) return fail(res, err.message, 1, 404);
+    console.error("[update progress]", err);
+    fail(res, "Failed to update progress", 1, 500);
+  }
+}
+
+export async function favoriteComicController(req: Request, res: Response) {
+  try {
+    const id = parseInt(String(req.params.id));
+    if (isNaN(id)) return fail(res, "Invalid id");
+
+    const result = await favoriteComic(id);
+    ok(res, result);
+  } catch (err) {
+    if (err instanceof ServiceError) return fail(res, err.message, 1, 404);
+    console.error("[favorite comic]", err);
+    fail(res, "Failed to favorite comic", 1, 500);
+  }
+}
+
+export async function unfavoriteComicController(req: Request, res: Response) {
+  try {
+    const id = parseInt(String(req.params.id));
+    if (isNaN(id)) return fail(res, "Invalid id");
+
+    const result = await unfavoriteComic(id);
+    ok(res, result);
+  } catch (err) {
+    if (err instanceof ServiceError) return fail(res, err.message, 1, 404);
+    console.error("[unfavorite comic]", err);
+    fail(res, "Failed to unfavorite comic", 1, 500);
   }
 }

@@ -32,9 +32,12 @@ function routeFixture() {
     post() {}, put() {}, delete() {},
   };
   const filename = path.resolve(__dirname, "../dist/routes/comics.js");
+  const modules = new Map();
   function loadModule(filename) {
+    if (modules.has(filename)) return modules.get(filename).exports;
     const originalRequire = createRequire(filename);
     const module = { exports: {} };
+    modules.set(filename, module);
     vm.runInNewContext(fs.readFileSync(filename, "utf8"), {
       exports: module.exports,
       module,
@@ -43,14 +46,14 @@ function routeFixture() {
         if (name === "../db/knex") return { db };
         if (name === "../db/redis") return {};
         if (name === "../config") return { config: {} };
-        if (name === "../services/comic-directory") return {};
+        if (["../services/comic-directory", "./comic-directory"].includes(name)) return {};
         if (name === "../middleware/api-cache") return {
           cacheResponse: (identity) => (req, _res, next) => {
             identities.push(JSON.stringify(identity(req)));
             next();
           },
         };
-        if (["../services/comics", "../controllers/comics"].includes(name))
+        if (["../services/comics", "./comics", "../controllers/comics", "../services/mine", "../controllers/mine", "../services/favorite-authors", "../controllers/favorite-authors"].includes(name))
           return loadModule(originalRequire.resolve(name));
         return originalRequire(name);
       },

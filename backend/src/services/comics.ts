@@ -1,3 +1,5 @@
+import { invalidateApiCache } from "../db/redis";
+import { ServiceError } from "./service-error";
 import { db } from "../db/knex";
 import { config } from "../config";
 import { openComicDirectory, resolveComicDirectory } from "./comic-directory";
@@ -123,4 +125,56 @@ export async function getComics({
     .limit(pageSize)
     .offset((pageOffset - 1) * pageSize);
   return { rows, total };
+}
+
+export async function updateComicProgress(
+  id: number,
+  chapterId: number,
+  pageNumber: number,
+) {
+  const comic = await db("comics")
+    .where({ id })
+    .whereNull("deleted_at")
+    .first();
+  if (!comic) throw new ServiceError("not_found", "Comic not found");
+
+  const chapter = await db("chapters")
+    .where({ id: chapterId, comic_id: id })
+    .first();
+  if (!chapter) throw new ServiceError("not_found", "Chapter not found");
+
+  await db("reading_progress")
+    .insert({ comic_id: id, chapter_id: chapterId, page_number: pageNumber })
+    .onConflict("comic_id")
+    .merge({ chapter_id: chapterId, page_number: pageNumber });
+
+  await invalidateApiCache(["recent", `detail:${id}`]);
+  return { comicId: id, chapterId, pageNumber };
+}
+
+export async function favoriteComic(id: number) {
+  const comic = await db("comics")
+    .where({ id })
+    .whereNull("deleted_at")
+    .first();
+  if (!comic) throw new ServiceError("not_found", "Comic not found");
+
+  await db("favorites")
+    .insert({ comic_id: id })
+    .onConflict("comic_id")
+    .ignore();
+  await invalidateApiCache(["catalog", "favorites", `detail:${id}`]);
+  return { comicId: id, favorited: true };
+}
+
+export async function unfavoriteComic(id: number) {
+  const comic = await db("comics")
+    .where({ id })
+    .whereNull("deleted_at")
+    .first();
+  if (!comic) throw new ServiceError("not_found", "Comic not found");
+
+  await db("favorites").where({ comic_id: id }).del();
+  await invalidateApiCache(["catalog", "favorites", `detail:${id}`]);
+  return { comicId: id, favorited: false };
 }

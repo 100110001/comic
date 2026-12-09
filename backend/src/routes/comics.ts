@@ -1,15 +1,15 @@
 import { cacheResponse } from "../middleware/api-cache";
-import { invalidateApiCache } from "../db/redis";
 import { Router } from "express";
-import type { Request, Response } from "express";
-import { db } from "../db/knex";
 import {
+  updateComicProgressController,
+  favoriteComicController,
+  unfavoriteComicController,
   getComicDetailController,
   getComicsController,
   getRandomComicsController,
   openComicDirectoryController,
 } from "../controllers/comics";
-import { ok, fail } from "../utils/response";
+import { fail } from "../utils/response";
 import { positiveIdSchema } from "../utils/route-input";
 
 export const comicsRouter: Router = Router();
@@ -64,81 +64,9 @@ comicsRouter.get(
 comicsRouter.post("/:id/open-directory", openComicDirectoryController);
 
 // 更新阅读进度（每本漫画只保留一条最新记录）
-comicsRouter.put("/:id/progress", async (req: Request, res: Response) => {
-  try {
-    const id = parseInt(String(req.params.id));
-    if (isNaN(id)) return fail(res, "Invalid id");
-
-    const chapterId = parseInt(String(req.body?.chapterId));
-    const pageNumber = parseInt(String(req.body?.pageNumber));
-    if (isNaN(chapterId) || isNaN(pageNumber) || pageNumber < 0) {
-      return fail(res, "chapterId and pageNumber are required");
-    }
-
-    const comic = await db("comics")
-      .where({ id })
-      .whereNull("deleted_at")
-      .first();
-    if (!comic) return fail(res, "Comic not found", 1, 404);
-
-    const chapter = await db("chapters")
-      .where({ id: chapterId, comic_id: id })
-      .first();
-    if (!chapter) return fail(res, "Chapter not found", 1, 404);
-
-    await db("reading_progress")
-      .insert({ comic_id: id, chapter_id: chapterId, page_number: pageNumber })
-      .onConflict("comic_id")
-      .merge({ chapter_id: chapterId, page_number: pageNumber });
-
-    await invalidateApiCache(["recent", `detail:${id}`]);
-    ok(res, { comicId: id, chapterId, pageNumber });
-  } catch (err) {
-    console.error("[update progress]", err);
-    fail(res, "Failed to update progress", 1, 500);
-  }
-});
+comicsRouter.put("/:id/progress", updateComicProgressController);
 
 // 收藏（漫画级别开关）
-comicsRouter.post("/:id/favorite", async (req: Request, res: Response) => {
-  try {
-    const id = parseInt(String(req.params.id));
-    if (isNaN(id)) return fail(res, "Invalid id");
+comicsRouter.post("/:id/favorite", favoriteComicController);
 
-    const comic = await db("comics")
-      .where({ id })
-      .whereNull("deleted_at")
-      .first();
-    if (!comic) return fail(res, "Comic not found", 1, 404);
-
-    await db("favorites")
-      .insert({ comic_id: id })
-      .onConflict("comic_id")
-      .ignore();
-    await invalidateApiCache(["catalog", "favorites", `detail:${id}`]);
-    ok(res, { comicId: id, favorited: true });
-  } catch (err) {
-    console.error("[favorite comic]", err);
-    fail(res, "Failed to favorite comic", 1, 500);
-  }
-});
-
-comicsRouter.delete("/:id/favorite", async (req: Request, res: Response) => {
-  try {
-    const id = parseInt(String(req.params.id));
-    if (isNaN(id)) return fail(res, "Invalid id");
-
-    const comic = await db("comics")
-      .where({ id })
-      .whereNull("deleted_at")
-      .first();
-    if (!comic) return fail(res, "Comic not found", 1, 404);
-
-    await db("favorites").where({ comic_id: id }).del();
-    await invalidateApiCache(["catalog", "favorites", `detail:${id}`]);
-    ok(res, { comicId: id, favorited: false });
-  } catch (err) {
-    console.error("[unfavorite comic]", err);
-    fail(res, "Failed to unfavorite comic", 1, 500);
-  }
-});
+comicsRouter.delete("/:id/favorite", unfavoriteComicController);

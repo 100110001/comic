@@ -53,29 +53,39 @@ async function fixture(t, count = 1) {
   const filename = path.resolve(__dirname, "../dist/routes/chapters.js");
   const originalRequire = createRequire(filename);
   const metadata = originalRequire("../utils/image-metadata");
-  const module = { exports: {} };
-  vm.runInNewContext(fs.readFileSync(filename, "utf8"), {
-    module, exports: module.exports, console,
-    require(name) {
-      if (name === "express") return { Router: () => ({ get(_path, callback) { handler = callback; } }) };
-      if (name === "../db/knex") return { db };
-      if (name === "../config") return { config: { comicRoot: root } };
-      if (name === "../db/redis") return {
-        cacheGet: async key => ({ generation: "test", value: cache.get(key) ?? null }),
-        cacheSet: async (key, value) => { cache.set(key, structuredClone(value)); },
-      };
-      if (name === "../utils/image-metadata") return {
-        ...metadata,
-        readImageDimensions: async file => {
-          state.reads++;
-          const result = await metadata.readImageDimensions(file);
-          if (state.onRead) await state.onRead(file);
-          return result;
-        },
-      };
-      return originalRequire(name);
-    },
-  }, { filename });
+  const modules = new Map();
+  function loadModule(filename) {
+    if (modules.has(filename)) return modules.get(filename).exports;
+    const moduleRequire = createRequire(filename);
+    const module = { exports: {} };
+    modules.set(filename, module);
+    vm.runInNewContext(fs.readFileSync(filename, "utf8"), {
+      module, exports: module.exports, console,
+      require(name) {
+        if (name === "express") return { Router: () => ({ get(_path, callback) { handler = callback; } }) };
+        if (name === "../db/knex") return { db };
+        if (name === "../config") return { config: { comicRoot: root } };
+        if (name === "../db/redis") return {
+          cacheGet: async key => ({ generation: "test", value: cache.get(key) ?? null }),
+          cacheSet: async (key, value) => { cache.set(key, structuredClone(value)); },
+        };
+        if (name === "../utils/image-metadata") return {
+          ...metadata,
+          readImageDimensions: async file => {
+            state.reads++;
+            const result = await metadata.readImageDimensions(file);
+            if (state.onRead) await state.onRead(file);
+            return result;
+          },
+        };
+        if (["../controllers/chapters", "../services/chapters"].includes(name))
+          return loadModule(moduleRequire.resolve(name));
+        return moduleRequire(name);
+      },
+    }, { filename });
+    return module.exports;
+  }
+  loadModule(filename);
   return {
     rows, state, cache, write,
     async request(expectedCode = 0, query = {}) {

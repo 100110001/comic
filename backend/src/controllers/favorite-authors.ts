@@ -1,0 +1,46 @@
+import {
+  getFavoriteAuthors,
+  favoriteAuthor,
+  unfavoriteAuthor,
+} from "../services/favorite-authors";
+import type { Request, Response } from "express";
+import { ok, fail } from "../utils/response";
+
+export async function getFavoriteAuthorsController(
+  _req: Request,
+  res: Response,
+) {
+  try {
+    const result = await getFavoriteAuthors();
+    ok(res, result);
+  } catch (err) {
+    console.error("[favorite authors]", err);
+    fail(res, "Failed to fetch favorite authors", 1, 500);
+  }
+}
+
+export async function favoriteAuthorController(req: Request, res: Response) {
+  try {
+    const author = String(req.body?.author ?? "").trim();
+    if (!author) return fail(res, "author is required");
+
+    const result = await favoriteAuthor(author);
+    ok(res, result);
+  } catch (err) {
+    console.error("[favorite author]", err);
+    fail(res, "Failed to favorite author", 1, 500);
+  }
+}
+
+export async function unfavoriteAuthorController(req: Request, res: Response) {
+  try {
+    const author = String(req.body?.author ?? "").trim();
+    if (!author) return fail(res, "author is required");
+
+    const result = await unfavoriteAuthor(author);
+    ok(res, result);
+  } catch (err) {
+    console.error("[unfavorite author]", err);
+    fail(res, "Failed to unfavorite author", 1, 500);
+  }
+}
