@@ -2,6 +2,7 @@
 const ENDPOINTS = [
   { method: "GET", url: "/api/admin/dashboard", label: "后台看板快照" },
   { method: "GET", url: "/api/health", label: "健康检查" },
+  { method: "GET", url: "/api/ready", label: "数据库就绪检查" },
   {
     method: "GET",
     url: "/api/comics?pageOffset=1&pageSize=20",
