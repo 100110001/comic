@@ -5,6 +5,11 @@ import type { Comic } from "./scan";
 import path from "node:path";
 import { parsePort } from "../utils/config-input";
 import { withImportLock } from "../utils/import-lock";
+import {
+  findExistingComic,
+  readComicPresence,
+  planComicPresence,
+} from "../utils/import-presence";
 dotenv.config();
 
 const BATCH_SIZE = 200;
@@ -220,40 +225,20 @@ async function runImport(
 
     // 只有完整导入成功后才提交删除/恢复状态；失败时保留之前的可见状态。
     report("mark-missing");
-    const [dbComics] = await conn.query<mysql.RowDataPacket[]>(
-      "SELECT id, title, author, cover_path, source_root, deleted_at FROM comics",
+    const dbComics = await readComicPresence(conn);
+    const { changes, missing, unknownRoot } = planComicPresence(
+      dbComics,
+      scannedIds,
+      sourceRoot,
     );
-    let missingCount = 0;
-    const changes: Array<{ id: number; present: boolean }> = [];
-    for (const row of dbComics) {
-      const present = scannedIds.has(row.id);
-      const belongs =
-        sourceRoot !== undefined &&
-        (row.source_root != null
-          ? path.relative(sourceRoot, path.resolve(row.source_root)) === ""
-          : typeof row.cover_path === "string" &&
-            insideRoot(sourceRoot, row.cover_path));
-      if (present && sourceRoot !== undefined) {
-        if (
-          row.deleted_at != null ||
-          row.source_root == null ||
-          path.relative(sourceRoot, path.resolve(row.source_root)) !== ""
-        )
-          changes.push({ id: row.id, present: true });
-      } else if (!present && (belongs || sourceRoot === undefined)) {
-        console.log(
-          `\n[missing] 磁盘上未找到: ${row.title}${row.author ? ` (${row.author})` : ""}`,
-        );
-        missingCount++;
-        if (belongs && row.deleted_at == null)
-          changes.push({ id: row.id, present: false });
-      } else if (
-        !present &&
-        sourceRoot !== undefined &&
-        row.source_root == null
-      ) {
-        console.log(`\n[skip] 无法确认漫画库归属，保留: ${row.title}`);
-      }
+    const missingCount = missing.length;
+    for (const row of missing) {
+      console.log(
+        `\n[missing] 磁盘上未找到: ${row.title}${row.author ? ` (${row.author})` : ""}`,
+      );
+    }
+    for (const row of unknownRoot) {
+      console.log(`\n[skip] 无法确认漫画库归属，保留: ${row.title}`);
     }
     if (changes.length) {
       await conn.beginTransaction();
@@ -286,16 +271,6 @@ async function runImport(
     // 只有正文成功才进入关闭阶段，避免收尾覆盖原失败阶段。
     report("close");
   });
-}
-
-function insideRoot(root: string, file: string) {
-  const relative = path.relative(root, path.resolve(file));
-  return (
-    relative !== "" &&
-    relative !== ".." &&
-    !relative.startsWith(`..${path.sep}`) &&
-    !path.isAbsolute(relative)
-  );
 }
 
 async function insertImages(conn: mysql.Connection, rows: Value[][]) {
@@ -338,11 +313,7 @@ async function upsertComic(
   author: string | null,
   coverPath: string | null,
 ): Promise<{ id: number; new: boolean }> {
-  const [rows] = await conn.execute<mysql.RowDataPacket[]>(
-    "SELECT id, cover_path, author FROM comics WHERE title = ?",
-    [title],
-  );
-  const match = rows.find((r) => (r.author ?? null) === (author ?? null));
+  const match = await findExistingComic(conn, title, author);
   if (match) {
     if (coverPath != null && match.cover_path !== coverPath) {
       await conn.execute("UPDATE comics SET cover_path = ? WHERE id = ?", [

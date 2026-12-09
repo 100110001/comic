@@ -100,6 +100,7 @@ Pop-Location
 | `npm run setup:waifu2x` | 重新下载与更新 Windows 超分引擎，日常启动不需要执行 |
 | `npm run db:init` | 初始化数据库并补齐既有表约束；需要 MySQL |
 | `npm run comics:sync` | 扫描漫画目录、增量导入本次结果、可选清缓存；用于已有数据库的日常更新 |
+| `npm run comics:preview-missing` | 只读扫描与查询，列出待新增软删除候选；不导入、不写文件、不清缓存 |
 | `npm run comics:organize` | 先展开 original，再将无子目录漫画的根图片归入第1話；不更新数据库 |
 | `npm run comics:fix-chapter-order` | 不重扫磁盘，修复数据库章节排序和封面，再可选清缓存 |
 | `npm run cache:clear` | 清理本项目 Redis 缓存；Redis 不可用时失败；加 `-- --optional` 可在不可用时跳过 |
@@ -121,6 +122,16 @@ npm run comics:organize -- --root "<漫画库>" --dry-run
 
 维护命令按 `db:*`、`comics:*`、`cache:*` 分组，各入口直接执行对应脚本，不保留旧名称别名。
 `setup` 组合 `db:init` 与 `comics:sync`；同步内部依次扫描、导入和可选清缓存，必需阶段失败即停止。
+
+在 backend 目录运行 `npm run comics:preview-missing` 可先审查当前缺失候选。命令不接受参数，
+输出 `comic_missing_preview` JSON：`sourceRoot` 为配置入口绝对路径，`scannedComics` 为扫描数量，
+`candidates` 列出尚未软删除的缺失漫画 ID、标题和作者；`alreadyDeletedMissing` 为已软删除且仍缺失数量，
+`unknownRootSkipped` 为归属不明而跳过的数量。其他库和已扫描到的记录不计入缺失。
+预览与同步、初始化、排序修复使用同一把维护锁；竞争失败不扫描。空扫描或扫描失败拒绝输出候选。
+它不修改数据库、收藏或进度，不写扫描文件/历史，不操作 Redis，也不整理磁盘。
+预览不是后续执行的确认令牌：sync 会重新扫描，非空但不完整挂载仍可能列出大量候选；异常时先检查挂载和目录。
+本步没有新增数量阈值，也没有改变 sync 的默认缺失标记行为。若后续内容导入失败，候选不会被实际标记。
+已有空作者同名重复记录仍沿用当前首次匹配规则，预览不保证修复这种历史歧义。
 
 `comics:sync` 现在先取得导入锁再扫描；同一 MySQL 服务已有协作导入、初始化或排序修复时，新的同步立即报错退出 1，
 不扫描、不写库、不清缓存，也不结束原任务。同一服务的不同数据库也保守串行化；等待原任务结束后重新运行即可。

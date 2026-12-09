@@ -55,6 +55,7 @@ scope: convention
 - 后端维护命令按 `db:*`、`comics:*`、`cache:*` 分组，直接调用对应脚本，不保留
   无分组的旧名称别名。`setup` 组合数据库初始化和 `comics:sync`；日常同步合并扫描、
   导入、可选清缓存，`comics:organize` 独立整理磁盘，不纳入同步。
+  `comics:preview-missing` 独立执行只读缺失预览，不调用导入或写入扫描结果。
 - 统一配置模块加载时验证 `PORT`、`DB_PORT`、`REDIS_PORT`：仅接受完整 ASCII 十进制
   数字，范围 1—65535，允许前导零；显式空串、空白、指数、尾缀及越界值均失败。
   错误只含字段名与规则，不回显原值。缺省配置值分别为 8888、3306、6379，但服务
@@ -153,7 +154,7 @@ scope: convention
 - 无输入的接口不添加空 schema；未知附加查询/正文属性保持忽略。静态文件路径和文件
   查询代际参数由既有文件处理中间件处理，不施加全局数字校验。
 - stop、db:init、comics:fix-chapter-order、独立 scan 和 setup:waifu2x 不接受额外命令参数；
-  包括 --dry-run 在内的未知参数在实际操作前失败，不能被静默忽略。sync 原有无参数约束保留。
+  包括 --dry-run 在内的未知参数在实际操作前失败，不能被静默忽略。sync 与 preview-missing 均不接受参数。
 - organize 拒绝重复 --root 或 --comic，继续拒绝未知参数及互斥目标；重复布尔开关
   仍无额外含义。cache:clear 只接受既有 --optional。CLI 的原默认执行行为不变，未指定
   --dry-run 的操作不会自动成为预览；错误全局配置可能先于用法检查失败。

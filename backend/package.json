@@ -15,6 +15,7 @@
     "setup:waifu2x": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-waifu2x.ps1",
     "db:init": "ts-node src/db/init.ts",
     "comics:sync": "ts-node src/scripts/sync.ts",
+    "comics:preview-missing": "ts-node src/scripts/preview-missing.ts",
     "comics:organize": "ts-node src/scripts/organize.ts",
     "comics:fix-chapter-order": "ts-node src/scripts/fix-chapter-order.ts",
     "cache:clear": "ts-node src/scripts/clear-cache.ts"
