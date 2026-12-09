@@ -8,7 +8,7 @@ import {
   getComicsController,
   getRandomComicsController,
   openComicDirectoryController,
-  validateComicPagination,
+  validateComicListQuery,
 } from "../controllers/comics";
 import { fail } from "../utils/response";
 import { positiveIdSchema } from "../utils/route-input";
@@ -18,17 +18,17 @@ export const comicsRouter: Router = Router();
 // 列表（分页 + 搜索）
 comicsRouter.get(
   "/",
-  validateComicPagination,
+  validateComicListQuery,
   cacheResponse(
     (req, res) => {
       const random = req.query.random === "1";
       const recent = !random && req.query.sort === "recent";
-      const seed = parseInt(String(req.query.seed ?? ""));
-      if (random && !Number.isInteger(seed)) return null;
+      const { seed } = res.locals.comicList;
+      if (random && seed === undefined) return null;
       return [
         "comics",
-        res.locals.comicPagination.pageOffset,
-        res.locals.comicPagination.pageSize,
+        res.locals.comicList.pageOffset,
+        res.locals.comicList.pageSize,
         String(req.query.keyword ?? "").trim(),
         recent,
         random,

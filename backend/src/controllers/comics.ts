@@ -61,13 +61,23 @@ export async function getComicDetailController(req: Request, res: Response) {
   }
 }
 
-export interface ComicPaginationLocals {
-  comicPagination: { pageOffset: number; pageSize: number };
+// 种子允许 0 和负数，但不接受指数、空白或部分数字解析。
+const randomSeedSchema = z
+  .string()
+  .refine((value) => {
+    const digits = value.startsWith("-") ? value.slice(1) : value;
+    return digits.length > 0 && !/[^0-9]/.test(digits);
+  })
+  .transform(Number)
+  .pipe(z.int());
+
+export interface ComicListLocals {
+  comicList: { pageOffset: number; pageSize: number; seed?: number };
 }
 
-export function validateComicPagination(
+export function validateComicListQuery(
   req: Request,
-  res: Response<unknown, ComicPaginationLocals>,
+  res: Response<unknown, ComicListLocals>,
   next: NextFunction,
 ) {
   const page = positiveIdSchema.safeParse(req.query.pageOffset ?? "1");
@@ -79,21 +89,25 @@ export function validateComicPagination(
   if (!Number.isSafeInteger((page.data - 1) * pageSize)) {
     return fail(res, "分页偏移量超出安全整数范围");
   }
-  // 缓存身份和业务查询共用已经验证、限制大小后的分页值。
-  res.locals.comicPagination = { pageOffset: page.data, pageSize };
+  let seed: number | undefined;
+  if (req.query.random === "1" && req.query.seed !== undefined) {
+    const parsedSeed = randomSeedSchema.safeParse(req.query.seed);
+    if (!parsedSeed.success) return fail(res, "seed 必须为十进制安全整数");
+    seed = parsedSeed.data;
+  }
+  // 缓存身份和业务查询共用已经验证、规范化的分页与种子。
+  res.locals.comicList = { pageOffset: page.data, pageSize, seed };
   next();
 }
 
 export async function getComicsController(
   req: Request,
-  res: Response<unknown, ComicPaginationLocals>,
+  res: Response<unknown, ComicListLocals>,
 ) {
   try {
-    const { pageOffset, pageSize } = res.locals.comicPagination;
+    const { pageOffset, pageSize, seed } = res.locals.comicList;
     const random = req.query.random === "1";
     const recent = !random && req.query.sort === "recent";
-    const seed = parseInt(String(req.query.seed ?? ""));
-    const hasSeed = Number.isInteger(seed);
     const keyword = String(req.query.keyword ?? "").trim();
 
     const { rows, total } = await getComics({
@@ -102,7 +116,7 @@ export async function getComicsController(
       keyword,
       random,
       recent,
-      seed: hasSeed ? seed : undefined,
+      seed,
     });
     ok(res, rows, { pageOffset, pageSize, total });
   } catch {
