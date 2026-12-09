@@ -109,7 +109,9 @@ test("旧数据库幂等补充软删除字段，迁移失败也释放连接", as
   const module = { exports: {} };
   const conn = {
     async query(sql) {
+      if (typeof sql === "object") sql = sql.sql;
       statements.push(sql);
+      if (sql === "SELECT GET_LOCK(?, 0) AS acquired") return [[{ acquired: 1 }]];
       if (fail) throw new Error("迁移失败");
       const match = sql.match(/ADD COLUMN (\w+)/);
       if (match) columns.add(match[1]);
@@ -119,11 +121,13 @@ test("旧数据库幂等补充软删除字段，迁移失败也释放连接", as
       return [[{ cnt: sql.includes("COLUMNS") ? Number(columns.has(params[0])) : 1 }]];
     },
     async end() { closed++; },
+    on() {}, destroy() {},
   };
   const isolatedRequire = name => {
     if (name === "mysql2/promise") return { createConnection: async () => conn };
     if (name === "dotenv") return { config() {} };
     if (name === "../utils/config-input") return require("../dist/utils/config-input");
+    if (name === "../utils/import-lock") return require("../dist/utils/import-lock");
     if (name === "fs") return { readFileSync: () => fs.readFileSync(path.resolve(__dirname, "../src/db/schema.sql"), "utf8") };
     if (name === "path") return path;
     throw new Error(name);

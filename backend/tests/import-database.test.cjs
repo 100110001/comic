@@ -97,6 +97,7 @@ function fixture({ comics = [], chapters = [], images = [], fail } = {}) {
       if (name === "mysql2/promise") return { createConnection: async () => conn };
       if (name === "dotenv") return { config() {} };
       if (name === "../utils/config-input") return require("../dist/utils/config-input");
+      if (name === "../utils/import-lock") return require("../dist/utils/import-lock");
       if (name === "node:path") return path;
       if (name === "../utils/progress") return { progress() {}, done: text => logs.push(text) };
       if (name === "../utils/image-metadata") return { readImageDimensions: async imagePath => {

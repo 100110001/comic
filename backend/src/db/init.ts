@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import dotenv from "dotenv";
 import { parsePort } from "../utils/config-input";
+import { withImportLock } from "../utils/import-lock";
 dotenv.config();
 
 export async function init() {
@@ -14,7 +15,7 @@ export async function init() {
     multipleStatements: true,
   });
 
-  try {
+  await withImportLock(conn, async (checkConnection) => {
     const sql = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf-8");
     await conn.query(sql);
 
@@ -53,10 +54,9 @@ export async function init() {
       "chapter_id, filename",
     );
 
+    checkConnection();
     console.log("Database initialized successfully");
-  } finally {
-    await conn.end();
-  }
+  });
 }
 
 async function ensureUniqueKey(
