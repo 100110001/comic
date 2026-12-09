@@ -6,10 +6,15 @@ import { randomUUID } from "node:crypto";
 import { saveSyncHistory, type SyncResult } from "../utils/sync-history";
 import { MissingGuardError, type MissingGuard } from "../utils/missing-guard";
 
+import {
+  parseMissingConfirmation,
+  MissingConfirmationError,
+} from "../utils/missing-confirmation";
+
 type Stage =
   Exclude<ImportStep, "database-complete"> | "validate" | "save" | "cache";
 const failureHints: Record<Stage, string> = {
-  validate: "用法: comics:sync（不接受参数）",
+  validate: "用法: comics:sync [--confirm-missing <64位小写十六进制校验码>]",
   connect: "连接数据库失败，请检查数据库服务与配置",
   lock: "取得维护锁失败，请确认其他维护任务已结束后重试",
   scan: "扫描失败或未发现漫画，请检查漫画库挂载、目录结构和扫描文件写入权限",
@@ -42,8 +47,9 @@ async function main() {
     database: "not-started",
     cache: "not-started",
   };
+  let confirmationFailed = false;
   try {
-    if (process.argv.length > 2) throw new Error(failureHints.validate);
+    const confirmation = parseMissingConfirmation(process.argv.slice(2));
     await syncComics(
       () => {
         const comics = scan();
@@ -66,9 +72,11 @@ async function main() {
           if (step === "import") result.database = "partial-or-unknown";
         }
       },
+      confirmation,
     );
     result.status = "success";
   } catch (error) {
+    confirmationFailed = error instanceof MissingConfirmationError;
     if (error instanceof MissingGuardError) result.missingGuard = error.guard;
     process.exitCode = 1;
   }
@@ -79,9 +87,11 @@ async function main() {
     durationMs: Math.round(performance.now() - started),
     ...(result.status === "failed"
       ? {
-          message: result.missingGuard?.blocked
-            ? "缺失数量超过10本或导入前可见漫画的20%，已停止标记；请先预览并检查挂载与目录"
-            : failureHints[result.stage],
+          message: confirmationFailed
+            ? "缺失候选或库信息已变化，未执行缺失标记；请重新预览并核对校验码"
+            : result.missingGuard?.blocked
+              ? "缺失数量超过10本或导入前可见漫画的20%，已停止标记；请先预览并检查挂载与目录"
+              : failureHints[result.stage],
         }
       : {}),
   };

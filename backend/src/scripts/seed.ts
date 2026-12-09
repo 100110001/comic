@@ -12,6 +12,10 @@ import {
   matchScannedComicIds,
 } from "../utils/import-presence";
 import { enforceMissingGuard } from "../utils/missing-guard";
+import {
+  createMissingConfirmation,
+  enforceMissingConfirmation,
+} from "../utils/missing-confirmation";
 dotenv.config();
 
 const BATCH_SIZE = 200;
@@ -52,8 +56,9 @@ export async function syncComics(
   root: string,
   afterImport: (comics: Comic[]) => Promise<void>,
   onProgress?: (step: ImportStep) => void,
+  confirmation?: string,
 ) {
-  await runImport(scan, root, afterImport, onProgress);
+  await runImport(scan, root, afterImport, onProgress, confirmation);
 }
 
 function checkScan(comics: Comic[], root?: string) {
@@ -69,6 +74,7 @@ async function runImport(
   root?: string,
   afterImport?: (comics: Comic[]) => Promise<void>,
   onProgress?: (step: ImportStep) => void,
+  confirmation?: string,
 ) {
   // 进度观察不能改变导入行为或阻止连接收尾。
   const report = (step: ImportStep) => {
@@ -80,12 +86,15 @@ async function runImport(
   };
   report("connect");
   const sourceRoot = root === undefined ? undefined : path.resolve(root);
-  const conn = await mysql.createConnection({
+  const databaseTarget = {
     host: process.env.DB_HOST ?? "localhost",
     port: parsePort(process.env.DB_PORT, "DB_PORT", 3306),
+    database: process.env.DB_NAME ?? "comic",
+  };
+  const conn = await mysql.createConnection({
+    ...databaseTarget,
     user: process.env.DB_USER ?? "root",
     password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME ?? "comic",
     multipleStatements: true,
   });
 
@@ -103,6 +112,10 @@ async function runImport(
       const initialPlan = planComicPresence(before, existingIds, sourceRoot);
       visibleBeforeImport = initialPlan.visibleCount;
       enforceMissingGuard(initialPlan);
+      enforceMissingConfirmation(
+        confirmation,
+        createMissingConfirmation(initialPlan, sourceRoot, databaseTarget),
+      );
       checkConnection();
     }
     report("import");
@@ -241,8 +254,18 @@ async function runImport(
     const dbComics = await readComicPresence(conn);
     const plan = planComicPresence(dbComics, scannedIds, sourceRoot);
     // 固定导入前基数，不能被本次新增/恢复稀释；整组状态事务尚未开始。
-    if (visibleBeforeImport !== undefined)
+    if (visibleBeforeImport !== undefined && sourceRoot !== undefined) {
       enforceMissingGuard(plan, visibleBeforeImport);
+      enforceMissingConfirmation(
+        confirmation,
+        createMissingConfirmation(
+          plan,
+          sourceRoot,
+          databaseTarget,
+          visibleBeforeImport,
+        ),
+      );
+    }
     const { changes, missing, unknownRoot } = plan;
     const missingCount = missing.length;
     for (const row of missing) {

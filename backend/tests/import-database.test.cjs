@@ -99,6 +99,7 @@ function fixture({ comics = [], chapters = [], images = [], fail } = {}) {
       if (name === "../utils/config-input") return require("../dist/utils/config-input");
       if (name === "../utils/import-lock") return require("../dist/utils/import-lock");
       if (name === "../utils/import-presence") return require("../dist/utils/import-presence");
+      if (name === "../utils/missing-confirmation") return require("../dist/utils/missing-confirmation");
       if (name === "../utils/missing-guard") return require("../dist/utils/missing-guard");
       if (name === "node:path") return path;
       if (name === "../utils/progress") return { progress() {}, done: text => logs.push(text) };

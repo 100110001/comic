@@ -14,18 +14,23 @@ import {
   type MissingGuard,
 } from "../utils/missing-guard";
 
+import { createMissingConfirmation } from "../utils/missing-confirmation";
+
 async function main() {
   if (process.argv.length > 2) {
     console.error("用法: comics:preview-missing（不接受参数，仅预览）");
     process.exitCode = 1;
     return;
   }
-  const conn = await mysql.createConnection({
+  const databaseTarget = {
     host: process.env.DB_HOST ?? "localhost",
     port: parsePort(process.env.DB_PORT, "DB_PORT", 3306),
+    database: process.env.DB_NAME ?? "comic",
+  };
+  const conn = await mysql.createConnection({
+    ...databaseTarget,
     user: process.env.DB_USER ?? "root",
     password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME ?? "comic",
   });
   let result:
     | {
@@ -36,6 +41,7 @@ async function main() {
         alreadyDeletedMissing: number;
         unknownRootSkipped: number;
         missingGuard: MissingGuard;
+        confirmation: string;
       }
     | undefined;
   await withImportLock(conn, async (checkConnection) => {
@@ -63,13 +69,18 @@ async function main() {
       ).length,
       unknownRootSkipped: plan.unknownRoot.length,
       missingGuard: evaluateMissingGuard(plan),
+      confirmation: createMissingConfirmation(
+        plan,
+        config.comicRoot,
+        databaseTarget,
+      ),
     };
     checkConnection();
   });
   // 连接成功收尾后才发布完整预览，不保存文件或进入实际导入。
   console.log(`\n${JSON.stringify(result)}`);
   console.log(
-    "仅预览，未修改数据；不保证扫描完整，也不代表后续同步会使用同一结果。异常时请先检查挂载与目录。",
+    "仅预览，未修改数据；可用 comics:sync --confirm-missing <confirmation> 核对候选，仍受数量保护。不保证扫描完整，异常时请先检查挂载与目录。",
   );
 }
 
