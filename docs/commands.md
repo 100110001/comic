@@ -135,7 +135,8 @@ npm run comics:organize -- --root "<漫画库>" --dry-run
 或修改 PORT 后重试。其他监听错误也报告错误码和系统调用信息，并以失败状态退出。
 启动失败先断开 Redis 并销毁数据库连接池，清理最多等待 5 秒后以状态码 1 退出。
 `npm run dev` 的服务子进程失败后，nodemon 可能仍停留在等待代码变更状态；
-监视器存活不代表后端已启动。`npm run start` 则直接返回服务进程的失败状态。
+监视器存活不代表后端已启动。`npm run start` 的启动失败也会返回失败；但控制台中断
+可能同时作用于 npm 和服务子进程，两者的退出状态不一定相同，详见下表。
 
 `npm run stop` 只在手动执行时生效：Windows 精确匹配本地 TCP 监听端口并使用
 `taskkill /F` 强制结束进程，查询或结束失败时返回失败；它可能终止非本项目进程，
@@ -152,15 +153,30 @@ npm run comics:organize -- --root "<漫画库>" --dry-run
 
 | 入口 | 行为与验证范围 |
 | --- | --- |
-| 直接运行 `node dist/server.js` / `npm run start` | Node 收到受支持的信号时进入上述流程；生产监督器须给出至少 15 秒收尾预算并留调度余量。实际监督器及 npm 包装层的信号转发尚未实测 |
-| Windows 终端 Ctrl+C / Ctrl+Break | Node 文档对应 SIGINT/SIGBREAK；本机工具 PTY 未交付 Ctrl+C，不能把它记为终端验收通过 |
-| Windows `npm run dev` 的默认重启 | 已安装 nodemon 3.1.14 源码的默认 SIGUSR2 路径调用 `taskkill /T /F` 结束其子进程树，不能保证执行本流程；本次未改变监视器或运行真实 dev 服务 |
+| 直接运行 Node | 在隔离 Windows 控制台中，系统 CTRL_C_EVENT / CTRL_BREAK_EVENT 分别触发 SIGINT/SIGBREAK；服务执行一次收尾并退出 0。实际生产监督器须给出至少 15 秒收尾预算并留调度余量，具体监督器尚未验收 |
+| Windows `npm run start` | 临时项目采用相同的 npm → Node 启动方式，控制台事件广播后服务完成一次收尾。实测 npm 外层退出码为 Ctrl+C 下 1、Ctrl+Break 下 3221225786；服务日志均记录收尾状态 0。不能把包装层退出码等同于服务清理结果，也不能把控制台广播证明为 npm 主动转发 |
+| Windows Ctrl+C / Ctrl+Break | 已通过系统 GenerateConsoleCtrlEvent 验证操作系统事件交付，不是 process.emit。工具 PTY 键盘字符输入仍未证明能生成事件；特殊终端、原始输入模式和忽略 Ctrl+C 的环境需另验 |
+| Windows `npm run dev` 的默认重启 | nodemon 3.1.14 默认 SIGUSR2 路径调用 `taskkill /T /F` 结束其子进程树。临时文件变更实测旧服务退出、新服务启动，旧实例无 Shutdown 或数据库清理记录；未修改监视器，也未运行真实业务 dev 服务 |
 | 非 Windows nodemon 重启 | 服务接收 SIGUSR2，成功收尾后重新以该信号退出；nodemon 还会向子进程树发信号，活动推理不保证完成。本机未做非 Windows 实测 |
 | 手动 `npm run stop` 或外部强杀 | 仍为强制终止，不能保证异步清理；不是本节的正常停机入口 |
 
 一次性隔离检查通过：退出处理路径、慢请求完成、晚到请求拒绝、重复信号、初始化中
 退出、10 秒工作截止、5 秒清理截止，以及受控推理子进程取消与缓存保留。使用替身触发
 信号处理路径不等于操作系统实际信号交付；没有连接真实 MySQL/Redis 或启动 GPU 引擎。
+
+2026-12-09 补充平台验证：Windows、Node **24.11.1**、npm **11.15.0**、nodemon
+**3.1.14**。一次性脚本在专属隐藏控制台执行当前编译产物的启动入口，依赖通过白名单
+替身隔离，HTTP 使用临时端口。系统事件只广播到该验证控制台；nodemon 只监视临时
+文件，重启只涉及它创建的临时进程树。等待并核对服务进程退出后才记录结果。
+
+首次 Ctrl+C 验证未交付事件，排查发现需在验证控制台显式清除继承的“忽略 Ctrl+C”
+属性；重新验证后 Node 与 npm 子进程均收到 SIGINT。这是验证环境条件，不是服务端
+业务代码缺陷。实现依据见 [Microsoft 控制台事件文档](https://learn.microsoft.com/en-us/windows/console/generateconsolectrlevent)
+与[处理器及继承属性说明](https://learn.microsoft.com/en-us/windows/console/setconsolectrlhandler)。
+这些结果不覆盖真实数据库断开、GPU 引擎、非 Windows 系统或具体生产监督器；也不证明
+强杀时可以清理。生产环境若需要可靠的正常停机，应核对直接被监督的 Node 进程收到
+什么信号，并分别观察服务日志与监督器状态。
+
 终端信号与 Windows `process.kill()` 的区别见 [Node 信号文档](https://nodejs.org/download/release/v24.11.0/docs/api/process.html#signal-events)；
 关闭监听与强制关闭连接的语义见 [Node HTTP 文档](https://nodejs.org/download/release/latest-v24.x/docs/api/http.html#serverclosecallback)。
 
