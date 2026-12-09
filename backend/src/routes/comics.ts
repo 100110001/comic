@@ -4,7 +4,10 @@ import { Router } from "express";
 import type { Request, Response } from "express";
 import { db } from "../db/knex";
 import { comicQuery } from "../services/comics";
-import { getComicDetailController } from "../controllers/comics";
+import {
+  getComicDetailController,
+  getComicsController,
+} from "../controllers/comics";
 import { ok, fail } from "../utils/response";
 import { positiveIdSchema } from "../utils/route-input";
 import { config } from "../config";
@@ -39,65 +42,7 @@ comicsRouter.get(
     },
     () => ["catalog"],
   ),
-  async (req: Request, res: Response) => {
-    try {
-      const pageOffset = Math.max(
-        1,
-        parseInt(String(req.query.pageOffset ?? 1)),
-      );
-      const random = req.query.random === "1";
-      const recent = !random && req.query.sort === "recent";
-      const seed = parseInt(String(req.query.seed ?? ""));
-      const hasSeed = Number.isInteger(seed);
-      const pageSize = Math.min(
-        random ? 500 : 100,
-        Math.max(1, parseInt(String(req.query.pageSize ?? 20))),
-      );
-      const keyword = String(req.query.keyword ?? "").trim();
-
-      let query = comicQuery();
-      if (keyword) {
-        query = query.where(function () {
-          this.where("comics.title", "like", `%${keyword}%`).orWhere(
-            "comics.author",
-            "like",
-            `%${keyword}%`,
-          );
-        });
-      }
-
-      let totalQuery = db("comics").whereNull("comics.deleted_at");
-      if (keyword) {
-        totalQuery = totalQuery.where(function () {
-          this.where("comics.title", "like", `%${keyword}%`).orWhere(
-            "comics.author",
-            "like",
-            `%${keyword}%`,
-          );
-        });
-      }
-      const total = await totalQuery
-        .countDistinct({ total: "comics.id" })
-        .first()
-        .then((r) => Number(r!.total));
-      const ordered = random
-        ? hasSeed
-          ? query.orderByRaw("RAND(?)", [seed])
-          : query.orderByRaw("RAND()")
-        : recent
-          ? query
-              .orderBy("comics.created_at", "desc")
-              .orderBy("comics.id", "desc")
-          : query.orderBy("comics.title");
-      const rows = await ordered
-        .limit(pageSize)
-        .offset((pageOffset - 1) * pageSize);
-
-      ok(res, rows, { pageOffset, pageSize, total });
-    } catch {
-      fail(res, "Failed to fetch comics", 1, 500);
-    }
-  },
+  getComicsController,
 );
 
 // 随机（必须在 /:id 前注册）

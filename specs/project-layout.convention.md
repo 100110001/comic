@@ -16,12 +16,13 @@ scope: convention
   工具元数据和 Windows 安装器。Flutter、Dart 与 Inno Setup 命令均从该目录执行。
 - `backend/` 是独立 Node.js 后端项目，其依赖、构建、数据库和内容维护命令均从
   该目录执行。
-- 漫画详情 GET 采用 Router → Controller → Service：`routes/comics.ts` 编排路径、
-  ID 校验与缓存；`controllers/comics.ts` 处理 HTTP 成功、404 和 500 响应；
-  `services/comics.ts` 查询并组装详情数据，接收已验证的数字 ID，返回数据或 null，
-  不依赖 Express，也不反向引用路由或控制器。依赖错误交由控制器转换为原错误响应。
+- 漫画列表与详情 GET 采用 Router → Controller → Service：`routes/comics.ts` 编排
+  路径、详情 ID 校验与缓存；`controllers/comics.ts` 解析列表参数并处理 HTTP 响应；
+  `services/comics.ts` 接收列表查询选项或已验证的详情数字 ID，返回列表与总数、详情
+  数据或 null，不依赖 Express，也不反向引用路由或控制器。依赖错误由控制器转换
+  为原错误响应。列表缓存参数解析和既有宽松输入行为保持，严格校验另行逐步实施。
 - 漫画聚合查询由同一服务提供，列表、随机与收藏复用新的查询构造器；查询职责下移
-  不改变过滤、排序、缓存身份或返回字段。当前仅详情完成三层拆分，其他入口仍保留
+  不改变过滤、排序、缓存身份或返回字段。当前列表与详情完成三层拆分，其他入口仍保留
   原有路由内处理，不为此强制新增 Model、Repository、基类或依赖注入框架。
 - 后端维护命令按 `db:*`、`comics:*`、`cache:*` 分组，直接调用对应脚本，不保留
   无分组的旧名称别名。`setup` 组合数据库初始化和 `comics:sync`；日常同步合并扫描、

@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { getComicDetail } from "../services/comics";
+import { getComicDetail, getComics } from "../services/comics";
 import { ok, fail } from "../utils/response";
 
 // ID 已由路由在缓存之前验证并规范化。
@@ -10,5 +10,32 @@ export async function getComicDetailController(req: Request, res: Response) {
     ok(res, comic);
   } catch {
     fail(res, "Failed to fetch comic", 1, 500);
+  }
+}
+
+export async function getComicsController(req: Request, res: Response) {
+  try {
+    const pageOffset = Math.max(1, parseInt(String(req.query.pageOffset ?? 1)));
+    const random = req.query.random === "1";
+    const recent = !random && req.query.sort === "recent";
+    const seed = parseInt(String(req.query.seed ?? ""));
+    const hasSeed = Number.isInteger(seed);
+    const pageSize = Math.min(
+      random ? 500 : 100,
+      Math.max(1, parseInt(String(req.query.pageSize ?? 20))),
+    );
+    const keyword = String(req.query.keyword ?? "").trim();
+
+    const { rows, total } = await getComics({
+      pageOffset,
+      pageSize,
+      keyword,
+      random,
+      recent,
+      seed: hasSeed ? seed : undefined,
+    });
+    ok(res, rows, { pageOffset, pageSize, total });
+  } catch {
+    fail(res, "Failed to fetch comics", 1, 500);
   }
 }

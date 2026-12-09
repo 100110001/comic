@@ -48,3 +48,58 @@ export async function getComicDetail(id: number) {
     chapters,
   };
 }
+
+export interface ComicListOptions {
+  pageOffset: number;
+  pageSize: number;
+  keyword: string;
+  random: boolean;
+  recent: boolean;
+  seed?: number;
+}
+
+export async function getComics({
+  pageOffset,
+  pageSize,
+  keyword,
+  random,
+  recent,
+  seed,
+}: ComicListOptions) {
+  let query = comicQuery();
+  if (keyword) {
+    query = query.where(function () {
+      this.where("comics.title", "like", `%${keyword}%`).orWhere(
+        "comics.author",
+        "like",
+        `%${keyword}%`,
+      );
+    });
+  }
+
+  let totalQuery = db("comics").whereNull("comics.deleted_at");
+  if (keyword) {
+    totalQuery = totalQuery.where(function () {
+      this.where("comics.title", "like", `%${keyword}%`).orWhere(
+        "comics.author",
+        "like",
+        `%${keyword}%`,
+      );
+    });
+  }
+  const total = await totalQuery
+    .countDistinct({ total: "comics.id" })
+    .first()
+    .then((r) => Number(r!.total));
+  const ordered = random
+    ? seed !== undefined
+      ? query.orderByRaw("RAND(?)", [seed])
+      : query.orderByRaw("RAND()")
+    : recent
+      ? query.orderBy("comics.created_at", "desc").orderBy("comics.id", "desc")
+      : query.orderBy("comics.title");
+  const rows = await ordered
+    .limit(pageSize)
+    .offset((pageOffset - 1) * pageSize);
+  return { rows, total };
+}
