@@ -2,7 +2,7 @@
 
 ## U1：安全启动与失败清理
 
-状态：实施中。
+状态：实现完成，待提交 PR；隔离启动检查及五项本地门禁全部通过。
 
 - 依赖：无。
 - 文件：`backend/package.json`、`backend/src/server.ts`、`docs/commands.md`。
