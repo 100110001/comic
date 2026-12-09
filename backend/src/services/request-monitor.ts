@@ -1,4 +1,9 @@
 import type { RequestHandler } from "express";
+import {
+  createConnectionObservation,
+  finishConnectionObservation,
+  runWithConnectionObservation,
+} from "../utils/connection-observation";
 
 export type RequestCategory = "api" | "image" | "upscale";
 type CacheOutcome = "hit" | "miss" | "unavailable" | "unused";
@@ -14,6 +19,7 @@ interface RecordEntry {
   elapsedMs: number;
   bytes: number | null;
   cache: CacheOutcome;
+  databaseConnection: ReturnType<typeof finishConnectionObservation>;
 }
 const startedAt = new Date().toISOString();
 const recordLimit = 500;
@@ -67,6 +73,7 @@ export const observeRequests: RequestHandler = (req, res, next) => {
         ? "api"
         : undefined;
   if (!category) return next();
+  const connectionObservation = createConnectionObservation();
   const started = performance.now();
   const requestedAt = new Date().toISOString();
   let settled = false;
@@ -102,6 +109,7 @@ export const observeRequests: RequestHandler = (req, res, next) => {
       elapsedMs: Math.round(performance.now() - started),
       bytes,
       cache,
+      databaseConnection: finishConnectionObservation(connectionObservation),
     };
     // 循环覆盖最旧记录，避免每次请求都搬移整个数组。
     records[nextRecordIndex] = entry;
@@ -117,7 +125,7 @@ export const observeRequests: RequestHandler = (req, res, next) => {
   };
   res.once("finish", finish);
   res.once("close", finish);
-  next();
+  runWithConnectionObservation(connectionObservation, next);
 };
 
 export function requestSnapshot() {

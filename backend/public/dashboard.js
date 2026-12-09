@@ -501,7 +501,9 @@
     const visible = data.traffic.records.filter(
       (r) =>
         (category === "all" || r.category === category) &&
-        (r.path + " " + r.method + " " + (r.requestId || "")).toLowerCase().includes(term) &&
+        (r.path + " " + r.method + " " + (r.requestId || ""))
+          .toLowerCase()
+          .includes(term) &&
         (status === "all" ||
           (status === "failed" && (r.aborted || r.status >= 400)) ||
           (status === "success" &&
@@ -534,6 +536,26 @@
         const requestId = el("div", "请求 ID：" + r.requestId, "muted");
         pathCell.append(requestId);
       }
+      const timingCell = el("td", ms(r.elapsedMs));
+      const connection = r.databaseConnection;
+      timingCell.append(
+        el(
+          "div",
+          connection
+            ? "取连接 " +
+                ms(connection.elapsedMs) +
+                " · " +
+                connection.attempts +
+                " 次 · 失败 " +
+                connection.failed +
+                " · 未完成 " +
+                connection.pending
+            : "取连接：未采集",
+          "muted",
+        ),
+      );
+      timingCell.title =
+        "取连接包含连接池等待和可能的新建连接；仅累计请求结束前已完成的获取，不是 SQL 执行耗时。并发获取的累计值可能大于请求耗时，不能直接相减。";
       tr.append(
         el("td", clock(r.requestedAt)),
         el("td", r.method),
@@ -547,7 +569,7 @@
               ? "协商缓存"
               : "—",
         ),
-        el("td", ms(r.elapsedMs)),
+        timingCell,
         el("td", bytes(r.bytes)),
       );
       body.append(tr);

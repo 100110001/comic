@@ -1,5 +1,6 @@
 import knex from "knex";
 import { config } from "../config";
+import { observeConnectionAcquisition } from "../utils/connection-observation";
 
 export const db = knex({
   client: "mysql2",
@@ -13,3 +14,5 @@ export const db = knex({
   },
   pool: { min: 0, max: 10 },
 });
+
+observeConnectionAcquisition(db.client);
