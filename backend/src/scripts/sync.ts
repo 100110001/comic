@@ -3,6 +3,7 @@ import { syncComics, type ImportStep } from "./seed";
 import { clearCache } from "./clear-cache";
 import { config } from "../config";
 import { randomUUID } from "node:crypto";
+import { saveSyncHistory, type SyncResult } from "../utils/sync-history";
 
 type Stage =
   Exclude<ImportStep, "database-complete"> | "validate" | "save" | "cache";
@@ -66,20 +67,24 @@ async function main() {
   } catch {
     process.exitCode = 1;
   }
-  // 单条有界摘要，先换行避免接在进度条末尾；不序列化原始异常。
+  const record: SyncResult = {
+    schemaVersion: 1,
+    ...result,
+    completedAt: new Date().toISOString(),
+    durationMs: Math.round(performance.now() - started),
+    ...(result.status === "failed"
+      ? { message: failureHints[result.stage] }
+      : {}),
+  };
+  // 终端与历史使用同一份最终结果；两种输出各自失败不相互阻断。
   try {
-    const record = JSON.stringify({
-      ...result,
-      durationMs: Math.round(performance.now() - started),
-      ...(result.status === "failed"
-        ? { message: failureHints[result.stage] }
-        : {}),
-    });
-    if (result.status === "failed") console.error(`\n${record}`);
-    else console.log(`\n${record}`);
+    const serialized = JSON.stringify(record);
+    if (result.status === "failed") console.error(`\n${serialized}`);
+    else console.log(`\n${serialized}`);
   } catch {
     // 输出故障不改变业务结果或退出状态。
   }
+  await saveSyncHistory(record);
 }
 
 void main().catch(() => {

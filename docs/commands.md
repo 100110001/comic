@@ -138,6 +138,7 @@ npm run comics:organize -- --root "<漫画库>" --dry-run
 | 字段 | 含义 |
 | --- | --- |
 | `runId`、`durationMs` | 本次运行编号、执行耗时；不包括模块加载 |
+| `schemaVersion`、`completedAt` | 记录格式版本 1、UTC 完成时间；耗时与完成时间不包括历史写入 |
 | `status` | `success` 或 `failed`；缓存按可选策略跳过仍可成功 |
 | `stage` | `validate` 参数、`connect` 连接、`lock` 获锁、`scan` 扫描、`import` 内容导入、`mark-missing` 缺失标记、`save` 导入后快照、`cache` 缓存、`close` 连接收尾 |
 | `scannedComics` | 本次扫描的漫画数量，未知为 `null`；不是新增条数 |
@@ -147,7 +148,15 @@ npm run comics:organize -- --root "<漫画库>" --dry-run
 
 例如 `status=failed, stage=save, database=completed` 表示数据库已完成，但本地扫描快照保存失败；
 不能将其解释为数据库已回滚。`scan()` 自身首次保存快照失败则归 `scan` 阶段。
-本步只输出终端，不保存历史；配置等模块加载失败、进程崩溃、强制中止或输出故障不保证有结果行。
+同一份摘要还会保存到 `backend/data/sync-history/`，成功和捕获失败都记录，锁竞争失败也可记录。
+文件名包含完成时间和运行编号，可在 backend 目录下用 `Get-ChildItem data/sync-history -File` 查看。
+目录已被 Git 忽略，无 HTTP 历史查询接口。配置等模块加载失败、进程崩溃或强制中止不保证留下记录。
+
+正常保存并清理后，按 `completedAt`、`runId` 保留最新 20 条可识别记录，每条最多 4 KiB。
+写入使用独占临时文件，完整关闭后以硬链接发布，拒绝覆盖同名记录；文件系统不支持硬链接时只发警告。
+写入或清理失败不改变同步成功/失败及退出码；终端输出与落盘分别尝试，不相互阻断。
+清理不递归，只处理命名与结构匹配的普通记录，`scan.json`、未知/损坏/过大文件、链接、子目录和历史残留临时文件不删除。
+data 或历史目录本身是链接时拒绝保存。并发或清理失败可暂时超额，20 条不是整个目录的绝对磁盘上限，也不是断电保存保证。
 现有扫描树、路径与进度日志仍保留，摘要安全化不等于全部终端输出脱敏。
 同步使用本次扫描结果，`data/scan.json` 仅保留供检查，不作为下一次同步的输入。
 目录整理遇到同名目标不覆盖，保留冲突项和未清空的 original，报告非零退出状态；
