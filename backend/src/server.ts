@@ -1,16 +1,10 @@
 import { createServer } from "node:http";
+import { writeSync } from "node:fs";
 import { config, validateConfig } from "./config";
 import app from "./app";
 import { db } from "./db/knex";
 import { invalidateProjectCache, redis } from "./db/redis";
 import { superResolution } from "./services/super-resolution";
-
-process.on("uncaughtException", (err) =>
-  console.error("[uncaughtException]", err),
-);
-process.on("unhandledRejection", (err) =>
-  console.error("[unhandledRejection]", err),
-);
 
 try {
   validateConfig();
@@ -32,6 +26,33 @@ const server = createServer((req, res) => {
   }
   app(req, res);
 });
+
+function fatalExit(origin: "uncaughtException" | "unhandledRejection"): never {
+  stopping = true;
+  try {
+    // 不序列化异常对象：其 message、stack 或 getter 可能包含凭据或再次抛错。
+    writeSync(2, `[Fatal] ${origin}，pid=${process.pid}，停止服务并退出 1。\n`);
+  } catch {
+    // 日志不可写也不能阻止失败退出。
+  }
+  // 致命异常后不恢复业务执行、不等待异步收尾；单项失败不阻止其余释放。
+  for (const release of [
+    () => server.close(),
+    () => server.closeAllConnections(),
+    () => superResolution.forceStop(),
+    () => redis.disconnect(),
+  ]) {
+    try {
+      release();
+    } catch {
+      // 进程退出负责回收剩余连接；不能在此继续排队业务或等待数据库。
+    }
+  }
+  process.exit(1);
+}
+
+process.on("uncaughtException", (_err, origin) => fatalExit(origin));
+process.on("unhandledRejection", () => fatalExit("unhandledRejection"));
 
 async function shutdown(signal: NodeJS.Signals): Promise<void> {
   if (stopping) return;
