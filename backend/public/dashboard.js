@@ -555,7 +555,24 @@
         ),
       );
       timingCell.title =
-        "取连接包含连接池等待和可能的新建连接；仅累计请求结束前已完成的获取，不是 SQL 执行耗时。并发获取的累计值可能大于请求耗时，不能直接相减。";
+        "取连接包含等待和建连；数据库调用是驱动跨度，含事务控制，不是数据库 CPU 时间。两者可能重叠，并发累计可能大于 HTTP 耗时，不能相加减。仅累计请求结束前完成项；驱动失败与 HTTP 超时分别统计。";
+      const query = r.databaseQuery;
+      timingCell.append(
+        el(
+          "div",
+          query?.available
+            ? "数据库调用 " +
+                ms(query.elapsedMs) +
+                " · " +
+                query.attempts +
+                " 次 · 失败 " +
+                query.failed +
+                " · 未完成 " +
+                query.pending
+            : "数据库调用：未采集",
+          "muted",
+        ),
+      );
       tr.append(
         el("td", clock(r.requestedAt)),
         el("td", r.method),

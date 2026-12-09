@@ -1,5 +1,10 @@
 import type { RequestHandler } from "express";
 import {
+  createQueryObservation,
+  finishQueryObservation,
+  runWithQueryObservation,
+} from "../utils/query-observation";
+import {
   createConnectionObservation,
   finishConnectionObservation,
   runWithConnectionObservation,
@@ -20,6 +25,7 @@ interface RecordEntry {
   bytes: number | null;
   cache: CacheOutcome;
   databaseConnection: ReturnType<typeof finishConnectionObservation>;
+  databaseQuery: ReturnType<typeof finishQueryObservation>;
 }
 const startedAt = new Date().toISOString();
 const recordLimit = 500;
@@ -74,6 +80,7 @@ export const observeRequests: RequestHandler = (req, res, next) => {
         : undefined;
   if (!category) return next();
   const connectionObservation = createConnectionObservation();
+  const queryObservation = createQueryObservation();
   const started = performance.now();
   const requestedAt = new Date().toISOString();
   let settled = false;
@@ -110,6 +117,7 @@ export const observeRequests: RequestHandler = (req, res, next) => {
       bytes,
       cache,
       databaseConnection: finishConnectionObservation(connectionObservation),
+      databaseQuery: finishQueryObservation(queryObservation),
     };
     // 循环覆盖最旧记录，避免每次请求都搬移整个数组。
     records[nextRecordIndex] = entry;
@@ -125,7 +133,9 @@ export const observeRequests: RequestHandler = (req, res, next) => {
   };
   res.once("finish", finish);
   res.once("close", finish);
-  runWithConnectionObservation(connectionObservation, next);
+  runWithConnectionObservation(connectionObservation, () =>
+    runWithQueryObservation(queryObservation, next),
+  );
 };
 
 export function requestSnapshot() {

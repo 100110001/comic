@@ -1,3 +1,4 @@
+import "./telemetry";
 import { createServer } from "node:http";
 import { writeSync } from "node:fs";
 import { config, validateConfig } from "./config";

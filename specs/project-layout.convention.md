@@ -72,6 +72,10 @@ scope: convention
 - dev 使用 nodemon，服务子进程失败后监视器可能仍等待代码变更；监视器存活不代表
   服务启动成功。start 通过 npm 启动服务；服务进程与 npm 包装层的退出状态须区分，
   控制台中断可能同时作用于两者，不能据 npm 退出码反推服务是否完成收尾。
+- server 的第一条副作用导入初始化 telemetry，先于 app/db/mysql2 的模块链；开发
+  ts-node 与编译后 dist 入口均遵循此顺序。telemetry 不引入业务配置或数据库模块，
+  只为 mysql2 设置专用 provider，不覆盖全局追踪。单独加载 app 或维护脚本不承诺
+  自动初始化。依赖通过 pnpm 锁定，升级需复核加载顺序、事务、超时和隐私边界。
 - 后端收到 SIGINT、SIGTERM，或 Windows SIGBREAK 后幂等停机：停止接受新连接，
   已有连接上新到达的请求返回不缓存的 503，保留 code/message/data 响应结构。
   已接收 HTTP 请求（含等待或传输中的原图）与活动超分任务最多等待 10 秒；期间保持
