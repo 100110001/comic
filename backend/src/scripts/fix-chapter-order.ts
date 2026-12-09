@@ -1,59 +1,87 @@
 import { db } from "../db/knex";
 import { compareChapterTitle } from "../utils/chapterSort";
 import { clearCache } from "./clear-cache";
+import mysql from "mysql2";
+import { config } from "../config";
+import { withImportLock } from "../utils/import-lock";
 
 async function main() {
+  let poolCloseFailed = false;
+  let poolCloseError: unknown;
   try {
     if (process.argv.length > 2)
       throw new Error("用法: comics:fix-chapter-order（不接受参数）");
-    const comics = await db("comics").select("id", "cover_path");
+    const connection = mysql.createConnection({
+      host: config.db.host,
+      port: config.db.port,
+      user: config.db.user,
+      password: config.db.password,
+      database: config.db.name,
+      charset: "utf8mb4",
+    });
+    await withImportLock(connection.promise(), async (checkConnection) => {
+      // Knex 只使用这条持锁连接，不为各次查询从池中另取连接。
+      const query = (table: string) => {
+        checkConnection();
+        return db(table).connection(connection);
+      };
+      const comics = await query("comics").select("id", "cover_path");
 
-    let comicsFixed = 0;
-    let chaptersFixed = 0;
+      let comicsFixed = 0;
+      let chaptersFixed = 0;
 
-    for (const comic of comics) {
-      const chapters = await db("chapters")
-        .select("id", "title", "sort_order")
-        .where({ comic_id: comic.id });
+      for (const comic of comics) {
+        const chapters = await query("chapters")
+          .select("id", "title", "sort_order")
+          .where({ comic_id: comic.id });
 
-      const sorted = [...chapters].sort((a, b) =>
-        compareChapterTitle(a.title, b.title),
+        const sorted = [...chapters].sort((a, b) =>
+          compareChapterTitle(a.title, b.title),
+        );
+
+        for (let i = 0; i < sorted.length; i++) {
+          const chapter = sorted[i]!;
+          if (chapter.sort_order !== i) {
+            await query("chapters")
+              .where({ id: chapter.id })
+              .update({ sort_order: i });
+            chaptersFixed++;
+          }
+        }
+
+        const firstChapter = sorted[0];
+        if (firstChapter) {
+          const firstImage = await query("images")
+            .select("path")
+            .where({ chapter_id: firstChapter.id })
+            .orderBy("page_number")
+            .first();
+
+          if (firstImage && firstImage.path !== comic.cover_path) {
+            await query("comics")
+              .where({ id: comic.id })
+              .update({ cover_path: firstImage.path });
+            comicsFixed++;
+          }
+        }
+      }
+
+      checkConnection();
+      console.log(
+        `修复完成: ${chaptersFixed} 个章节的排序, ${comicsFixed} 个漫画的封面`,
       );
-
-      for (let i = 0; i < sorted.length; i++) {
-        const chapter = sorted[i]!;
-        if (chapter.sort_order !== i) {
-          await db("chapters")
-            .where({ id: chapter.id })
-            .update({ sort_order: i });
-          chaptersFixed++;
-        }
-      }
-
-      const firstChapter = sorted[0];
-      if (firstChapter) {
-        const firstImage = await db("images")
-          .select("path")
-          .where({ chapter_id: firstChapter.id })
-          .orderBy("page_number")
-          .first();
-
-        if (firstImage && firstImage.path !== comic.cover_path) {
-          await db("comics")
-            .where({ id: comic.id })
-            .update({ cover_path: firstImage.path });
-          comicsFixed++;
-        }
-      }
-    }
-
-    console.log(
-      `修复完成: ${chaptersFixed} 个章节的排序, ${comicsFixed} 个漫画的封面`,
-    );
-    await clearCache(true);
+      await clearCache(true);
+    });
   } finally {
-    await db.destroy();
+    try {
+      await db.destroy();
+    } catch (error) {
+      poolCloseFailed = true;
+      poolCloseError = error;
+    }
   }
+  // 修复失败优先；仅修复成功时报告池的收尾失败。
+  if (poolCloseFailed) throw poolCloseError;
 }
 
 main().catch((err) => {

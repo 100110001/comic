@@ -27,7 +27,7 @@ export async function withImportLock(
     if (locks[0]?.acquired !== 1) {
       throw new Error(
         locks[0]?.acquired === 0
-          ? "已有数据库初始化或漫画导入正在运行，本次操作已停止；请等待其结束后重试"
+          ? "已有数据库维护任务正在运行，本次操作已停止；请等待其结束后重试"
           : "无法取得漫画导入锁，本次操作已停止",
       );
     }
