@@ -377,3 +377,16 @@ gh workflow run release.yml --ref master -f tag=v1.2.2
 有效框架状态保持、未知错误500；5xx或已发头失败可按 `operation=http.unhandled`
 及请求ID查找安全日志。已开始传输的失败会断开连接，不追加第二段JSON。
 这不处理脱离请求链的后台异常；进程级致命异常仍按原策略退出，普通未匹配404保持原行为。
+
+### 阅读进度版本接口与升级
+
+后端提供 `GET /api/comics/:id/progress`，成功 data 为 `{ comicId, revision }`，无进度为版本 0；响应不缓存。
+现有 PUT 正文可增加 `expectedRevision`（JSON 整数 0—4294967295）：版本一致才保存并返回新 revision，过期409。
+例如先读到版本 2，提交 `{ "chapterId": 10, "pageNumber": 3, "expectedRevision": 2 }`，成功后版本为 3。
+同页成功提交也递增版本；重复旧版本可能409，不保证重试返回成功。不能在冲突后无条件刷新版本重放旧位置。
+不带字段仍兼容，仍可能乱序覆盖；当前 Flutter 尚未使用此能力。
+
+使用新后端前需备份、停止旧后端并对实际业务库补充 reading_progress.revision。
+现有 `npm run db:init` 会幂等补列且不清空数据，但 schema 固定操作 comic；自定义 DB_NAME 的目标库必须另行核对升级，不能直接假定此命令覆盖。
+只升级结构时不要运行 setup（它还会同步漫画库）。本轮没有执行真实库迁移。
+之后再启动新后端，客户端接入另一步实施；旧后端混跑或回退不维护 revision，不能保持条件写入保护。回退保留列，不自动删列或恢复数据。

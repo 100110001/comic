@@ -5,6 +5,7 @@ type Operation =
   | "comic.list"
   | "comic.random"
   | "comic.progress"
+  | "comic.progress-version"
   | "comic.favorite"
   | "comic.unfavorite"
   | "author.list"

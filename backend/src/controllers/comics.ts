@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import {
   updateComicProgress,
+  getComicProgressVersion,
   favoriteComic,
   unfavoriteComic,
   getComicDetail,
@@ -15,6 +16,7 @@ import { ok, fail } from "../utils/response";
 import { positiveIdSchema } from "../utils/route-input";
 
 const progressBodySchema = z.object({
+  expectedRevision: z.int().min(0).max(4294967295).optional(),
   chapterId: z.union([z.int().positive(), positiveIdSchema]),
   // JSON 整数与完整十进制数字字符串均兼容，页码允许从 0 开始。
   pageNumber: z
@@ -174,6 +176,22 @@ export async function getRandomComicsController(req: Request, res: Response) {
   }
 }
 
+export async function getComicProgressVersionController(
+  req: Request,
+  res: Response,
+) {
+  res.setHeader("Cache-Control", "no-store");
+  const parsedId = positiveIdSchema.safeParse(req.params.id);
+  if (!parsedId.success) return fail(res, "漫画 ID 必须为正安全整数");
+  try {
+    ok(res, await getComicProgressVersion(parsedId.data));
+  } catch (err) {
+    if (err instanceof ServiceError) return fail(res, err.message, 1, 404);
+    logFailure("comic.progress-version", err, res.locals?.requestId);
+    fail(res, "Failed to fetch progress version", 1, 500);
+  }
+}
+
 export async function updateComicProgressController(
   req: Request,
   res: Response,
@@ -187,14 +205,20 @@ export async function updateComicProgressController(
     if (!parsedBody.success)
       return fail(
         res,
-        "chapterId 必须为正安全整数，pageNumber 必须为 0～65535 的整数",
+        "chapterId 必须为正安全整数，pageNumber 必须为 0～65535 的整数；expectedRevision 须为 0～4294967295 的 JSON 整数",
       );
-    const { chapterId, pageNumber } = parsedBody.data;
+    const { chapterId, pageNumber, expectedRevision } = parsedBody.data;
 
-    const result = await updateComicProgress(id, chapterId, pageNumber);
+    const result = await updateComicProgress(
+      id,
+      chapterId,
+      pageNumber,
+      expectedRevision,
+    );
     ok(res, result);
   } catch (err) {
-    if (err instanceof ServiceError) return fail(res, err.message, 1, 404);
+    if (err instanceof ServiceError)
+      return fail(res, err.message, 1, err.reason === "conflict" ? 409 : 404);
     logFailure("comic.progress", err, res.locals?.requestId);
     fail(res, "Failed to update progress", 1, 500);
   }

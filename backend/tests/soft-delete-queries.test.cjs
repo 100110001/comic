@@ -23,6 +23,7 @@ function fixture(moduleName) {
     return query;
   };
   db.raw = builder.raw.bind(builder);
+  db.transaction = async work => work(db);
   const router = Object.fromEntries(["get", "post", "put", "delete"].map(method => [
     method, (route, ...callbacks) => handlers.set(`${method} ${route}`, callbacks),
   ]));
@@ -70,7 +71,7 @@ function fixture(moduleName) {
 
 test("旧详情、打开目录、收藏与进度入口拒绝软删除漫画且不写数据", async () => {
   const h = fixture("comics");
-  for (const key of ["get /:id", "post /:id/open-directory", "post /:id/favorite", "delete /:id/favorite", "put /:id/progress"]) {
+  for (const key of ["get /:id", "post /:id/open-directory", "post /:id/favorite", "delete /:id/favorite", "put /:id/progress", "get /:id/progress"]) {
     h.queries.length = 0;
     const result = await h.request(key, { chapterId: 1, pageNumber: 2 });
     assert.equal(result.status, 404, key);
@@ -100,7 +101,7 @@ test("作者作品数只统计可见漫画，LEFT JOIN 保留零作品的收藏�
   assert.doesNotMatch(h.queries[0].sql, /where/);
 });
 
-test("旧数据库幂等补充软删除字段，迁移失败也释放连接", async () => {
+test("旧数据库幂等补充软删除及进度版本字段，迁移失败也释放连接", async () => {
   const columns = new Set();
   const statements = [];
   let closed = 0;
@@ -138,8 +139,9 @@ test("旧数据库幂等补充软删除字段，迁移失败也释放连接", as
   }, { filename });
   await module.exports.init();
   await module.exports.init();
-  assert.deepEqual([...columns].sort(), ["deleted_at", "source_root"]);
-  assert.equal(statements.filter(sql => sql.includes("ADD COLUMN")).length, 2);
+  assert.deepEqual([...columns].sort(), ["deleted_at", "revision", "source_root"]);
+  assert.equal(statements.filter(sql => sql.includes("ADD COLUMN")).length, 3);
+  assert.equal(statements.filter(sql => sql === "ALTER TABLE reading_progress ADD COLUMN revision INT UNSIGNED NOT NULL DEFAULT 0").length, 1);
   assert(!statements.some(sql => sql.replace(/--[^\n]*/g, "").split(";").some(statement => /^\s*(DROP|TRUNCATE|DELETE)\b/i.test(statement))));
   fail = true;
   await assert.rejects(module.exports.init(), /迁移失败/);

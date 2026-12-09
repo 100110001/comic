@@ -21,5 +21,6 @@ export function integerFieldsJson(fields: readonly string[]) {
 export const readingProgressJson = integerFieldsJson([
   "chapterId",
   "pageNumber",
+  "expectedRevision",
 ]);
 export const imageReferencesJson = integerFieldsJson(["id", "priority"]);

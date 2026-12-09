@@ -2,6 +2,7 @@ import { cacheResponse } from "../middleware/api-cache";
 import { Router } from "express";
 import {
   updateComicProgressController,
+  getComicProgressVersionController,
   favoriteComicController,
   unfavoriteComicController,
   getComicDetailController,
@@ -59,6 +60,9 @@ comicsRouter.get(
 
 // 打开后端电脑上的漫画原文件目录，只接收漫画 ID。
 comicsRouter.post("/:id/open-directory", openComicDirectoryController);
+
+// 当前写入版本不走响应缓存；缺失进度返回版本 0。
+comicsRouter.get("/:id/progress", getComicProgressVersionController);
 
 // 更新阅读进度（每本漫画只保留一条最新记录）
 comicsRouter.put("/:id/progress", updateComicProgressController);

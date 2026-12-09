@@ -127,29 +127,67 @@ export async function getComics({
   return { rows, total };
 }
 
-export async function updateComicProgress(
-  id: number,
-  chapterId: number,
-  pageNumber: number,
-) {
+export async function getComicProgressVersion(id: number) {
   const comic = await db("comics")
     .where({ id })
     .whereNull("deleted_at")
     .first();
   if (!comic) throw new ServiceError("not_found", "Comic not found");
+  const progress = await db("reading_progress").where({ comic_id: id }).first();
+  return { comicId: id, revision: progress?.revision ?? 0 };
+}
 
-  const chapter = await db("chapters")
-    .where({ id: chapterId, comic_id: id })
-    .first();
-  if (!chapter) throw new ServiceError("not_found", "Chapter not found");
-
-  await db("reading_progress")
-    .insert({ comic_id: id, chapter_id: chapterId, page_number: pageNumber })
-    .onConflict("comic_id")
-    .merge({ chapter_id: chapterId, page_number: pageNumber });
-
+export async function updateComicProgress(
+  id: number,
+  chapterId: number,
+  pageNumber: number,
+  expectedRevision?: number,
+) {
+  const revision = await db.transaction(async (trx) => {
+    // 锁已存在的漫画行，首次还没有进度时也能串行化同一本漫画的写入。
+    const comic = await trx("comics")
+      .where({ id })
+      .whereNull("deleted_at")
+      .forUpdate()
+      .first();
+    if (!comic) throw new ServiceError("not_found", "Comic not found");
+    const chapter = await trx("chapters")
+      .where({ id: chapterId, comic_id: id })
+      .first();
+    if (!chapter) throw new ServiceError("not_found", "Chapter not found");
+    const progress = await trx("reading_progress")
+      .where({ comic_id: id })
+      .forUpdate()
+      .first();
+    const current = progress?.revision ?? 0;
+    if (expectedRevision !== undefined && expectedRevision !== current) {
+      throw new ServiceError(
+        "conflict",
+        "阅读进度版本已变化，请重新核对当前位置",
+      );
+    }
+    if (current >= 4294967295) {
+      throw new ServiceError("conflict", "阅读进度版本已达上限，停止写入");
+    }
+    const next = current + 1;
+    await trx("reading_progress")
+      .insert({
+        comic_id: id,
+        chapter_id: chapterId,
+        page_number: pageNumber,
+        revision: next,
+      })
+      .onConflict("comic_id")
+      .merge({
+        chapter_id: chapterId,
+        page_number: pageNumber,
+        revision: next,
+      });
+    return next;
+  });
+  // 版本核对和写入已提交；拒绝或事务回滚不会进入缓存失效。
   await invalidateApiCache(["recent", `detail:${id}`]);
-  return { comicId: id, chapterId, pageNumber };
+  return { comicId: id, chapterId, pageNumber, revision };
 }
 
 export async function favoriteComic(id: number) {
