@@ -28,18 +28,27 @@ ReadingProgressEntry position(int page, {String url = origin}) =>
 class ProgressClient extends ApiClient {
   ProgressClient({super.baseUrl = origin, super.generation = 0});
   final pages = <int>[];
+  final revisions = <int, int>{};
   bool fail = false;
   final failPages = <int>{};
   Completer<void>? blocked;
+  @override
+  Future<int> getProgressRevision(int comicId) async => revisions[comicId] ?? 0;
+
   @override
   Future<void> updateProgress({
     required int comicId,
     required int chapterId,
     required int pageNumber,
+    required int expectedRevision,
   }) async {
     pages.add(pageNumber);
     await blocked?.future;
     if (fail || failPages.contains(pageNumber)) throw StateError('断网');
+    if (expectedRevision != (revisions[comicId] ?? 0)) {
+      throw StateError('版本冲突');
+    }
+    revisions[comicId] = expectedRevision + 1;
   }
 }
 

@@ -1808,13 +1808,22 @@ class _ProgressClient extends ApiClient {
   _ProgressClient() : super(baseUrl: 'http://example.com', generation: 0);
 
   final positions = <({int comicId, int chapterId, int pageNumber})>[];
+  final revisions = <int, int>{};
+
+  @override
+  Future<int> getProgressRevision(int comicId) async => revisions[comicId] ?? 0;
 
   @override
   Future<void> updateProgress({
     required int comicId,
     required int chapterId,
     required int pageNumber,
+    required int expectedRevision,
   }) async {
+    if (expectedRevision != (revisions[comicId] ?? 0)) {
+      throw StateError('版本冲突');
+    }
+    revisions[comicId] = expectedRevision + 1;
     positions.add((
       comicId: comicId,
       chapterId: chapterId,

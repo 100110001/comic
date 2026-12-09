@@ -131,16 +131,27 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
     final batch = state.requireValue
         .where((p) => p.serverUrl == client.baseUrl)
         .toList();
-    for (final pending in batch) {
+    for (final queued in batch) {
       if (!_isCurrent(client)) return;
+      late final PendingReadingProgress pending;
       try {
+        final expectedRevision = await client.getProgressRevision(
+          queued.entry.comic.id,
+        );
+        await _writes;
+        if (!_isCurrent(client)) return;
+        // 读取版本期间可能已保存新位置；只提交当前持久化断点。
+        final latest = state.requireValue.where((p) => p.key == queued.key);
+        if (latest.isEmpty) continue;
+        pending = latest.first;
         await client.updateProgress(
           comicId: pending.entry.comic.id,
           chapterId: pending.entry.chapterId,
           pageNumber: pending.entry.pageNumber,
+          expectedRevision: expectedRevision,
         );
       } catch (_) {
-        // 失败保留队列，下一次生命周期触发或手动重试再补传。
+        // 包括版本冲突：保留最新断点，下次触发重新核对，不盲重放本轮快照。
         continue;
       }
       if (!_isCurrent(client)) return;

@@ -412,16 +412,54 @@ class ApiClient {
     );
   }
 
+  Future<int> getProgressRevision(int comicId) async {
+    // 写入前提单独读取，不复用其他读取任务的在途结果。
+    final envelope = await _sendRequest('GET', '/api/comics/$comicId/progress');
+    return _parse(() {
+      final data = envelope['data'];
+      if (data is! Map ||
+          data['comicId'] is! int ||
+          data['comicId'] != comicId) {
+        throw const FormatException('进度版本漫画不匹配');
+      }
+      final revision = data['revision'];
+      if (revision is! int || revision < 0 || revision > 4294967295) {
+        throw const FormatException('无效的进度版本');
+      }
+      return revision;
+    });
+  }
+
   Future<void> updateProgress({
     required int comicId,
     required int chapterId,
     required int pageNumber,
+    required int expectedRevision,
   }) async {
-    await _request(
+    final envelope = await _request(
       'PUT',
       '/api/comics/$comicId/progress',
-      body: {'chapterId': chapterId, 'pageNumber': pageNumber},
+      body: {
+        'chapterId': chapterId,
+        'pageNumber': pageNumber,
+        'expectedRevision': expectedRevision,
+      },
     );
+    _parse(() {
+      final data = envelope['data'];
+      if (data is! Map ||
+          data['comicId'] is! int ||
+          data['comicId'] != comicId ||
+          data['chapterId'] is! int ||
+          data['chapterId'] != chapterId ||
+          data['pageNumber'] is! int ||
+          data['pageNumber'] != pageNumber ||
+          data['revision'] is! int ||
+          data['revision'] != expectedRevision + 1 ||
+          data['revision'] > 4294967295) {
+        throw const FormatException('进度确认与提交内容不匹配');
+      }
+    });
   }
 
   Future<void> setFavorite(int comicId, bool favorited) async {
