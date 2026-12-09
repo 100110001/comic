@@ -111,8 +111,13 @@ function completeDimensions(id: number, images: PendingImage[]) {
 
 chaptersRouter.get("/:id/images", async (req: Request, res: Response) => {
   try {
-    const id = parseInt(String(req.params.id));
-    if (isNaN(id)) return fail(res, "Invalid id");
+    const rawId = req.params.id;
+    const id =
+      typeof rawId === "string" && rawId.length > 0 && !/[^0-9]/.test(rawId)
+        ? Number(rawId)
+        : NaN;
+    if (!Number.isSafeInteger(id) || id <= 0)
+      return fail(res, "章节 ID 必须为正安全整数");
 
     const chapter = await db("chapters").where({ id }).first();
     if (!chapter) return fail(res, "章节不存在，请刷新漫画详情", 1, 404);
