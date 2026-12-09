@@ -4,7 +4,12 @@ import {
   unfavoriteAuthor,
 } from "../services/favorite-authors";
 import type { Request, Response } from "express";
+import { z } from "zod";
 import { ok, fail } from "../utils/response";
+
+const favoriteAuthorBodySchema = z.object({
+  author: z.string().trim().min(1),
+});
 
 export async function getFavoriteAuthorsController(
   _req: Request,
@@ -21,8 +26,9 @@ export async function getFavoriteAuthorsController(
 
 export async function favoriteAuthorController(req: Request, res: Response) {
   try {
-    const author = String(req.body?.author ?? "").trim();
-    if (!author) return fail(res, "author is required");
+    const parsed = favoriteAuthorBodySchema.safeParse(req.body);
+    if (!parsed.success) return fail(res, "author 必须为非空字符串");
+    const { author } = parsed.data;
 
     const result = await favoriteAuthor(author);
     ok(res, result);
@@ -34,8 +40,9 @@ export async function favoriteAuthorController(req: Request, res: Response) {
 
 export async function unfavoriteAuthorController(req: Request, res: Response) {
   try {
-    const author = String(req.body?.author ?? "").trim();
-    if (!author) return fail(res, "author is required");
+    const parsed = favoriteAuthorBodySchema.safeParse(req.body);
+    if (!parsed.success) return fail(res, "author 必须为非空字符串");
+    const { author } = parsed.data;
 
     const result = await unfavoriteAuthor(author);
     ok(res, result);

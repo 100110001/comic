@@ -27,6 +27,7 @@ scope: feature
 - `GET /api/favorite-authors`：收藏作者列表（作者名 + 作品数，按收藏时间倒序）。
 - `POST /api/favorite-authors`（body `{ author }`）：收藏作者，幂等。
 - `DELETE /api/favorite-authors`（body `{ author }`）：取消收藏作者。
+- 作者收藏与取消收藏正文必须为对象，`author` 必须是字符串且去除首尾空白后非空；内部空白和 Unicode 名字保留，额外字段忽略。通过正文解析后不满足此规则的请求返回 HTTP 400、`code=1`、`data=null`，不写库、不触发缓存失效；数字、布尔值、数组和对象不能强制转换成作者名。此校验不替代数据库长度等约束。
 - `GET /api/comics/:id` 的响应包含 `authorFavorited: boolean`。
 
 页码为 0 起始（对应章节图片数组下标）。
