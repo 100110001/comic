@@ -1,6 +1,10 @@
 import dotenv from "dotenv";
 import path from "node:path";
-import { parsePort } from "./utils/config-input";
+import {
+  parsePort,
+  parsePositiveInteger,
+  parseEnabled,
+} from "./utils/config-input";
 dotenv.config();
 
 function env(key: string): string | undefined {
@@ -23,11 +27,6 @@ export function validateConfig() {
   }
 }
 
-function positiveEnv(key: string, fallback: number): number {
-  const value = Number(env(key));
-  return Number.isSafeInteger(value) && value > 0 ? value : fallback;
-}
-
 const waifu2xExecutable = path.resolve(
   env("WAIFU2X_EXECUTABLE") ??
     path.join(
@@ -41,19 +40,34 @@ const waifu2xExecutable = path.resolve(
 
 export const config = {
   superResolution: {
-    enabled: (env("WAIFU2X_ENABLED") ?? "1") === "1",
+    enabled: parseEnabled(env("WAIFU2X_ENABLED")),
     executable: waifu2xExecutable,
     modelDir: path.resolve(
       env("WAIFU2X_MODEL_DIR") ??
         path.join(path.dirname(waifu2xExecutable), "models-cunet"),
     ),
     cacheDir: path.resolve(env("WAIFU2X_CACHE_DIR") ?? "data/super-resolution"),
-    maxBytes: positiveEnv("WAIFU2X_CACHE_MB", 2048) * 1024 * 1024,
-    timeoutMs: positiveEnv("WAIFU2X_TIMEOUT_MS", 60000),
+    maxBytes:
+      parsePositiveInteger(
+        env("WAIFU2X_CACHE_MB"),
+        "WAIFU2X_CACHE_MB",
+        2048,
+        Math.floor(Number.MAX_SAFE_INTEGER / 1048576),
+      ) * 1048576,
+    timeoutMs: parsePositiveInteger(
+      env("WAIFU2X_TIMEOUT_MS"),
+      "WAIFU2X_TIMEOUT_MS",
+      60000,
+      2147483647,
+    ),
   },
   port: parsePort(env("PORT"), "PORT", 8888),
   comicRoot: env("COMIC_ROOT") ?? "",
-  imageMaxConcurrentReads: positiveEnv("IMAGE_MAX_CONCURRENT_READS", 1),
+  imageMaxConcurrentReads: parsePositiveInteger(
+    env("IMAGE_MAX_CONCURRENT_READS"),
+    "IMAGE_MAX_CONCURRENT_READS",
+    1,
+  ),
   db: {
     host: env("DB_HOST") ?? "",
     port: parsePort(env("DB_PORT"), "DB_PORT", 3306),

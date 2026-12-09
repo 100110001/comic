@@ -8,7 +8,11 @@ import { z } from "zod";
 import { ok, fail } from "../utils/response";
 
 const favoriteAuthorBodySchema = z.object({
-  author: z.string().trim().min(1),
+  author: z
+    .string()
+    .trim()
+    .min(1)
+    .refine((value) => Array.from(value).length <= 100),
 });
 
 export async function getFavoriteAuthorsController(
@@ -27,7 +31,8 @@ export async function getFavoriteAuthorsController(
 export async function favoriteAuthorController(req: Request, res: Response) {
   try {
     const parsed = favoriteAuthorBodySchema.safeParse(req.body);
-    if (!parsed.success) return fail(res, "author 必须为非空字符串");
+    if (!parsed.success)
+      return fail(res, "author 必须为 1～100 个字符的字符串");
     const { author } = parsed.data;
 
     const result = await favoriteAuthor(author);
@@ -41,7 +46,8 @@ export async function favoriteAuthorController(req: Request, res: Response) {
 export async function unfavoriteAuthorController(req: Request, res: Response) {
   try {
     const parsed = favoriteAuthorBodySchema.safeParse(req.body);
-    if (!parsed.success) return fail(res, "author 必须为非空字符串");
+    if (!parsed.success)
+      return fail(res, "author 必须为 1～100 个字符的字符串");
     const { author } = parsed.data;
 
     const result = await unfavoriteAuthor(author);

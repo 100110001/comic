@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
+import { imageReferenceSchema, jobKeySchema } from "../utils/image-input";
 import { submitSuperResolutionJobs } from "../services/super-resolution-jobs";
 import { ServiceError } from "../services/service-error";
 import { ok, fail } from "../utils/response";
@@ -14,17 +15,14 @@ import { superResolutionPolicy } from "../services/super-resolution-policy";
 const jobKeysSchema = z
   .string()
   .transform((value) => value.split(","))
-  .pipe(
-    z
-      .array(
-        z
-          .string()
-          .length(64)
-          .refine((key) => !/[^a-f0-9]/.test(key)),
-      )
-      .min(1)
-      .max(SUPER_RESOLUTION_WINDOW_SIZE),
-  );
+  .pipe(z.array(jobKeySchema).min(1).max(SUPER_RESOLUTION_WINDOW_SIZE));
+
+const jobsBodySchema = z.object({
+  images: z
+    .array(imageReferenceSchema)
+    .min(1)
+    .max(SUPER_RESOLUTION_WINDOW_SIZE),
+});
 
 export async function getSuperResolutionPolicyController(
   _req: Request,
@@ -38,22 +36,9 @@ export async function submitSuperResolutionJobsController(
   req: Request,
   res: Response,
 ) {
-  const images = req.body?.images;
-  if (
-    !Array.isArray(images) ||
-    images.length < 1 ||
-    images.length > SUPER_RESOLUTION_WINDOW_SIZE ||
-    images.some(
-      (item) =>
-        !item ||
-        !Number.isSafeInteger(item.id) ||
-        item.id <= 0 ||
-        typeof item.version !== "string" ||
-        !/^\d+-\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)?$/.test(item.version),
-    )
-  ) {
-    return fail(res, "请提交最多十一张图片及原图版本");
-  }
+  const parsed = jobsBodySchema.safeParse(req.body);
+  if (!parsed.success) return fail(res, "请提交最多十一张图片及原图版本");
+  const { images } = parsed.data;
   try {
     const jobs = await submitSuperResolutionJobs(images);
     ok(res, jobs);
@@ -93,7 +78,9 @@ export async function getSuperResolutionFileController(
   res: Response,
 ) {
   try {
-    const file = await superResolution.file(String(req.params.key));
+    const parsed = jobKeySchema.safeParse(req.params.key);
+    if (!parsed.success) return fail(res, "超分缓存不可用，请使用原图", 1, 404);
+    const file = await superResolution.file(parsed.data);
     res.sendFile(file, { maxAge: "1d", immutable: true }, (error) => {
       if (error && !res.headersSent) fail(res, "超分缓存已失效", 1, 404);
     });

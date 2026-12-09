@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { dimensionsSchema } from "../utils/image-input";
 import { positiveIdSchema } from "../utils/route-input";
 import { ok, fail } from "../utils/response";
 import { getChapterImages, resolveChapterImages } from "../services/chapters";
@@ -10,11 +11,19 @@ export async function getChapterImagesController(req: Request, res: Response) {
     if (!parsedId.success) return fail(res, "章节 ID 必须为正安全整数");
     const id = parsedId.data;
     const images = await getChapterImages(id);
-    const requested = req.query.dimensions;
-    if (requested !== undefined) {
+    let requested: string | undefined;
+    const rawDimensions = req.query.dimensions;
+    if (rawDimensions !== undefined) {
       res.setHeader("Cache-Control", "no-store");
-      if (typeof requested !== "string" || !/^\d+(,\d+){0,10}$/.test(requested))
-        return fail(res, "尺寸请求最多包含十一张图片", 1, 400);
+      const parsed = dimensionsSchema.safeParse(rawDimensions);
+      if (!parsed.success)
+        return fail(
+          res,
+          "尺寸请求最多包含十一张不重复的正安全整数图片 ID",
+          1,
+          400,
+        );
+      requested = parsed.data;
     }
     const result = await resolveChapterImages(
       id,

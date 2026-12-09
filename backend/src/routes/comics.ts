@@ -20,16 +20,14 @@ comicsRouter.get(
   "/",
   validateComicListQuery,
   cacheResponse(
-    (req, res) => {
-      const random = req.query.random === "1";
-      const recent = !random && req.query.sort === "recent";
-      const { seed } = res.locals.comicList;
+    (_req, res) => {
+      const { seed, random, recent, keyword } = res.locals.comicList;
       if (random && seed === undefined) return null;
       return [
         "comics",
         res.locals.comicList.pageOffset,
         res.locals.comicList.pageSize,
-        String(req.query.keyword ?? "").trim(),
+        keyword,
         recent,
         random,
         random ? seed : null,

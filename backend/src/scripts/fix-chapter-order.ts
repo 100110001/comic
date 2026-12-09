@@ -4,6 +4,8 @@ import { clearCache } from "./clear-cache";
 
 async function main() {
   try {
+    if (process.argv.length > 2)
+      throw new Error("用法: comics:fix-chapter-order（不接受参数）");
     const comics = await db("comics").select("id", "cover_path");
 
     let comicsFixed = 0;

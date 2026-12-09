@@ -34,6 +34,7 @@ function killPort(port: number) {
 
 if (require.main === module) {
   try {
+    if (process.argv.length > 2) throw new Error("用法: stop（不接受参数）");
     killPort(config.port);
   } catch (err) {
     console.error("端口清理失败:", err);

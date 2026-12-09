@@ -16,15 +16,17 @@ import { positiveIdSchema } from "../utils/route-input";
 const progressBodySchema = z.object({
   chapterId: z.union([z.int().positive(), positiveIdSchema]),
   // JSON 整数与完整十进制数字字符串均兼容，页码允许从 0 开始。
-  pageNumber: z.union([
-    z.int().nonnegative(),
-    z
-      .string()
-      .min(1)
-      .refine((value) => !/[^0-9]/.test(value))
-      .transform(Number)
-      .pipe(z.int().nonnegative()),
-  ]),
+  pageNumber: z
+    .union([
+      z.int().nonnegative(),
+      z
+        .string()
+        .min(1)
+        .refine((value) => !/[^0-9]/.test(value))
+        .transform(Number)
+        .pipe(z.int().nonnegative()),
+    ])
+    .pipe(z.int().min(0).max(65535)),
 });
 
 export async function openComicDirectoryController(
@@ -72,8 +74,21 @@ const randomSeedSchema = z
   .pipe(z.int());
 
 export interface ComicListLocals {
-  comicList: { pageOffset: number; pageSize: number; seed?: number };
+  comicList: {
+    pageOffset: number;
+    pageSize: number;
+    seed?: number;
+    keyword: string;
+    random: boolean;
+    recent: boolean;
+  };
 }
+
+const listFiltersSchema = z.object({
+  keyword: z.string().trim().default(""),
+  random: z.enum(["0", "1"]).default("0"),
+  sort: z.enum(["title", "recent"]).default("title"),
+});
 
 export function validateComicListQuery(
   req: Request,
@@ -85,30 +100,44 @@ export function validateComicListQuery(
   if (!page.success || !size.success) {
     return fail(res, "pageOffset 和 pageSize 必须为正安全整数");
   }
-  const pageSize = Math.min(req.query.random === "1" ? 500 : 100, size.data);
+  const filters = listFiltersSchema.safeParse(req.query);
+  if (!filters.success)
+    return fail(
+      res,
+      "keyword 必须为单个字符串，random 仅允许 0/1，sort 仅允许 title/recent",
+    );
+  const { keyword } = filters.data;
+  const random = filters.data.random === "1";
+  const recent = !random && filters.data.sort === "recent";
+  const pageSize = Math.min(random ? 500 : 100, size.data);
   if (!Number.isSafeInteger((page.data - 1) * pageSize)) {
     return fail(res, "分页偏移量超出安全整数范围");
   }
   let seed: number | undefined;
-  if (req.query.random === "1" && req.query.seed !== undefined) {
+  if (random && req.query.seed !== undefined) {
     const parsedSeed = randomSeedSchema.safeParse(req.query.seed);
     if (!parsedSeed.success) return fail(res, "seed 必须为十进制安全整数");
     seed = parsedSeed.data;
   }
   // 缓存身份和业务查询共用已经验证、规范化的分页与种子。
-  res.locals.comicList = { pageOffset: page.data, pageSize, seed };
+  res.locals.comicList = {
+    pageOffset: page.data,
+    pageSize,
+    seed,
+    keyword,
+    random,
+    recent,
+  };
   next();
 }
 
 export async function getComicsController(
-  req: Request,
+  _req: Request,
   res: Response<unknown, ComicListLocals>,
 ) {
   try {
-    const { pageOffset, pageSize, seed } = res.locals.comicList;
-    const random = req.query.random === "1";
-    const recent = !random && req.query.sort === "recent";
-    const keyword = String(req.query.keyword ?? "").trim();
+    const { pageOffset, pageSize, seed, keyword, random, recent } =
+      res.locals.comicList;
 
     const { rows, total } = await getComics({
       pageOffset,
@@ -152,7 +181,7 @@ export async function updateComicProgressController(
     if (!parsedBody.success)
       return fail(
         res,
-        "chapterId 必须为正安全整数，pageNumber 必须为非负安全整数",
+        "chapterId 必须为正安全整数，pageNumber 必须为 0～65535 的整数",
       );
     const { chapterId, pageNumber } = parsedBody.data;
 

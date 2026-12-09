@@ -131,7 +131,7 @@ test("扫描复用目录项类型，保留根图片、自然章节排序及链�
 for (const platform of ["linux", "darwin"]) {
   test(`${platform} 运行端口清理入口成功跳过，不执行系统命令`, () => {
     const entry = { exports: {} };
-    const fakeProcess = { platform, pid: 12345, exitCode: 0 };
+    const fakeProcess = { platform, pid: 12345, exitCode: 0, argv: ["node", "kill-port.js"] };
     const messages = [];
     let systemCalls = 0;
     const isolatedRequire = (id) => {

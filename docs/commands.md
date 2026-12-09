@@ -280,3 +280,17 @@ gh workflow run release.yml --ref master -f tag=v1.2.2
 ```powershell
 .\scripts\release.ps1 -Version 1.0.7 -ChangeType patch -CompatibilityNotes "协议兼容，旧 Android 版本有严重缺陷" -Notes "修复严重缺陷" -AndroidMinimumVersion 1.0.7 -MinimumSupportReason "旧版存在严重缺陷，需要更新"
 ```
+
+
+## 参数校验与错误输入
+
+完整入口清单见[后端参数校验](后端参数校验.md)。HTTP、环境数值和维护参数已集中梳理。
+
+- 环境整数仅在未设置时使用默认值；显式空串、空白、科学计数法或尾缀不再静默回退。
+  WAIFU2X_ENABLED 仅 0/1；TIMEOUT_MS 上限 2147483647，CACHE_MB 上限 8589934591，
+  IMAGE_MAX_CONCURRENT_READS 为正安全整数。错误只说明字段及规则，不回显配置原值。
+- stop、db:init、独立 scan、comics:fix-chapter-order、comics:sync、setup:waifu2x
+  不接受额外参数；不能给它们传 --dry-run 来模拟预览，现会在实际操作前失败。
+  organize 继续支持 --dry-run，但 --root/--comic 各自不可重复，也不可混用。
+- 默认执行行为不变：未指定预览的维护操作仍是真实操作。本轮只用隔离替身验证，
+  不表示已对真实漫画库执行过整理、初始化、导入、清理或修复。

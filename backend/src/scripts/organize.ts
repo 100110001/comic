@@ -90,7 +90,8 @@ export function organizeComic(target: string, dryRun: boolean): number {
 }
 
 function main() {
-  const { values } = parseArgs({
+  const { values, tokens } = parseArgs({
+    tokens: true,
     options: {
       root: { type: "string" },
       comic: { type: "string" },
@@ -98,6 +99,13 @@ function main() {
       help: { type: "boolean", default: false },
     },
   });
+  for (const name of ["root", "comic"]) {
+    if (
+      tokens.filter((token) => token.kind === "option" && token.name === name)
+        .length > 1
+    )
+      throw new Error(`--${name} 不能重复提供`);
+  }
   if (values.help) {
     console.log(
       "用法: comics:organize [--root <漫画库> | --comic <漫画目录>] [--dry-run]\n默认使用 COMIC_ROOT；先展开 original，再将无子目录的根图片归入第1話。不会同步数据库。",

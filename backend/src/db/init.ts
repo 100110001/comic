@@ -78,8 +78,13 @@ async function ensureUniqueKey(
   console.log(`Added unique key ${indexName} on ${table}`);
 }
 
-if (require.main === module)
-  void init().catch((err) => {
-    console.error("Init failed:", err);
-    process.exit(1);
-  });
+if (require.main === module) {
+  if (process.argv.length > 2) {
+    console.error("用法: db:init（不接受参数）");
+    process.exitCode = 1;
+  } else
+    void init().catch((err) => {
+      console.error("Init failed:", err);
+      process.exit(1);
+    });
+}

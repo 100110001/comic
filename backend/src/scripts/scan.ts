@@ -156,6 +156,7 @@ export function scan() {
 
 if (require.main === module) {
   try {
+    if (process.argv.length > 2) throw new Error("用法: scan（不接受参数）");
     scan();
   } catch (err) {
     console.error("扫描失败:", err);

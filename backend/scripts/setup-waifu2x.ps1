@@ -1,4 +1,5 @@
 ﻿$ErrorActionPreference = 'Stop'
+if ($args.Count -gt 0) { throw '用法: setup:waifu2x（不接受参数）' }
 $version = '20250915'
 $expectedHash = '7425BE94B94E4C8F37A1E433AC0E0100C43790E2C37418F4B65D8235ADFBDC87'
 $backendRoot = Split-Path -Parent $PSScriptRoot

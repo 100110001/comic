@@ -1,37 +1,43 @@
 import type { Request, Response } from "express";
+import { z } from "zod";
+import { imageReferenceSchema } from "../utils/image-input";
 import { ok, fail } from "../utils/response";
 import { resolveImages } from "../services/images";
 import { ServiceError } from "../services/service-error";
 import { SUPER_RESOLUTION_WINDOW_SIZE } from "../services/super-resolution";
 
-export async function resolveImagesController(req: Request, res: Response) {
-  const { images, upscale } = req.body ?? {};
-  if (
-    typeof upscale !== "boolean" ||
-    !Array.isArray(images) ||
-    images.length < 1 ||
-    images.length > SUPER_RESOLUTION_WINDOW_SIZE ||
-    images.some(
-      (item) =>
-        !item ||
-        !Number.isSafeInteger(item.id) ||
-        item.id <= 0 ||
-        typeof item.version !== "string" ||
-        !/^\d+-\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)?$/.test(item.version) ||
-        (item.priority !== undefined &&
-          (!Number.isSafeInteger(item.priority) ||
-            item.priority < 0 ||
-            item.priority >= SUPER_RESOLUTION_WINDOW_SIZE)),
-    ) ||
-    new Set(images.map((item) => item.id)).size !== images.length ||
-    images.some(
-      (item, index) =>
-        index > 0 &&
-        (item.priority ?? index) <= (images[index - 1].priority ?? index - 1),
+const resolveBodySchema = z.object({
+  upscale: z.boolean(),
+  images: z
+    .array(
+      imageReferenceSchema.extend({
+        priority: z
+          .int()
+          .min(0)
+          .max(SUPER_RESOLUTION_WINDOW_SIZE - 1)
+          .optional(),
+      }),
     )
-  ) {
+    .min(1)
+    .max(SUPER_RESOLUTION_WINDOW_SIZE)
+    .refine(
+      (images) => new Set(images.map((item) => item.id)).size === images.length,
+    )
+    .refine((images) =>
+      images.every(
+        (item, index) =>
+          index === 0 ||
+          (item.priority ?? index) > (images[index - 1]!.priority ?? index - 1),
+      ),
+    ),
+});
+
+export async function resolveImagesController(req: Request, res: Response) {
+  const parsed = resolveBodySchema.safeParse(req.body);
+  if (!parsed.success) {
     return fail(res, "请提交超分开关及最多十一张图片和原图版本");
   }
+  const { images, upscale } = parsed.data;
   res.setHeader("Cache-Control", "no-store");
   try {
     const result = await resolveImages(images, upscale);
