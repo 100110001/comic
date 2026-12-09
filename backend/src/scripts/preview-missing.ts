@@ -5,10 +5,14 @@ import { scanComics } from "./scan";
 import { withImportLock } from "../utils/import-lock";
 import { parsePort } from "../utils/config-input";
 import {
-  findExistingComic,
+  matchScannedComicIds,
   planComicPresence,
   readComicPresence,
 } from "../utils/import-presence";
+import {
+  evaluateMissingGuard,
+  type MissingGuard,
+} from "../utils/missing-guard";
 
 async function main() {
   if (process.argv.length > 2) {
@@ -31,6 +35,7 @@ async function main() {
         candidates: Array<{ id: number; title: string; author: string | null }>;
         alreadyDeletedMissing: number;
         unknownRootSkipped: number;
+        missingGuard: MissingGuard;
       }
     | undefined;
   await withImportLock(conn, async (checkConnection) => {
@@ -38,12 +43,8 @@ async function main() {
     const comics = scanComics(config.comicRoot);
     if (comics.length === 0) throw new Error("扫描为空");
     checkConnection();
-    const scannedIds = new Set<number>();
-    for (const comic of comics) {
-      const existing = await findExistingComic(conn, comic.title, comic.author);
-      if (existing) scannedIds.add(existing.id);
-    }
     const rows = await readComicPresence(conn);
+    const scannedIds = await matchScannedComicIds(conn, comics);
     const plan = planComicPresence(rows, scannedIds, config.comicRoot);
     const missingIds = new Set(
       plan.changes
@@ -61,6 +62,7 @@ async function main() {
         (row) => row.deleted_at != null,
       ).length,
       unknownRootSkipped: plan.unknownRoot.length,
+      missingGuard: evaluateMissingGuard(plan),
     };
     checkConnection();
   });

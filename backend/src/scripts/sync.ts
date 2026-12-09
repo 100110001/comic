@@ -4,6 +4,7 @@ import { clearCache } from "./clear-cache";
 import { config } from "../config";
 import { randomUUID } from "node:crypto";
 import { saveSyncHistory, type SyncResult } from "../utils/sync-history";
+import { MissingGuardError, type MissingGuard } from "../utils/missing-guard";
 
 type Stage =
   Exclude<ImportStep, "database-complete"> | "validate" | "save" | "cache";
@@ -12,6 +13,8 @@ const failureHints: Record<Stage, string> = {
   connect: "连接数据库失败，请检查数据库服务与配置",
   lock: "取得维护锁失败，请确认其他维护任务已结束后重试",
   scan: "扫描失败或未发现漫画，请检查漫画库挂载、目录结构和扫描文件写入权限",
+  "missing-check":
+    "缺失预检失败，请运行 comics:preview-missing 并检查数据库、挂载与目录",
   import: "内容导入失败，已成功批次可能保留，请检查数据库后重试",
   "mark-missing": "缺失标记失败，内容批次可能已提交；标记提交结果需核实",
   save: "保存导入后扫描结果失败，请检查文件写入权限和磁盘空间",
@@ -29,6 +32,7 @@ async function main() {
     scannedComics: number | null;
     database: "not-started" | "partial-or-unknown" | "completed";
     cache: "not-started" | "unknown" | "cleared" | "skipped";
+    missingGuard?: MissingGuard;
   } = {
     event: "comic_sync_result",
     runId: randomUUID(),
@@ -64,7 +68,8 @@ async function main() {
       },
     );
     result.status = "success";
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingGuardError) result.missingGuard = error.guard;
     process.exitCode = 1;
   }
   const record: SyncResult = {
@@ -73,7 +78,11 @@ async function main() {
     completedAt: new Date().toISOString(),
     durationMs: Math.round(performance.now() - started),
     ...(result.status === "failed"
-      ? { message: failureHints[result.stage] }
+      ? {
+          message: result.missingGuard?.blocked
+            ? "缺失数量超过10本或导入前可见漫画的20%，已停止标记；请先预览并检查挂载与目录"
+            : failureHints[result.stage],
+        }
       : {}),
   };
   // 终端与历史使用同一份最终结果；两种输出各自失败不相互阻断。

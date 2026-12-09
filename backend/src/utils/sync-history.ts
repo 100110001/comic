@@ -20,6 +20,7 @@ const resultSchema = z
       "connect",
       "lock",
       "scan",
+      "missing-check",
       "import",
       "mark-missing",
       "save",
@@ -31,6 +32,16 @@ const resultSchema = z
     cache: z.enum(["not-started", "unknown", "cleared", "skipped"]),
     durationMs: z.int().nonnegative(),
     message: z.string().max(300).optional(),
+    missingGuard: z
+      .object({
+        missingCount: z.int().nonnegative(),
+        visibleBeforeImport: z.int().nonnegative(),
+        maxCount: z.literal(10),
+        maxPercent: z.literal(20),
+        blocked: z.boolean(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

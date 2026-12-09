@@ -130,7 +130,10 @@ npm run comics:organize -- --root "<漫画库>" --dry-run
 预览与同步、初始化、排序修复使用同一把维护锁；竞争失败不扫描。空扫描或扫描失败拒绝输出候选。
 它不修改数据库、收藏或进度，不写扫描文件/历史，不操作 Redis，也不整理磁盘。
 预览不是后续执行的确认令牌：sync 会重新扫描，非空但不完整挂载仍可能列出大量候选；异常时先检查挂载和目录。
-本步没有新增数量阈值，也没有改变 sync 的默认缺失标记行为。若后续内容导入失败，候选不会被实际标记。
+预览的 missingGuard 显示 missingCount（新增软删除候选数）、visibleBeforeImport（当前库可见基数）、maxCount=10、maxPercent=20 和 blocked；blocked=true 仍可正常输出预览。
+sync 在内容写入前及缺失事务前检查：超过 10 本或超过导入前可见漫画的 20% 就失败退出 1，恰好达到允许继续。最终检查沿用写入前基数，新增漫画不能稀释比例；已删除、其他库和未知归属不计基数。
+写前失败不写业务数据，但扫描可能已保存快照；最终检查失败保留已提交内容批次，本次软删除与恢复事务均不执行。两种失败都不进入缓存阶段。
+没有强制绕过参数；即使是计划内的大量移除也会拦截，应先检查挂载和目录。阈值不能证明扫描完整，预览也不是执行授权。若后续内容导入失败，候选不会被实际标记。
 已有空作者同名重复记录仍沿用当前首次匹配规则，预览不保证修复这种历史歧义。
 
 `comics:sync` 现在先取得导入锁再扫描；同一 MySQL 服务已有协作导入、初始化或排序修复时，新的同步立即报错退出 1，
@@ -151,10 +154,11 @@ npm run comics:organize -- --root "<漫画库>" --dry-run
 | `runId`、`durationMs` | 本次运行编号、执行耗时；不包括模块加载 |
 | `schemaVersion`、`completedAt` | 记录格式版本 1、UTC 完成时间；耗时与完成时间不包括历史写入 |
 | `status` | `success` 或 `failed`；缓存按可选策略跳过仍可成功 |
-| `stage` | `validate` 参数、`connect` 连接、`lock` 获锁、`scan` 扫描、`import` 内容导入、`mark-missing` 缺失标记、`save` 导入后快照、`cache` 缓存、`close` 连接收尾 |
+| `stage` | `validate` 参数、`connect` 连接、`lock` 获锁、`scan` 扫描、`missing-check` 写前缺失检查、`import` 内容导入、`mark-missing` 缺失标记、`save` 导入后快照、`cache` 缓存、`close` 连接收尾 |
 | `scannedComics` | 本次扫描的漫画数量，未知为 `null`；不是新增条数 |
 | `database` | `not-started` 未开始导入；`partial-or-unknown` 可能已有批次或提交结果不确定；`completed` 内容和缺失标记均已确认完成 |
 | `cache` | `not-started` 未进入缓存阶段；`unknown` 已进入但未取得最终结果；`cleared` 确认成功；`skipped` 未确认成功、按可选策略跳过，不证明 Redis 完全未改变 |
+| `missingGuard` | 数量保护失败时的可选字段，包含候选数、固定基数、10 本/20% 阈值及 blocked；旧历史可无此字段 |
 | `message` | 失败时的固定中文处理提示，不含原异常或连接凭据 |
 
 例如 `status=failed, stage=save, database=completed` 表示数据库已完成，但本地扫描快照保存失败；

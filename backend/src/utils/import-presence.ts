@@ -30,6 +30,18 @@ export async function readComicPresence(conn: mysql.Connection) {
   return rows;
 }
 
+export async function matchScannedComicIds(
+  conn: mysql.Connection,
+  comics: Array<{ title: string; author: string | null }>,
+) {
+  const ids = new Set<number>();
+  for (const comic of comics) {
+    const existing = await findExistingComic(conn, comic.title, comic.author);
+    if (existing) ids.add(existing.id);
+  }
+  return ids;
+}
+
 export function planComicPresence(
   rows: ComicPresenceRow[],
   scannedIds: Set<number>,
@@ -39,6 +51,7 @@ export function planComicPresence(
   const changes: Array<{ id: number; present: boolean }> = [];
   const missing: ComicPresenceRow[] = [];
   const unknownRoot: ComicPresenceRow[] = [];
+  let visibleCount = 0;
   for (const row of rows) {
     const present = scannedIds.has(row.id);
     const belongs =
@@ -47,6 +60,7 @@ export function planComicPresence(
         ? path.relative(sourceRoot, path.resolve(row.source_root)) === ""
         : typeof row.cover_path === "string" &&
           insideRoot(sourceRoot, row.cover_path));
+    if (belongs && row.deleted_at == null) visibleCount++;
     if (present && sourceRoot !== undefined) {
       if (
         row.deleted_at != null ||
@@ -66,7 +80,7 @@ export function planComicPresence(
       unknownRoot.push(row);
     }
   }
-  return { changes, missing, unknownRoot };
+  return { changes, missing, unknownRoot, visibleCount };
 }
 
 function insideRoot(root: string, file: string) {

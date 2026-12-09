@@ -99,6 +99,7 @@ function fixture({ comics = [], chapters = [], images = [], fail } = {}) {
       if (name === "../utils/config-input") return require("../dist/utils/config-input");
       if (name === "../utils/import-lock") return require("../dist/utils/import-lock");
       if (name === "../utils/import-presence") return require("../dist/utils/import-presence");
+      if (name === "../utils/missing-guard") return require("../dist/utils/missing-guard");
       if (name === "node:path") return path;
       if (name === "../utils/progress") return { progress() {}, done: text => logs.push(text) };
       if (name === "../utils/image-metadata") return { readImageDimensions: async imagePath => {
@@ -131,24 +132,34 @@ function book(count, chapterCount = 1) {
   };
 }
 
+// 四本仍在扫描中的可见存量，让缺失一本恰好占 20%，继续覆盖原软删除与回滚行为。
+function retainedBooks(root) {
+  const comics = Array.from({ length: 4 }, (_, i) => ({
+    id: 100 + i, title: `保留${i}`, author: null, cover_path: null, source_root: root, deleted_at: null,
+  }));
+  return { comics, input: comics.map(c => ({ ...book(0, 0), title: c.title })) };
+}
+
 test("完整同步软删除旧漫画，恢复原 ID，隔离其他库及无法归属的记录", async () => {
   const root = path.resolve("/library");
+  const retained = retainedBooks(root);
   const h = fixture({ comics: [
     { id: 1, title: "旧漫画", author: null, cover_path: path.join(root, "old", "001.jpg") },
     { id: 2, title: "其他库", author: null, source_root: path.resolve("/other"), deleted_at: null },
     { id: 3, title: "未知归属", author: null, cover_path: null, deleted_at: null },
+    ...retained.comics,
   ] });
-  const input = book(1);
-  await h.seed([input], root);
+  const input = [book(1), ...retained.input];
+  await h.seed(input, root);
   assert.equal(h.state.comics.find(c => c.id === 1).deleted_at, "已删除");
   assert.equal(h.state.comics.find(c => c.id === 2).deleted_at, null);
   assert.equal(h.state.comics.find(c => c.id === 3).deleted_at, null);
   const snapshot = structuredClone(h.state);
   h.calls.length = 0;
-  await h.seed([input], root);
+  await h.seed(input, root);
   assert.deepEqual(h.state, snapshot);
   assert.equal(h.writes().length, 0);
-  await h.seed([input, { ...book(1), title: "旧漫画" }], root);
+  await h.seed([...input, { ...book(1), title: "旧漫画" }], root);
   assert.equal(h.state.comics.find(c => c.id === 1).deleted_at, null);
   assert.equal(h.state.comics.filter(c => c.title === "旧漫画").length, 1);
 });
@@ -158,13 +169,16 @@ test("空扫描拒绝同步；导入失败与标记事务失败不改变原删�
   await assert.rejects(empty.seed([], "/library"), /扫描未发现漫画/);
   assert.equal(empty.calls.length, 0);
   const old = { id: 1, title: "缺失", author: null, source_root: path.resolve("/library"), deleted_at: null };
-  const failed = fixture({ comics: [old], fail: sql => sql.startsWith("INSERT INTO images") });
-  await assert.rejects(failed.seed([book(1)], "/library"), /数据库失败/);
+  const retained = retainedBooks(path.resolve("/library"));
+  const failed = fixture({ comics: [old, ...retained.comics], fail: sql => sql.startsWith("INSERT INTO images") });
+  await assert.rejects(failed.seed([book(1), ...retained.input], "/library"), /数据库失败/);
+  assert(failed.calls.some(c => c.sql.startsWith("INSERT INTO images")));
   assert.equal(failed.state.comics[0].deleted_at, null);
   assert(!failed.calls.some(c => c.sql.includes("UPDATE comics SET source_root")));
   let updates = 0;
-  const rollback = fixture({ comics: [old], fail: sql => sql.includes("UPDATE comics SET source_root") && ++updates === 2 });
-  await assert.rejects(rollback.seed([book(1)], "/library"), /数据库失败/);
+  const rollback = fixture({ comics: [old, ...retained.comics], fail: sql => sql.includes("UPDATE comics SET source_root") && ++updates === 2 });
+  await assert.rejects(rollback.seed([book(1), ...retained.input], "/library"), /数据库失败/);
+  assert.equal(updates, 2);
   assert.equal(rollback.state.comics[0].deleted_at, null);
   assert.equal(rollback.closed, 1);
 });
@@ -179,8 +193,9 @@ test("已扫描 ID 用于缺失判定，不因数据库标题大小写匹配而�
 
 test("Windows 漫画库路径大小写变化不影响缺失判定", { skip: process.platform !== "win32" }, async () => {
   const root = path.resolve("/library");
-  const h = fixture({ comics: [{ id: 1, title: "缺失", author: null, source_root: root.toUpperCase(), deleted_at: null }] });
-  await h.seed([book(1)], root.toLowerCase());
+  const retained = retainedBooks(root);
+  const h = fixture({ comics: [{ id: 1, title: "缺失", author: null, source_root: root.toUpperCase(), deleted_at: null }, ...retained.comics] });
+  await h.seed([book(1), ...retained.input], root.toLowerCase());
   assert.equal(h.state.comics[0].deleted_at, "已删除");
 });
 

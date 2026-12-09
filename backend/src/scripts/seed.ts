@@ -9,7 +9,9 @@ import {
   findExistingComic,
   readComicPresence,
   planComicPresence,
+  matchScannedComicIds,
 } from "../utils/import-presence";
+import { enforceMissingGuard } from "../utils/missing-guard";
 dotenv.config();
 
 const BATCH_SIZE = 200;
@@ -33,6 +35,7 @@ export type ImportStep =
   | "connect"
   | "lock"
   | "scan"
+  | "missing-check"
   | "import"
   | "mark-missing"
   | "database-complete"
@@ -92,6 +95,16 @@ async function runImport(
     const comics = scan();
     checkScan(comics, root);
     checkConnection();
+    let visibleBeforeImport: number | undefined;
+    if (sourceRoot !== undefined) {
+      report("missing-check");
+      const before = await readComicPresence(conn);
+      const existingIds = await matchScannedComicIds(conn, comics);
+      const initialPlan = planComicPresence(before, existingIds, sourceRoot);
+      visibleBeforeImport = initialPlan.visibleCount;
+      enforceMissingGuard(initialPlan);
+      checkConnection();
+    }
     report("import");
     const scannedIds = new Set<number>();
     const total = comics.length;
@@ -226,11 +239,11 @@ async function runImport(
     // 只有完整导入成功后才提交删除/恢复状态；失败时保留之前的可见状态。
     report("mark-missing");
     const dbComics = await readComicPresence(conn);
-    const { changes, missing, unknownRoot } = planComicPresence(
-      dbComics,
-      scannedIds,
-      sourceRoot,
-    );
+    const plan = planComicPresence(dbComics, scannedIds, sourceRoot);
+    // 固定导入前基数，不能被本次新增/恢复稀释；整组状态事务尚未开始。
+    if (visibleBeforeImport !== undefined)
+      enforceMissingGuard(plan, visibleBeforeImport);
+    const { changes, missing, unknownRoot } = plan;
     const missingCount = missing.length;
     for (const row of missing) {
       console.log(
