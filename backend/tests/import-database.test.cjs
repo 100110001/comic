@@ -15,8 +15,10 @@ function fixture({ comics = [], chapters = [], images = [], fail } = {}) {
   let closed = 0;
   let nextId = 10000;
   async function run(sql, params = []) {
+    if (typeof sql === "object") sql = sql.sql;
     calls.push({ sql, params: [...params] });
     if (fail?.(sql, params, calls)) throw new Error("数据库失败");
+    if (sql === "SELECT GET_LOCK(?, 0) AS acquired") return [[{ acquired: 1 }]];
     if (sql === "SELECT id, cover_path, author FROM comics WHERE title = ?") {
       return [state.comics.filter(c => c.title.toLowerCase() === params[0].toLowerCase()).map(c => ({ ...c }))];
     }
@@ -81,6 +83,7 @@ function fixture({ comics = [], chapters = [], images = [], fail } = {}) {
   }
   let snapshot;
   const conn = { execute: run, query: run, end: async () => { closed++; },
+    on() {}, destroy() {},
     beginTransaction: async () => { snapshot = structuredClone(state); },
     commit: async () => { snapshot = undefined; },
     rollback: async () => { Object.assign(state, snapshot); snapshot = undefined; },
@@ -88,7 +91,7 @@ function fixture({ comics = [], chapters = [], images = [], fail } = {}) {
   const module = { exports: {} };
   const filename = path.resolve(__dirname, "../dist/scripts/seed.js");
   vm.runInNewContext(fs.readFileSync(filename, "utf8"), {
-    module, exports: module.exports, process: { env: {} },
+    module, exports: module.exports, process: { env: {} }, setTimeout, clearTimeout,
     console: { log: text => logs.push(text) },
     require(name) {
       if (name === "mysql2/promise") return { createConnection: async () => conn };

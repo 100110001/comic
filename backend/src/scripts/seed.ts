@@ -24,14 +24,33 @@ interface ChangedRow {
 }
 
 export async function seed(comics: Comic[], root?: string) {
+  checkScan(comics, root);
+  await runImport(() => comics, root);
+}
+
+// 扫描必须延迟到获锁之后；只导出受保护的入口，不让调用者持有写连接。
+export async function syncComics(
+  scan: () => Comic[],
+  root: string,
+  afterImport: (comics: Comic[]) => Promise<void>,
+) {
+  await runImport(scan, root, afterImport);
+}
+
+function checkScan(comics: Comic[], root?: string) {
   if (root !== undefined && comics.length === 0) {
     throw new Error(
       "扫描未发现漫画，停止同步以避免误标整库；请检查漫画库挂载和目录结构",
     );
   }
+}
+
+async function runImport(
+  scan: () => Comic[],
+  root?: string,
+  afterImport?: (comics: Comic[]) => Promise<void>,
+) {
   const sourceRoot = root === undefined ? undefined : path.resolve(root);
-  const scannedIds = new Set<number>();
-  const total = comics.length;
   const conn = await mysql.createConnection({
     host: process.env.DB_HOST ?? "localhost",
     port: parsePort(process.env.DB_PORT, "DB_PORT", 3306),
@@ -41,7 +60,38 @@ export async function seed(comics: Comic[], root?: string) {
     multipleStatements: true,
   });
 
+  let connectionLost = false;
+  const lost = () => {
+    connectionLost = true;
+  };
+  conn.on("error", lost);
+  conn.on("end", lost);
+  const checkConnection = () => {
+    if (connectionLost)
+      throw new Error("导入连接已断开，停止本次同步；请重新运行");
+  };
+  let closeFailed = false;
+  let closeError: unknown;
   try {
+    // 同一服务的导入保守串行化，不按路径、用户名或客户端主机别名拆锁。
+    // 锁与写入使用同一连接，断线后不重连；事务提交不会释放会话锁。
+    const [locks] = await conn.query<mysql.RowDataPacket[]>(
+      { sql: "SELECT GET_LOCK(?, 0) AS acquired", timeout: 5000 },
+      ["comic:import:v1"],
+    );
+    if (locks[0]?.acquired !== 1) {
+      throw new Error(
+        locks[0]?.acquired === 0
+          ? "已有漫画导入正在运行，本次同步已停止；请等待其结束后重试"
+          : "无法取得漫画导入锁，本次同步已停止",
+      );
+    }
+    checkConnection();
+    const comics = scan();
+    checkScan(comics, root);
+    checkConnection();
+    const scannedIds = new Set<number>();
+    const total = comics.length;
     let newComicCount = 0;
     let newChapterCount = 0;
     let newImageCount = 0;
@@ -230,8 +280,39 @@ export async function seed(comics: Comic[], root?: string) {
           ? `  磁盘缺失${sourceRoot === undefined ? "（未标记）" : "（已软删除）"}: ${missingCount}`
           : ""),
     );
+    checkConnection();
+    await afterImport?.(comics);
+    checkConnection();
   } finally {
-    await conn.end();
+    // 会话结束隐式释放本会话持有的锁；竞争失败者不会释放其他会话的锁。
+    try {
+      await closeImportConnection(conn);
+    } catch (error) {
+      closeFailed = true;
+      closeError = error;
+    }
+  }
+  // 正文失败会直接向外抛出；只有正文成功时才报告关闭失败。
+  if (closeFailed) throw closeError;
+}
+
+async function closeImportConnection(conn: mysql.Connection) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      conn.end(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("导入连接关闭超时，已强制断开；请稍后重试")),
+          5000,
+        );
+      }),
+    ]);
+  } catch (error) {
+    conn.destroy();
+    throw error;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
