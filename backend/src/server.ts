@@ -1,7 +1,9 @@
+import { createServer } from "node:http";
 import { config, validateConfig } from "./config";
 import app from "./app";
 import { db } from "./db/knex";
 import { invalidateProjectCache, redis } from "./db/redis";
+import { superResolution } from "./services/super-resolution";
 
 process.on("uncaughtException", (err) =>
   console.error("[uncaughtException]", err),
@@ -17,12 +19,100 @@ try {
   process.exit(1);
 }
 
+let stopping = false;
+const server = createServer((req, res) => {
+  if (stopping) {
+    res.writeHead(503, {
+      "Content-Type": "application/json; charset=utf-8",
+      Connection: "close",
+      "Cache-Control": "no-store",
+    });
+    res.end(JSON.stringify({ code: 503, message: "服务正在停止", data: null }));
+    return;
+  }
+  app(req, res);
+});
+
+async function shutdown(signal: NodeJS.Signals): Promise<void> {
+  if (stopping) return;
+  stopping = true;
+  console.log(`[Shutdown] 收到 ${signal}，停止接收新工作。`);
+  let failed = false;
+  const httpDone = new Promise<void>((resolve) => {
+    server.close(() => resolve());
+  });
+  const workDone = Promise.all([httpDone, superResolution.stop()]);
+  let workTimer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      workDone,
+      new Promise<void>((resolve) => {
+        workTimer = setTimeout(() => {
+          failed = true;
+          console.error("[Shutdown] 在途工作等待超过 10 秒，取消剩余工作。");
+          server.closeAllConnections();
+          superResolution.forceStop();
+          resolve();
+        }, 10_000);
+      }),
+    ]);
+  } catch {
+    failed = true;
+    console.error("[Shutdown] 工作收尾失败。");
+    server.closeAllConnections();
+    superResolution.forceStop();
+  } finally {
+    clearTimeout(workTimer);
+  }
+
+  // 先等业务收尾，再断开业务依赖；数据库销毁不能无限等待。
+  const deadline = setTimeout(() => {
+    console.error("[Shutdown] 连接或任务清理超过 5 秒，退出进程。");
+    server.closeAllConnections();
+    superResolution.forceStop();
+    process.exit(1);
+  }, 5_000);
+  try {
+    redis.disconnect();
+  } catch {
+    failed = true;
+    console.error("[Shutdown] Redis 连接清理失败。");
+  }
+  const results = await Promise.allSettled([
+    Promise.resolve().then(() => db.destroy()),
+    workDone,
+  ]);
+  if (results.some((result) => result.status === "rejected")) {
+    failed = true;
+    console.error("[Shutdown] 数据库或任务清理失败。");
+  }
+  clearTimeout(deadline);
+  console.log(`[Shutdown] 收尾完成，退出状态 ${failed ? 1 : 0}。`);
+  if (signal === "SIGUSR2" && !failed) {
+    // 非 Windows nodemon 通过原信号识别重启；避免再次进入本处理器。
+    process.removeAllListeners("SIGUSR2");
+    process.kill(process.pid, "SIGUSR2");
+    return;
+  }
+  process.exit(failed ? 1 : 0);
+}
+
+const signals: NodeJS.Signals[] = ["SIGINT", "SIGTERM"];
+signals.push(process.platform === "win32" ? "SIGBREAK" : "SIGUSR2");
+for (const signal of signals) {
+  process.on(signal, () => {
+    void shutdown(signal);
+  });
+}
+
 async function start() {
   await db.raw("SELECT 1");
+  if (stopping) return;
   console.log("Database connected");
 
   try {
     await redis.connect();
+    if (stopping) return;
     console.log("Redis connected");
     await invalidateProjectCache();
     console.log("Project cache invalidated");
@@ -30,14 +120,66 @@ async function start() {
     console.warn("Redis unavailable — caching disabled");
   }
 
-  app.listen(config.port, () => {
-    console.log(
-      `Server running on http://localhost:${config.port} (pid ${process.pid}, started ${new Date().toISOString()})`,
-    );
-  });
+  if (stopping) return;
+  try {
+    // listen() 返回不等于监听成功；端口绑定结果通过事件通知。
+    await new Promise<void>((resolve, reject) => {
+      const onError = (err: Error) => {
+        server.off("listening", onListening);
+        reject(err);
+      };
+      const onListening = () => {
+        server.off("error", onError);
+        resolve();
+      };
+      server.once("error", onError);
+      server.once("listening", onListening);
+      server.listen(config.port);
+    });
+  } catch (err) {
+    const { code, syscall } = err as NodeJS.ErrnoException;
+    if (code === "EADDRINUSE") {
+      console.error(
+        `[Listen Error] 端口 ${config.port} 已被占用（EADDRINUSE）。请确认占用者后手动停止旧服务，或修改 PORT 后重试；不会自动结束进程或切换端口。`,
+      );
+    } else {
+      // 只记录定位监听错误所需字段，避免输出配置或连接凭据。
+      console.error(`[Listen Error] 端口 ${config.port} 监听失败`, {
+        code,
+        syscall,
+      });
+    }
+    throw err;
+  }
+  if (stopping) return;
+  console.log(
+    `Server running on http://localhost:${config.port} (pid ${process.pid}, started ${new Date().toISOString()})`,
+  );
 }
 
-start().catch((err) => {
-  console.error("Failed to start:", err);
-  process.exit(1);
+start().catch(async (err: NodeJS.ErrnoException) => {
+  if (stopping) return;
+  stopping = true;
+  console.error("启动失败，正在清理连接并退出。", {
+    code: err.code,
+    syscall: err.syscall,
+  });
+  // 仅覆盖启动失败；清理卡住也不能让失败实例永久存活。
+  const deadline = setTimeout(() => {
+    console.error("启动失败后的连接清理超过 5 秒，退出进程。");
+    process.exit(1);
+  }, 5_000);
+  try {
+    redis.disconnect();
+  } catch {
+    console.error("启动失败后的 Redis 连接清理失败。");
+  }
+  try {
+    await db.destroy();
+  } catch {
+    console.error("启动失败后的数据库连接清理失败。");
+  } finally {
+    clearTimeout(deadline);
+    process.exit(1);
+  }
 });

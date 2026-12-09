@@ -89,9 +89,8 @@ Pop-Location
 
 | 命令 | 用途及实际影响 |
 | --- | --- |
-| `predev`（自动钩子） | 执行 `npm run dev` 前自动调用 stop，无需手动执行 |
-| `npm run dev` | Windows 自动清理配置端口后启动热重载开发服务；其他平台提示跳过清理后启动 |
-| `npm run stop` | Windows 结束配置端口上的监听进程；其他平台提示跳过，需手动停止旧服务 |
+| `npm run dev` | 启动 nodemon 热重载开发服务，不自动清理端口；监听失败时服务子进程非零退出 |
+| `npm run stop` | 手动强制终止 Windows 配置端口上的监听进程，不核实进程身份；其他平台提示跳过 |
 | `npm run build` | 编译 TypeScript 到 `dist/` |
 | `npm run start` | 运行已编译的 `dist/server.js`，需先构建 |
 | `npm run lint` | 只执行格式、ESLint 和类型检查；不生成 dist、不运行测试、不操作漫画数据；CI 门禁 |
@@ -129,10 +128,57 @@ npm run comics:organize -- --root "<漫画库>" --dry-run
 
 目录整理命令直接移动磁盘文件；执行前确认 `backend/.env` 中的漫画目录及数据备份，
 整理后运行 `npm run comics:sync` 同步数据库。导入不删除旧章节或旧图片索引，
-已导入的漫画改路径后仍可能需要人工核对旧索引。Windows 端口清理精确匹配本地监听端口；清理失败时返回失败并阻止开发启动。
-其他平台提示跳过自动清理并成功返回，不阻止 dev 启动；端口已被占用时需手动停止旧服务。
-端口清理命令作用于配置端口上的监听进程，
-并不限于本项目启动的服务。
+已导入的漫画改路径后仍可能需要人工核对旧索引。
+
+启动不隐式执行 stop，不自动结束占用进程或切换端口。只有实际监听成功后才打印
+启动成功；端口占用会报告端口和 EADDRINUSE，请确认占用者后手动停止旧服务，
+或修改 PORT 后重试。其他监听错误也报告错误码和系统调用信息，并以失败状态退出。
+启动失败先断开 Redis 并销毁数据库连接池，清理最多等待 5 秒后以状态码 1 退出。
+`npm run dev` 的服务子进程失败后，nodemon 可能仍停留在等待代码变更状态；
+监视器存活不代表后端已启动。`npm run start` 的启动失败也会返回失败；但控制台中断
+可能同时作用于 npm 和服务子进程，两者的退出状态不一定相同，详见下表。
+
+`npm run stop` 只在手动执行时生效：Windows 精确匹配本地 TCP 监听端口并使用
+`taskkill /F` 强制结束进程，查询或结束失败时返回失败；它可能终止非本项目进程，
+执行前须确认占用者。其他平台提示跳过并成功返回，需自行停止旧服务；脚本历史输出
+中的“自动端口清理”不表示 dev 会调用它。
+
+### 正常停机与平台边界
+
+后端收到 SIGINT/SIGTERM（Windows 另支持 SIGBREAK）后，先停止新连接与新超分提交，
+取消尚未运行的超分队列；已接收的 HTTP 请求和活动超分任务最多等待 10 秒。
+已有连接上晚到的新请求收到标准结构的 503，不进入业务处理。随后断开 Redis、销毁
+数据库连接池，连接与任务收尾最多再等待 5 秒。正常完成退出 0，超时或清理失败退出 1。
+重复信号不重复清理；超分已发布缓存保留，停机不会调用清空缓存命令。
+
+| 入口 | 行为与验证范围 |
+| --- | --- |
+| 直接运行 Node | 在隔离 Windows 控制台中，系统 CTRL_C_EVENT / CTRL_BREAK_EVENT 分别触发 SIGINT/SIGBREAK；服务执行一次收尾并退出 0。实际生产监督器须给出至少 15 秒收尾预算并留调度余量，具体监督器尚未验收 |
+| Windows `npm run start` | 临时项目采用相同的 npm → Node 启动方式，控制台事件广播后服务完成一次收尾。实测 npm 外层退出码为 Ctrl+C 下 1、Ctrl+Break 下 3221225786；服务日志均记录收尾状态 0。不能把包装层退出码等同于服务清理结果，也不能把控制台广播证明为 npm 主动转发 |
+| Windows Ctrl+C / Ctrl+Break | 已通过系统 GenerateConsoleCtrlEvent 验证操作系统事件交付，不是 process.emit。工具 PTY 键盘字符输入仍未证明能生成事件；特殊终端、原始输入模式和忽略 Ctrl+C 的环境需另验 |
+| Windows `npm run dev` 的默认重启 | nodemon 3.1.14 默认 SIGUSR2 路径调用 `taskkill /T /F` 结束其子进程树。临时文件变更实测旧服务退出、新服务启动，旧实例无 Shutdown 或数据库清理记录；未修改监视器，也未运行真实业务 dev 服务 |
+| 非 Windows nodemon 重启 | 服务接收 SIGUSR2，成功收尾后重新以该信号退出；nodemon 还会向子进程树发信号，活动推理不保证完成。本机未做非 Windows 实测 |
+| 手动 `npm run stop` 或外部强杀 | 仍为强制终止，不能保证异步清理；不是本节的正常停机入口 |
+
+一次性隔离检查通过：退出处理路径、慢请求完成、晚到请求拒绝、重复信号、初始化中
+退出、10 秒工作截止、5 秒清理截止，以及受控推理子进程取消与缓存保留。使用替身触发
+信号处理路径不等于操作系统实际信号交付；没有连接真实 MySQL/Redis 或启动 GPU 引擎。
+
+2026-12-09 补充平台验证：Windows、Node **24.11.1**、npm **11.15.0**、nodemon
+**3.1.14**。一次性脚本在专属隐藏控制台执行当前编译产物的启动入口，依赖通过白名单
+替身隔离，HTTP 使用临时端口。系统事件只广播到该验证控制台；nodemon 只监视临时
+文件，重启只涉及它创建的临时进程树。等待并核对服务进程退出后才记录结果。
+
+首次 Ctrl+C 验证未交付事件，排查发现需在验证控制台显式清除继承的“忽略 Ctrl+C”
+属性；重新验证后 Node 与 npm 子进程均收到 SIGINT。这是验证环境条件，不是服务端
+业务代码缺陷。实现依据见 [Microsoft 控制台事件文档](https://learn.microsoft.com/en-us/windows/console/generateconsolectrlevent)
+与[处理器及继承属性说明](https://learn.microsoft.com/en-us/windows/console/setconsolectrlhandler)。
+这些结果不覆盖真实数据库断开、GPU 引擎、非 Windows 系统或具体生产监督器；也不证明
+强杀时可以清理。生产环境若需要可靠的正常停机，应核对直接被监督的 Node 进程收到
+什么信号，并分别观察服务日志与监督器状态。
+
+终端信号与 Windows `process.kill()` 的区别见 [Node 信号文档](https://nodejs.org/download/release/v24.11.0/docs/api/process.html#signal-events)；
+关闭监听与强制关闭连接的语义见 [Node HTTP 文档](https://nodejs.org/download/release/latest-v24.x/docs/api/http.html#serverclosecallback)。
 
 代码检查使用 `npm run lint`，类型检查通过 tsc --noEmit 完成，任一步失败即停止。
 测试独立使用 `npm run test`；不需要 MySQL、Redis 或真实漫画目录，日志中的漫画

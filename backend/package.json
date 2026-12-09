@@ -4,7 +4,6 @@
   "description": "Comic app backend API",
   "main": "dist/server.js",
   "scripts": {
-    "predev": "npm run stop",
     "dev": "nodemon --exec ts-node src/server.ts",
     "stop": "ts-node src/scripts/kill-port.ts",
     "build": "tsc",

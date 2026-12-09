@@ -92,6 +92,8 @@ export class SuperResolutionService {
   private files: Promise<unknown> = Promise.resolve();
   private draining = false;
   private clearing = false;
+  private stopping = false;
+  private drainDone: Promise<void> = Promise.resolve();
   private child?: ChildProcess;
   private childDone?: Promise<void>;
   private root = "";
@@ -167,6 +169,7 @@ export class SuperResolutionService {
   }
 
   async request(source: UpscaleSource, priority: number): Promise<UpscaleJob> {
+    this.checkRunning();
     const time = Date.now();
     const relative = path.relative(
       path.resolve(this.options.comicRoot || "."),
@@ -275,7 +278,9 @@ export class SuperResolutionService {
     priority: number,
     requestedEpoch: number,
   ): Promise<{ job: UpscaleJob; kind: "cache" | "shared" | "inference" }> {
+    this.checkRunning();
     await this.initialize();
+    this.checkRunning();
     if (this.clearing || requestedEpoch !== this.epoch)
       throw new SuperResolutionError("正在清理超分缓存，请稍后重试");
     const resolved = await fs.realpath(source.path);
@@ -304,6 +309,7 @@ export class SuperResolutionService {
     if (width <= 0 || height <= 0 || width * height > 20_000_000) {
       throw new SuperResolutionError("图片过大或尺寸无效，继续使用原图");
     }
+    this.checkRunning();
     if (requestedEpoch !== this.epoch)
       throw new SuperResolutionError("缓存已清理，请重试");
     const stamp = fileStamp(stat);
@@ -344,6 +350,7 @@ export class SuperResolutionService {
       }
     });
     // 文件检查期间其他请求可能已提交同键任务。
+    this.checkRunning();
     if (this.clearing || task.epoch !== this.epoch)
       throw new SuperResolutionError("缓存已清理，请重试");
     const concurrent = this.jobs.get(key);
@@ -450,10 +457,14 @@ export class SuperResolutionService {
   }
 
   private async drain(): Promise<void> {
-    if (this.draining || this.clearing) return;
+    if (this.draining || this.clearing || this.stopping) return;
     this.draining = true;
+    let finish!: () => void;
+    this.drainDone = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
     try {
-      while (this.queue.length && !this.clearing) {
+      while (this.queue.length && !this.clearing && !this.stopping) {
         this.queue.sort((a, b) => a.priority - b.priority || b.order - a.order);
         const task = this.queue.shift()!;
         if (task.epoch !== this.epoch) continue;
@@ -482,11 +493,14 @@ export class SuperResolutionService {
             if ((await fs.stat(temporary)).size > this.options.maxBytes) {
               throw new SuperResolutionError("此图片超出超分缓存容量限制");
             }
+            if (task.epoch !== this.epoch) return;
             await fs.rename(
               temporary,
               path.join(this.cache, `${task.key}.webp`),
             );
+            if (task.epoch !== this.epoch) return;
             await this.prune(task.key);
+            if (task.epoch !== this.epoch) return;
             task.status = "ready";
           });
         } catch (error) {
@@ -505,10 +519,49 @@ export class SuperResolutionService {
       }
     } finally {
       this.draining = false;
-      if (this.queue.length && !this.clearing)
+      finish();
+      if (this.queue.length && !this.clearing && !this.stopping)
         setImmediate(() => {
           void this.drain();
         });
+    }
+  }
+
+  private checkRunning(): void {
+    if (this.stopping)
+      throw new SuperResolutionError("服务正在停止，请稍后重试");
+  }
+
+  /** 停止接单与排队，允许当前任务完成；不初始化引擎或删除已发布缓存。 */
+  async stop(): Promise<void> {
+    this.stopping = true;
+    for (const task of this.queue) {
+      task.status = "failed";
+      task.error = "服务正在停止，排队任务已取消";
+      this.updateRequests(task);
+    }
+    this.queue = [];
+    // 子进程结束后仍有结果发布与临时文件清理，必须等待整个 drain。
+    await this.drainDone;
+    await this.files;
+  }
+
+  /** 仅在停机截止时终止本实例持有的推理进程，使晚到结果不可发布。 */
+  forceStop(): void {
+    this.stopping = true;
+    for (const task of this.jobs.values()) {
+      if (task.status === "queued" || task.status === "running") {
+        task.status = "failed";
+        task.error = "服务停机等待超时，任务已取消";
+        this.updateRequests(task);
+      }
+    }
+    this.queue = [];
+    ++this.epoch;
+    try {
+      this.child?.kill("SIGKILL");
+    } catch {
+      console.error("[超分] 停机时终止推理进程失败");
     }
   }
 
