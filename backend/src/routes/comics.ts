@@ -4,6 +4,7 @@ import { Router } from "express";
 import type { Request, Response } from "express";
 import { db } from "../db/knex";
 import { ok, fail } from "../utils/response";
+import { positiveIdSchema } from "../utils/route-input";
 import { config } from "../config";
 import {
   openComicDirectory,
@@ -134,14 +135,19 @@ comicsRouter.get("/random", async (req: Request, res: Response) => {
 // 详情
 comicsRouter.get(
   "/:id",
+  (req, res, next) => {
+    const parsedId = positiveIdSchema.safeParse(req.params.id);
+    if (!parsedId.success) return fail(res, "漫画 ID 必须为正安全整数");
+    req.params.id = String(parsedId.data);
+    next();
+  },
   cacheResponse(
-    (req) => ["comic", parseInt(String(req.params.id))],
-    (req) => [`detail:${parseInt(String(req.params.id))}`, "author-details"],
+    (req) => ["comic", Number(req.params.id)],
+    (req) => [`detail:${Number(req.params.id)}`, "author-details"],
   ),
   async (req: Request, res: Response) => {
     try {
-      const id = parseInt(String(req.params.id));
-      if (isNaN(id)) return fail(res, "Invalid id");
+      const id = Number(req.params.id);
 
       const comic = await comicQuery().where("comics.id", id).first();
       if (!comic) return fail(res, "Comic not found", 1, 404);
