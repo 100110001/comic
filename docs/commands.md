@@ -142,6 +142,28 @@ npm run comics:organize -- --root "<漫画库>" --dry-run
 执行前须确认占用者。其他平台提示跳过并成功返回，需自行停止旧服务；脚本历史输出
 中的“自动端口清理”不表示 dev 会调用它。
 
+### 正常停机与平台边界
+
+后端收到 SIGINT/SIGTERM（Windows 另支持 SIGBREAK）后，先停止新连接与新超分提交，
+取消尚未运行的超分队列；已接收的 HTTP 请求和活动超分任务最多等待 10 秒。
+已有连接上晚到的新请求收到标准结构的 503，不进入业务处理。随后断开 Redis、销毁
+数据库连接池，连接与任务收尾最多再等待 5 秒。正常完成退出 0，超时或清理失败退出 1。
+重复信号不重复清理；超分已发布缓存保留，停机不会调用清空缓存命令。
+
+| 入口 | 行为与验证范围 |
+| --- | --- |
+| 直接运行 `node dist/server.js` / `npm run start` | Node 收到受支持的信号时进入上述流程；生产监督器须给出至少 15 秒收尾预算并留调度余量。实际监督器及 npm 包装层的信号转发尚未实测 |
+| Windows 终端 Ctrl+C / Ctrl+Break | Node 文档对应 SIGINT/SIGBREAK；本机工具 PTY 未交付 Ctrl+C，不能把它记为终端验收通过 |
+| Windows `npm run dev` 的默认重启 | 已安装 nodemon 3.1.14 源码的默认 SIGUSR2 路径调用 `taskkill /T /F` 结束其子进程树，不能保证执行本流程；本次未改变监视器或运行真实 dev 服务 |
+| 非 Windows nodemon 重启 | 服务接收 SIGUSR2，成功收尾后重新以该信号退出；nodemon 还会向子进程树发信号，活动推理不保证完成。本机未做非 Windows 实测 |
+| 手动 `npm run stop` 或外部强杀 | 仍为强制终止，不能保证异步清理；不是本节的正常停机入口 |
+
+一次性隔离检查通过：退出处理路径、慢请求完成、晚到请求拒绝、重复信号、初始化中
+退出、10 秒工作截止、5 秒清理截止，以及受控推理子进程取消与缓存保留。使用替身触发
+信号处理路径不等于操作系统实际信号交付；没有连接真实 MySQL/Redis 或启动 GPU 引擎。
+终端信号与 Windows `process.kill()` 的区别见 [Node 信号文档](https://nodejs.org/download/release/v24.11.0/docs/api/process.html#signal-events)；
+关闭监听与强制关闭连接的语义见 [Node HTTP 文档](https://nodejs.org/download/release/latest-v24.x/docs/api/http.html#serverclosecallback)。
+
 代码检查使用 `npm run lint`，类型检查通过 tsc --noEmit 完成，任一步失败即停止。
 测试独立使用 `npm run test`；不需要 MySQL、Redis 或真实漫画目录，日志中的漫画
 整理操作针对临时测试文件。fix 会修改源码，不能自动修复的问题需按输出手动修正；
