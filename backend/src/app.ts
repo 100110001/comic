@@ -6,6 +6,7 @@ import { router } from "./routes/index";
 import { pagesRouter } from "./routes/pages";
 import { config } from "./config";
 import { imageTransferLimit } from "./middleware/image-transfer-limit";
+import { readingProgressJson } from "./middleware/reading-progress-json";
 
 import { observeRequests } from "./services/request-monitor";
 
@@ -21,6 +22,7 @@ morgan.token("decoded-url", (req) => {
   }
 });
 app.use(morgan("[:date[iso]] :method :decoded-url :status :response-time ms"));
+app.put("/api/comics/:id/progress", readingProgressJson);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
