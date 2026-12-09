@@ -90,11 +90,12 @@ export async function getComicsController(req: Request, res: Response) {
 
 export async function getRandomComicsController(req: Request, res: Response) {
   try {
-    const size = Math.min(
-      100,
-      Math.max(1, parseInt(String(req.query.pageSize ?? 30))),
-    );
     res.setHeader("Cache-Control", "no-store");
+    const parsedSize = positiveIdSchema.safeParse(
+      req.query.pageSize === undefined ? "30" : req.query.pageSize,
+    );
+    if (!parsedSize.success) return fail(res, "pageSize 必须为正安全整数");
+    const size = Math.min(100, parsedSize.data);
     const rows = await getRandomComics(size);
     ok(res, rows, { pageSize: size, total: rows.length });
   } catch {
