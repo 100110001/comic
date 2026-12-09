@@ -50,7 +50,7 @@ const totals = Object.fromEntries(
 export const observeRequests: RequestHandler = (req, res, next) => {
   const requestPath = req.path;
   if (
-    /^\/api\/(?:admin(?:\/|$)|health$|super-resolution\/(?:monitor|policy|jobs)$)/.test(
+    /^\/api\/(?:admin(?:\/|$)|health$|ready$|super-resolution\/(?:monitor|policy|jobs)$)/.test(
       requestPath,
     ) &&
     req.method === "GET"
