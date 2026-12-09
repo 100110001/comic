@@ -15,8 +15,8 @@
 | `/release publish <X.Y.Z>` | 确认发版 PR 已合并后推送标签，触发 CI 发布 | 同上 |
 
 四个 `br-*` 技能和 `.claude/spec-conventions.md` 从上游同步，不原地修改。
-执行时以 `AGENTS.md` 的仓库偏好为准：从 `master` 创建 `codex/<slug>`，同一变更
-在同一分支完成，PR 由用户自行合并。
+执行时以 `AGENTS.md` 的仓库偏好为准：后续直接在主分支 `master` 做本地提交，
+保留每个小步骤的提交历史，不自动推送或创建 PR。发布命令中的远程操作仍需明确授权。
 
 例如准备下一版本（版本号按实际情况替换）：
 
@@ -179,6 +179,23 @@ npm run comics:organize -- --root "<漫画库>" --dry-run
 
 终端信号与 Windows `process.kill()` 的区别见 [Node 信号文档](https://nodejs.org/download/release/v24.11.0/docs/api/process.html#signal-events)；
 关闭监听与强制关闭连接的语义见 [Node HTTP 文档](https://nodejs.org/download/release/latest-v24.x/docs/api/http.html#serverclosecallback)。
+
+### 存活与数据库就绪
+
+| 接口 | 用途与结果 |
+| --- | --- |
+| `GET /api/health` | 保留 Flutter 服务器身份检查；200 与 `data.status="ok"`，不访问数据库或 Redis |
+| `GET /api/ready` | 执行轻量 `SELECT 1`；成功为200与 `data.status="ready"`，失败或超过1.5秒为503、固定中文消息与 `data=null` |
+
+两个接口都使用标准 code/message/data 结构并禁止缓存；调试页常用接口目录可找到它们。
+手动查询运行中的服务时可使用 `curl.exe -i http://localhost:<端口>/api/health` 或
+`curl.exe -i http://localhost:<端口>/api/ready`，把 `<端口>` 替换为实际配置。
+ready 会访问配置的数据库，仅在明确需要探测该服务时调用；本次开发验证使用隔离替身。
+
+并发就绪请求共享一次探测，1.5秒只限制响应等待，不代表SQL已取消；底层查询未结束时
+后续请求继续返回未就绪，不启动更多SQL。查询真正结束后可再次探测，恢复不需要重启进程。
+Redis故障可降级，不单独使ready失败；ready也不检查表结构、业务写权限、漫画文件或GPU。
+不要将ready的503直接解释为进程死亡或配置无条件重启策略。全局异常退出策略仍属后续工作。
 
 代码检查使用 `npm run lint`，类型检查通过 tsc --noEmit 完成，任一步失败即停止。
 测试独立使用 `npm run test`；不需要 MySQL、Redis 或真实漫画目录，日志中的漫画

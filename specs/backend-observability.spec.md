@@ -12,12 +12,16 @@ scope: feature
 
 ## 公开契约
 
+- `GET /api/health` 是存活与漫画服务器身份检查：保持 HTTP 200、标准成功响应及 `data.status = "ok"`，不查询数据库或 Redis。
+- `GET /api/ready` 是轻量数据库就绪检查：只执行 `SELECT 1`，成功返回 HTTP 200、标准成功响应及 `data.status = "ready"`；失败或等待超过 1.5 秒返回 HTTP 503、`code=503`、固定中文消息与 `data=null`。health 与 ready 均禁止缓存，不返回底层错误或凭据。
+- 并发就绪请求共享同一次数据库探测；超时后保留底层在途任务，直到其真正结束才允许新查询，期间返回未就绪，不重复占用连接。就绪只证明能取得连接并执行基础查询，不证明表结构、写权限、漫画文件或 GPU 正常；不扫描目录或查询库数量。
+- Redis 是可降级依赖，不作为就绪前提；探测失败不退出进程、不自动重启服务。初始化未完成时尚未监听，停机后新请求沿用服务入口的 503；不新增另一套生命周期状态。
 - `GET /api/admin/dashboard` 返回标准业务响应，数据包含 `timestamp`、`infrastructure`、`traffic`、`superResolution`，响应禁止缓存。
 - `infrastructure` 包含 `sampledAt`、`library`、`cache`、`redis`。库数量只统计未软删除漫画及其关联的章节和图片；可用状态为 `ready`，读取失败或超时为 `unavailable` 且数量为 `null`。
 - `cache` 返回已发布超分文件的 `count`、`bytes`、配置上限 `maxBytes`；目录可读为 `ready`，不存在为 `missing` 且数量为零，不可读或探测超时为 `unavailable` 且数量为 `null`。只统计规范命名的已发布WebP，不包含临时文件。
 - `redis` 为 `ready` 或 `unavailable`，仅表达已有客户端连接状态；观测不主动重连。基础信息采样合并在途请求，结果复用15秒；等待至多3秒，超时仍保留底层在途探测以免后续刷新重复占用资源。
 - `traffic` 包含进程起始时间 `startedAt`、保留上限 `limit=500`、累计完成数 `total`、分类累计 `totals`、最近结束在前的 `records`。
-- HTTP分类 `image` 为 `/static/` 原图，`upscale` 为 `/api/super-resolution/` 专用接口与增强文件，其余 `/api/` 为 `api`；统一图片解析 `/api/images/resolve` 属于普通接口。GET健康检查、后台快照、超分监视、策略及任务状态轮询不计入业务请求。
+- HTTP分类 `image` 为 `/static/` 原图，`upscale` 为 `/api/super-resolution/` 专用接口与增强文件，其余 `/api/` 为 `api`；统一图片解析 `/api/images/resolve` 属于普通接口。GET存活检查、就绪检查、后台快照、超分监视、策略及任务状态轮询不计入业务请求。
 - 每条HTTP明细包含 `id`、`category`、`method`、`path`、`status`、`aborted`、`requestedAt`、`elapsedMs`、`bytes`、`cache`；只记录路径，不记录查询参数、正文或请求头，路径最多512字符。
 - 请求在完成或断连时只记录一次；断连标记 `aborted=true`、`status=0`，与HTTP错误一起计入失败数。耗时从进入业务处理前开始，包含原图并发额度等待。
 - `bytes` 是完成响应的Content-Length，不是网络实际流量；HEAD、304、204为零，缺少长度或连接中断为 `null`。累计保留已知字节与未知大小次数，不猜测缺失值。
