@@ -1,3 +1,4 @@
+import { logFailure } from "../utils/failure-log";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { db } from "../db/knex";
@@ -16,7 +17,11 @@ export interface ImageRequest {
   priority?: number;
 }
 
-export async function resolveImages(images: ImageRequest[], upscale: boolean) {
+export async function resolveImages(
+  images: ImageRequest[],
+  upscale: boolean,
+  requestId?: string,
+) {
   const rows = await db("images")
     .whereIn(
       "id",
@@ -71,7 +76,7 @@ export async function resolveImages(images: ImageRequest[], upscale: boolean) {
       try {
         job = await superResolution.request(source, source.priority);
       } catch (cause) {
-        console.error("[图片] 超分提交失败", cause);
+        logFailure("image.upscale-submit", cause, requestId);
         error =
           cause instanceof SuperResolutionError
             ? cause.message

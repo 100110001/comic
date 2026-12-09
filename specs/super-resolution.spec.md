@@ -64,3 +64,5 @@ scope: feature
 ## 说明
 
 阅读器的开关、滚动布局及错误回退见 `specs/reader.spec.md`；来源隔离见 `specs/data-layer.convention.md`；输出解码仍遵循 `specs/image-loading.convention.md`。
+
+- 初始化、任务失败及图片回退的日志不输出原异常或进程路径；使用固定操作及白名单错误码，任务失败可用 taskKey 关联。共享初始化与推理不绑定单个请求 ID，图片解析的单图回退可关联当前请求；原图回退、任务状态与重试语义不变。

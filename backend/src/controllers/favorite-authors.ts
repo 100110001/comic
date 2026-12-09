@@ -1,3 +1,4 @@
+import { logFailure } from "../utils/failure-log";
 import {
   getFavoriteAuthors,
   favoriteAuthor,
@@ -23,7 +24,7 @@ export async function getFavoriteAuthorsController(
     const result = await getFavoriteAuthors();
     ok(res, result);
   } catch (err) {
-    console.error("[favorite authors]", err);
+    logFailure("author.list", err, res.locals?.requestId);
     fail(res, "Failed to fetch favorite authors", 1, 500);
   }
 }
@@ -38,7 +39,7 @@ export async function favoriteAuthorController(req: Request, res: Response) {
     const result = await favoriteAuthor(author);
     ok(res, result);
   } catch (err) {
-    console.error("[favorite author]", err);
+    logFailure("author.favorite", err, res.locals?.requestId);
     fail(res, "Failed to favorite author", 1, 500);
   }
 }
@@ -53,7 +54,7 @@ export async function unfavoriteAuthorController(req: Request, res: Response) {
     const result = await unfavoriteAuthor(author);
     ok(res, result);
   } catch (err) {
-    console.error("[unfavorite author]", err);
+    logFailure("author.unfavorite", err, res.locals?.requestId);
     fail(res, "Failed to unfavorite author", 1, 500);
   }
 }

@@ -1,3 +1,4 @@
+import { logFailure } from "../utils/failure-log";
 import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import {
@@ -9,7 +10,7 @@ import {
   getRandomComics,
   openComicSourceDirectory,
 } from "../services/comics";
-import { ServiceError } from "../services/service-error";
+import { ServiceError, ComicDirectoryError } from "../services/service-error";
 import { ok, fail } from "../utils/response";
 import { positiveIdSchema } from "../utils/route-input";
 
@@ -41,9 +42,10 @@ export async function openComicDirectoryController(
     if (!result) return fail(res, "漫画不存在", 1, 404);
     ok(res, result);
   } catch (error) {
+    logFailure("comic.open-directory", error, res.locals?.requestId);
     fail(
       res,
-      error instanceof Error && !("code" in error)
+      error instanceof ComicDirectoryError
         ? error.message
         : "打开漫画原文件目录失败",
       1,
@@ -58,7 +60,8 @@ export async function getComicDetailController(req: Request, res: Response) {
     const comic = await getComicDetail(Number(req.params.id));
     if (!comic) return fail(res, "Comic not found", 1, 404);
     ok(res, comic);
-  } catch {
+  } catch (error) {
+    logFailure("comic.detail", error, res.locals?.requestId);
     fail(res, "Failed to fetch comic", 1, 500);
   }
 }
@@ -74,6 +77,7 @@ const randomSeedSchema = z
   .pipe(z.int());
 
 export interface ComicListLocals {
+  requestId?: string;
   comicList: {
     pageOffset: number;
     pageSize: number;
@@ -148,7 +152,8 @@ export async function getComicsController(
       seed,
     });
     ok(res, rows, { pageOffset, pageSize, total });
-  } catch {
+  } catch (error) {
+    logFailure("comic.list", error, res.locals?.requestId);
     fail(res, "Failed to fetch comics", 1, 500);
   }
 }
@@ -163,7 +168,8 @@ export async function getRandomComicsController(req: Request, res: Response) {
     const size = Math.min(100, parsedSize.data);
     const rows = await getRandomComics(size);
     ok(res, rows, { pageSize: size, total: rows.length });
-  } catch {
+  } catch (error) {
+    logFailure("comic.random", error, res.locals?.requestId);
     fail(res, "Failed to fetch random comics", 1, 500);
   }
 }
@@ -189,7 +195,7 @@ export async function updateComicProgressController(
     ok(res, result);
   } catch (err) {
     if (err instanceof ServiceError) return fail(res, err.message, 1, 404);
-    console.error("[update progress]", err);
+    logFailure("comic.progress", err, res.locals?.requestId);
     fail(res, "Failed to update progress", 1, 500);
   }
 }
@@ -204,7 +210,7 @@ export async function favoriteComicController(req: Request, res: Response) {
     ok(res, result);
   } catch (err) {
     if (err instanceof ServiceError) return fail(res, err.message, 1, 404);
-    console.error("[favorite comic]", err);
+    logFailure("comic.favorite", err, res.locals?.requestId);
     fail(res, "Failed to favorite comic", 1, 500);
   }
 }
@@ -219,7 +225,7 @@ export async function unfavoriteComicController(req: Request, res: Response) {
     ok(res, result);
   } catch (err) {
     if (err instanceof ServiceError) return fail(res, err.message, 1, 404);
-    console.error("[unfavorite comic]", err);
+    logFailure("comic.unfavorite", err, res.locals?.requestId);
     fail(res, "Failed to unfavorite comic", 1, 500);
   }
 }

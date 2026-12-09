@@ -1,3 +1,4 @@
+import { logFailure } from "../utils/failure-log";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { imageReferenceSchema, jobKeySchema } from "../utils/image-input";
@@ -44,7 +45,7 @@ export async function submitSuperResolutionJobsController(
     ok(res, jobs);
   } catch (error) {
     if (error instanceof ServiceError) return fail(res, error.message, 1, 404);
-    console.error("[超分] 提交失败", error);
+    logFailure("upscale.submit", error, res.locals?.requestId);
     fail(
       res,
       error instanceof SuperResolutionError
@@ -96,7 +97,8 @@ export async function clearSuperResolutionCacheController(
   try {
     await superResolution.clear();
     ok(res, { cleared: true });
-  } catch {
+  } catch (error) {
+    logFailure("upscale.clear", error, res.locals?.requestId);
     fail(res, "超分缓存清理失败，请检查后端配置", 1, 503);
   }
 }

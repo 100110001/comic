@@ -1,3 +1,4 @@
+import { logFailure } from "../utils/failure-log";
 import type { Request, Response } from "express";
 import { dimensionsSchema } from "../utils/image-input";
 import { positiveIdSchema } from "../utils/route-input";
@@ -43,6 +44,7 @@ export async function getChapterImagesController(req: Request, res: Response) {
         1,
         error.reason === "not_found" ? 404 : 400,
       );
+    logFailure("chapter.images", error, res.locals?.requestId);
     fail(res, "Failed to fetch images", 1, 500);
   }
 }

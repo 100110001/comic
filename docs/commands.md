@@ -300,3 +300,10 @@ gh workflow run release.yml --ref master -f tag=v1.2.2
   organize 继续支持 --dry-run，但 --root/--comic 各自不可重复，也不可混用。
 - 默认执行行为不变：未指定预览的维护操作仍是真实操作。本轮只用隔离替身验证，
   不表示已对真实漫画库执行过整理、初始化、导入、清理或修复。
+
+
+已捕获业务失败会输出一行 `backend_failure` JSON，可按 `requestId` 与访问日志关联。
+`operation` 表示失败操作，`code` 只保留已知网络/数据库/文件错误码，未识别为 UNKNOWN；
+不会打印原 SQL、异常堆栈或配置。共享后台任务的 requestId 为 null，超分任务可按 taskKey
+定位。CLI、第三方库和未被 Controller 捕获的异常尚未全部纳入该保证，不能据此认为全部
+日志都已脱敏。日志输出失败不会覆盖业务响应。

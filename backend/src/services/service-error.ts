@@ -8,3 +8,6 @@ export class ServiceError extends Error {
     this.name = "ServiceError";
   }
 }
+
+// 仅目录服务显式构造的中文业务提示可返回客户端。
+export class ComicDirectoryError extends Error {}

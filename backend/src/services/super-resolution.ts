@@ -1,3 +1,4 @@
+import { logFailure } from "../utils/failure-log";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
@@ -146,7 +147,7 @@ export class SuperResolutionService {
         });
       })().catch((error: unknown) => {
         this.initialized = undefined;
-        console.error("[超分] 初始化失败", error);
+        logFailure("upscale.initialize", error);
         throw new SuperResolutionError(
           "超分引擎不可用，请检查后端引擎、模型与缓存配置",
         );
@@ -510,7 +511,7 @@ export class SuperResolutionService {
               error instanceof SuperResolutionError
                 ? error.message
                 : "超分处理失败，请检查后端配置";
-            console.error("[超分] 任务失败", task.key, error);
+            logFailure("upscale.task", error, undefined, task.key);
           }
         } finally {
           this.updateRequests(task);

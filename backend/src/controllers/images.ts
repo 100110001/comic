@@ -1,3 +1,4 @@
+import { logFailure } from "../utils/failure-log";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { imageReferenceSchema } from "../utils/image-input";
@@ -40,7 +41,7 @@ export async function resolveImagesController(req: Request, res: Response) {
   const { images, upscale } = parsed.data;
   res.setHeader("Cache-Control", "no-store");
   try {
-    const result = await resolveImages(images, upscale);
+    const result = await resolveImages(images, upscale, res.locals?.requestId);
     ok(res, result);
   } catch (error) {
     if (error instanceof ServiceError)
@@ -54,7 +55,7 @@ export async function resolveImagesController(req: Request, res: Response) {
             ? 409
             : 400,
       );
-    console.error("[图片] 解析失败", error);
+    logFailure("image.resolve", error, res.locals?.requestId);
     fail(res, "图片读取失败，请重新打开章节", 1, 500);
   }
 }

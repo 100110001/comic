@@ -1,3 +1,4 @@
+import { logFailure } from "../utils/failure-log";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -100,7 +101,7 @@ function completeDimensions(id: number, images: PendingImage[]) {
   if (dimensionJobs.has(id) || dimensionJobs.size >= 2 || images.length === 0)
     return;
   const job = fillDimensions(images.map((image) => ({ ...image })))
-    .catch((error: unknown) => console.error("[图片] 尺寸补齐失败", error))
+    .catch((error: unknown) => logFailure("image.dimensions", error))
     .finally(() => dimensionJobs.delete(id));
   dimensionJobs.set(id, job);
 }
