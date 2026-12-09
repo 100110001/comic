@@ -14,9 +14,10 @@ scope: feature
 ## 公开契约
 
 - `PUT /api/comics/:id/progress`，body `{ chapterId, pageNumber }`：记录该漫画的最新阅读位置。`chapterId` 必须属于该漫画，否则拒绝。同一漫画重复上报时覆盖旧记录，不产生第二条。
+- 进度正文必须为对象，`chapterId` 为正安全整数，`pageNumber` 为非负安全整数，均不超过 9007199254740991；接受 JSON 数字或非空、仅含 ASCII 数字的十进制字符串，前导零允许并规范化为数值，额外字段忽略。缺失、空白、尾随字符、小数、负值、数组/对象字段及超范围输入在查库前返回 HTTP 400、`code=1`、`data=null`。页码 0 和主动回看较小页码均有效，不以最大页码替代最新位置。请求解析中间件拒绝的非法 JSON 保持其既有错误路径。
 - `POST /api/comics/:id/favorite`：收藏该漫画；已收藏时重复调用无副作用。
 - `DELETE /api/comics/:id/favorite`：取消收藏；未收藏时重复调用无副作用。
-- 以上进度、收藏和取消收藏接口的路径漫画 ID 遵循 `comics-browsing.spec.md` 的正安全整数规则；非法路径 ID 在进入业务服务前返回 400，不写入记录或失效缓存。进度正文的 `chapterId`、`pageNumber` 仍沿用原解析方式，路径校验不改变零起始页码语义。
+- 以上进度、收藏和取消收藏接口的路径漫画 ID 遵循 `comics-browsing.spec.md` 的正安全整数规则；路径校验先于进度正文校验，非法输入不写入记录或失效缓存。
 - `GET /api/mine/recent`：最近阅读列表，每本漫画一条，按最近更新时间倒序；每条含漫画信息、`chapterId`、章节标题与 `pageNumber`。
 - 最近阅读和收藏列表只展示未软删除漫画；最近阅读响应顶层附带 `deletedComicIds`，包含当前数据库中已软删除漫画的 ID，用于本机断点展示过滤。收藏作者保留零作品条目，作品数只统计未软删除漫画。
 - `GET /api/mine/favorites`：收藏列表，按收藏时间倒序，含漫画信息与话数/图片数。

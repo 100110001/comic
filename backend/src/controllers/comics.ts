@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { z } from "zod";
 import {
   updateComicProgress,
   favoriteComic,
@@ -11,6 +12,20 @@ import {
 import { ServiceError } from "../services/service-error";
 import { ok, fail } from "../utils/response";
 import { positiveIdSchema } from "../utils/route-input";
+
+const progressBodySchema = z.object({
+  chapterId: z.union([z.int().positive(), positiveIdSchema]),
+  // JSON 整数与完整十进制数字字符串均兼容，页码允许从 0 开始。
+  pageNumber: z.union([
+    z.int().nonnegative(),
+    z
+      .string()
+      .min(1)
+      .refine((value) => !/[^0-9]/.test(value))
+      .transform(Number)
+      .pipe(z.int().nonnegative()),
+  ]),
+});
 
 export async function openComicDirectoryController(
   req: Request,
@@ -96,11 +111,13 @@ export async function updateComicProgressController(
     if (!parsedId.success) return fail(res, "漫画 ID 必须为正安全整数");
     const id = parsedId.data;
 
-    const chapterId = parseInt(String(req.body?.chapterId));
-    const pageNumber = parseInt(String(req.body?.pageNumber));
-    if (isNaN(chapterId) || isNaN(pageNumber) || pageNumber < 0) {
-      return fail(res, "chapterId and pageNumber are required");
-    }
+    const parsedBody = progressBodySchema.safeParse(req.body);
+    if (!parsedBody.success)
+      return fail(
+        res,
+        "chapterId 必须为正安全整数，pageNumber 必须为非负安全整数",
+      );
+    const { chapterId, pageNumber } = parsedBody.data;
 
     const result = await updateComicProgress(id, chapterId, pageNumber);
     ok(res, result);
