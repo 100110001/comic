@@ -27,21 +27,26 @@ function fixture(moduleName) {
     method, (route, ...callbacks) => handlers.set(`${method} ${route}`, callbacks),
   ]));
   const filename = path.resolve(__dirname, `../dist/routes/${moduleName}.js`);
-  const originalRequire = createRequire(filename);
-  const module = { exports: {} };
-  vm.runInNewContext(fs.readFileSync(filename, "utf8"), {
-    exports: module.exports, module, console,
-    require(name) {
-      if (name === "express") return { Router: () => router };
-      if (name === "../db/knex") return { db };
-      if (name === "../db/redis") return { invalidateApiCache: async () => {} };
-      if (name === "../config") return { config: {} };
-      if (name === "../services/comic-directory") return {};
-      if (name === "../middleware/api-cache") return { cacheResponse: () => (_req, _res, next) => next() };
-      if (name === "./comics") return { comicQuery: () => db("comics").whereNull("comics.deleted_at") };
-      return originalRequire(name);
-    },
-  }, { filename });
+  function loadModule(filename) {
+    const originalRequire = createRequire(filename);
+    const module = { exports: {} };
+    vm.runInNewContext(fs.readFileSync(filename, "utf8"), {
+      exports: module.exports, module, console,
+      require(name) {
+        if (name === "express") return { Router: () => router };
+        if (name === "../db/knex") return { db };
+        if (name === "../db/redis") return { invalidateApiCache: async () => {} };
+        if (name === "../config") return { config: {} };
+        if (name === "../services/comic-directory") return {};
+        if (name === "../middleware/api-cache") return { cacheResponse: () => (_req, _res, next) => next() };
+        if (["../services/comics", "../controllers/comics"].includes(name))
+          return loadModule(originalRequire.resolve(name));
+        return originalRequire(name);
+      },
+    }, { filename });
+    return module.exports;
+  }
+  loadModule(filename);
   return {
     queries,
     async request(key, body = {}) {

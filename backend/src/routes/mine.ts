@@ -3,7 +3,7 @@ import { Router } from "express";
 import type { Request, Response } from "express";
 import { db } from "../db/knex";
 import { ok, fail } from "../utils/response";
-import { comicQuery } from "./comics";
+import { comicQuery } from "../services/comics";
 
 export const mineRouter: Router = Router();
 

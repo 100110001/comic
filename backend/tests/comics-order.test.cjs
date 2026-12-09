@@ -32,26 +32,32 @@ function routeFixture() {
     post() {}, put() {}, delete() {},
   };
   const filename = path.resolve(__dirname, "../dist/routes/comics.js");
-  const originalRequire = createRequire(filename);
-  const module = { exports: {} };
-  vm.runInNewContext(fs.readFileSync(filename, "utf8"), {
-    exports: module.exports,
-    module,
-    require: (name) => {
-      if (name === "express") return { Router: () => router };
-      if (name === "../db/knex") return { db };
-      if (name === "../db/redis") return {};
-      if (name === "../config") return { config: {} };
-      if (name === "../services/comic-directory") return {};
-      if (name === "../middleware/api-cache") return {
-        cacheResponse: (identity) => (req, _res, next) => {
-          identities.push(JSON.stringify(identity(req)));
-          next();
-        },
-      };
-      return originalRequire(name);
-    },
-  }, { filename });
+  function loadModule(filename) {
+    const originalRequire = createRequire(filename);
+    const module = { exports: {} };
+    vm.runInNewContext(fs.readFileSync(filename, "utf8"), {
+      exports: module.exports,
+      module,
+      require: (name) => {
+        if (name === "express") return { Router: () => router };
+        if (name === "../db/knex") return { db };
+        if (name === "../db/redis") return {};
+        if (name === "../config") return { config: {} };
+        if (name === "../services/comic-directory") return {};
+        if (name === "../middleware/api-cache") return {
+          cacheResponse: (identity) => (req, _res, next) => {
+            identities.push(JSON.stringify(identity(req)));
+            next();
+          },
+        };
+        if (["../services/comics", "../controllers/comics"].includes(name))
+          return loadModule(originalRequire.resolve(name));
+        return originalRequire(name);
+      },
+    }, { filename });
+    return module.exports;
+  }
+  loadModule(filename);
   return {
     queries,
     identities,

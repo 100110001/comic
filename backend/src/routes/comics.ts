@@ -3,6 +3,8 @@ import { invalidateApiCache } from "../db/redis";
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { db } from "../db/knex";
+import { comicQuery } from "../services/comics";
+import { getComicDetailController } from "../controllers/comics";
 import { ok, fail } from "../utils/response";
 import { positiveIdSchema } from "../utils/route-input";
 import { config } from "../config";
@@ -10,25 +12,6 @@ import {
   openComicDirectory,
   resolveComicDirectory,
 } from "../services/comic-directory";
-
-export function comicQuery() {
-  return db("comics")
-    .whereNull("comics.deleted_at")
-    .select(
-      "comics.id",
-      "comics.title",
-      "comics.author",
-      "comics.cover_path",
-      "comics.created_at",
-      db.raw("COUNT(DISTINCT chapters.id) as chapter_count"),
-      db.raw("COUNT(DISTINCT images.id) as image_count"),
-      db.raw("COUNT(DISTINCT favorites.comic_id) > 0 as favorited"),
-    )
-    .leftJoin("chapters", "comics.id", "chapters.comic_id")
-    .leftJoin("images", "chapters.id", "images.chapter_id")
-    .leftJoin("favorites", "favorites.comic_id", "comics.id")
-    .groupBy("comics.id");
-}
 
 export const comicsRouter: Router = Router();
 
@@ -145,42 +128,7 @@ comicsRouter.get(
     (req) => ["comic", Number(req.params.id)],
     (req) => [`detail:${Number(req.params.id)}`, "author-details"],
   ),
-  async (req: Request, res: Response) => {
-    try {
-      const id = Number(req.params.id);
-
-      const comic = await comicQuery().where("comics.id", id).first();
-      if (!comic) return fail(res, "Comic not found", 1, 404);
-
-      const chapters = await db("chapters")
-        .select("id", "title", "sort_order")
-        .where({ comic_id: id })
-        .orderBy("sort_order");
-
-      const favorite = await db("favorites").where({ comic_id: id }).first();
-      const progress = await db("reading_progress")
-        .where({ comic_id: id })
-        .first();
-      const authorFav =
-        comic.author != null
-          ? await db("favorite_authors").where({ author: comic.author }).first()
-          : null;
-      ok(res, {
-        ...comic,
-        favorited: !!favorite,
-        authorFavorited: !!authorFav,
-        progress: progress
-          ? {
-              chapterId: progress.chapter_id,
-              pageNumber: progress.page_number,
-            }
-          : null,
-        chapters,
-      });
-    } catch {
-      fail(res, "Failed to fetch comic", 1, 500);
-    }
-  },
+  getComicDetailController,
 );
 
 // 打开后端电脑上的漫画原文件目录，只接收漫画 ID。
