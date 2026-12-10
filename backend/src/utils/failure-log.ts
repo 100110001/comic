@@ -1,4 +1,5 @@
 type Operation =
+  | "db.initialize"
   | "http.unhandled"
   | "comic.open-directory"
   | "comic.detail"

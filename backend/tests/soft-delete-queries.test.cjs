@@ -135,6 +135,7 @@ test("旧数据库幂等补充软删除及进度版本字段，迁移失败也�
     if (name === "dotenv") return { config() {} };
     if (name === "../utils/config-input") return require("../dist/utils/config-input");
     if (name === "../utils/import-lock") return require("../dist/utils/import-lock");
+    if (name === "../utils/failure-log") return require("../dist/utils/failure-log");
     if (name === "fs") return { readFileSync: () => fs.readFileSync(path.resolve(__dirname, "../src/db/schema.sql"), "utf8") };
     if (name === "path") return path;
     throw new Error(name);

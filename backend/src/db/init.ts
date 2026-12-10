@@ -4,6 +4,7 @@ import path from "path";
 import dotenv from "dotenv";
 import { parsePort } from "../utils/config-input";
 import { withImportLock } from "../utils/import-lock";
+import { logFailure } from "../utils/failure-log";
 dotenv.config();
 
 export async function init() {
@@ -102,7 +103,12 @@ if (require.main === module) {
     process.exitCode = 1;
   } else
     void init().catch((err) => {
-      console.error("Init failed:", err);
+      logFailure("db.initialize", err);
+      try {
+        console.error("数据库初始化失败，请核对数据库配置、连接权限及表结构");
+      } catch {
+        // 日志通道失败也必须保留失败退出状态。
+      }
       process.exit(1);
     });
 }
