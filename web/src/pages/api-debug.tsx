@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Choice, Panel } from "@/components/workbench";
-import { ENDPOINTS } from "@/lib/endpoints";
+import { ENDPOINTS, endpointGroups } from "@/lib/endpoints";
 import { bytes } from "@/lib/monitor";
 
 interface RequestDraft {
@@ -33,6 +33,7 @@ const risks =
 
 export function ApiDebugPage() {
   const [search, setSearch] = useState("");
+  const [group, setGroup] = useState("all");
   const [selected, setSelected] = useState<number | null>(0);
   const [url, setUrl] = useState(location.origin + ENDPOINTS[0].url);
   const [method, setMethod] = useState("GET");
@@ -149,14 +150,25 @@ export function ApiDebugPage() {
     if (method === "GET") void send(draft);
     else setPending(draft);
   }
-  const filtered = ENDPOINTS.map((entry, index) => ({ entry, index })).filter(({ entry }) =>
-    `${entry.label} ${entry.url} ${entry.method}`
-      .toLowerCase()
-      .includes(search.trim().toLowerCase()),
+  const filtered = ENDPOINTS.map((entry, index) => ({ entry, index })).filter(
+    ({ entry }) =>
+      (group === "all" || entry.group === group) &&
+      `${entry.label} ${entry.url} ${entry.method}`
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
   );
   return (
     <div className="debug-grid">
       <Panel title="接口目录" note="选择接口仅填入配置，发送由你显式触发。">
+        <div className="mb-3">
+          <Choice
+            label="接口分类"
+            value={group}
+            onChange={setGroup}
+            options={endpointGroups}
+            disabled={locked}
+          />
+        </div>
         <Input
           aria-label="搜索接口"
           placeholder="搜索名称、路径或方法"
@@ -308,6 +320,7 @@ export function ApiDebugPage() {
         }}
       >
         <DialogContent
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             sendButton.current?.focus();

@@ -7,6 +7,7 @@
     "dev": "nodemon --exec ts-node src/server.ts",
     "stop": "ts-node src/scripts/kill-port.ts",
     "build": "tsc",
+    "build:admin": "pnpm --dir ../web run build && npm run build",
     "start": "node dist/server.js",
     "lint": "prettier --check \"src/**/*.ts\" && eslint src --max-warnings=0 && tsc --noEmit",
     "fix": "eslint src --fix --max-warnings=0 && prettier --write \"src/**/*.ts\"",

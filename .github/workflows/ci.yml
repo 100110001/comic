@@ -121,3 +121,15 @@ jobs:
 
       - name: Web build
         run: pnpm run build
+
+      - name: Verify admin build assets
+        shell: pwsh
+        run: |
+          $html = Get-Content -LiteralPath dist/index.html -Raw
+          $assets = [regex]::Matches($html, '(?:src|href)="(/assets/[^"?]+)"')
+          if ($assets.Count -lt 2) { throw '管理端构建缺少脚本或样式入口' }
+          foreach ($asset in $assets) {
+            $file = Join-Path dist $asset.Groups[1].Value.TrimStart('/')
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw '管理端入口引用不存在的构建资源' }
+          }
+          if (Get-ChildItem -LiteralPath dist -Recurse -Filter *.map) { throw '管理端构建不应发布源码映射' }

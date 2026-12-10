@@ -15,6 +15,7 @@
 
 - Flutter（Riverpod 状态管理）
 - Node.js + Express + MySQL + Redis
+- React + TypeScript + React Router + Vite + shadcn/ui（后台管理）
 - Inno Setup（Windows 安装包）
 
 ## 项目结构
@@ -23,7 +24,7 @@
 | --- | --- |
 | `app/` | 完整 Flutter 应用（源码、测试、平台工程和 Windows 安装器） |
 | `backend/` | Node.js 后端 |
-| `web/` | React + shadcn/ui 后台管理端基础工程（功能分步迁移中） |
+| `web/` | React + shadcn/ui 后台管理端（总览、请求缓存、超分监视、API 调试） |
 | `scripts/` | 发版脚本（`release.ps1`） |
 | `specs/` | 设计规范（spec 是设计的事实源） |
 | `releases/` | 应用更新清单 |
@@ -34,9 +35,10 @@ Claude Code 聊天命令、Flutter 和后端终端命令、手动发版流程统
 [项目命令速查](docs/commands.md)。
 
 管理端迁移采用 `app/`、`backend/`、`web/` 三个独立工程，Flutter 目录保持不变。
-本轮仅建立 Web 工程，旧后台入口继续可用；迁移顺序见[后台 Web 迁移路线](docs/后台Web迁移路线.md)。
+后台四页由 React Router 管理，保留原页面地址；实施与验收记录见[后台 Web 迁移路线](docs/后台Web迁移路线.md)。
 Web 开发从 `web/` 执行 `pnpm install --frozen-lockfile` 和 `pnpm dev`，浏览器访问
-`http://127.0.0.1:5173`。起始页不连接业务服务，不代表后台功能已经迁移。
+`http://127.0.0.1:5173`，开发代理默认指向 `http://127.0.0.1:8888`。
+构建部署、检查命令与目录职责见 [Web 开发说明](web/README.md)。
 
 ## 快速开始
 
@@ -69,10 +71,14 @@ npm run lint
 # 独立测试：先构建，测试仅使用临时文件，不扫描真实漫画库
 npm run test
 
-# 构建（生产环境）
-npm run build
+# 构建后端与管理端（先安装 web 依赖）
+npm run build:admin
 npm run start
 ```
+
+生产部署同时交付 `backend/` 运行文件与同级 `web/dist/`。页面入口只返回 Web 构建产物，
+不会暴露源码；未构建管理端时四个页面返回 503，业务 API 不受此影响。
+本次管理界面迁移无需 Flutter 发版，兼容旧客户端，最低支持版本不变，无数据迁移。
 
 `setup` 是可重复执行的增量导入：已有漫画、章节和图片会复用原有 ID，收藏与
 阅读进度不会因正常重新扫描而丢失，不需要也不应在重新导入前清空核心表。导入

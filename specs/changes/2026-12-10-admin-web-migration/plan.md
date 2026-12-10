@@ -35,7 +35,7 @@ origin: specs/changes/2026-12-10-admin-web-migration/define.md
 - 对应 R2、R3、R5；2秒只读监视、稳定选择与安全预览；调试目录复用旧示例数据，非GET通过 Dialog 冻结待确认配置。
 - 验证：查询定位、淘汰清预览、增强图真实加载、缩放分栏、确认取消/Escape、30秒含正文超时、错误状态与字节数；运行全套门禁。
 
-### U3. 后端接入、隔离验收和旧资源清理
+### U3. 已完成：后端接入、隔离验收和旧资源清理（本地提交）
 
 - 依赖：U1、U2。
 - 文件：backend/src/controllers/pages.ts、backend/src/routes/pages.ts、backend/src/app.ts、backend/package.json、backend/public、web/README.md、Readme.md、docs/后台Web迁移路线.md、.github/workflows/ci.yml。

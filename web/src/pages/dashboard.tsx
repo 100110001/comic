@@ -510,7 +510,7 @@ function Requests({ data }: { data: Dashboard }) {
                 <ObservationLine
                   label="数据库调用"
                   value={r.databaseQuery}
-                  available={r.databaseQuery?.available}
+                  available={r.databaseQuery?.available === true}
                 />
               </TableCell>
               <TableCell>{bytes(r.bytes)}</TableCell>
