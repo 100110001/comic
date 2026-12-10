@@ -7,6 +7,10 @@ import { withImportLock } from "../utils/import-lock";
 dotenv.config();
 
 export async function init() {
+  const database = process.env.DB_NAME ?? "comic";
+  if (!database || database.length > 64 || database.includes("\0"))
+    throw new Error("DB_NAME 必须为1到64个字符且不包含空字符");
+  const identifier = mysql.escapeId(database, true);
   const conn = await mysql.createConnection({
     host: process.env.DB_HOST ?? "localhost",
     port: parsePort(process.env.DB_PORT, "DB_PORT", 3306),
@@ -17,6 +21,10 @@ export async function init() {
 
   await withImportLock(conn, async (checkConnection) => {
     const sql = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf-8");
+    await conn.query(
+      `CREATE DATABASE IF NOT EXISTS ${identifier} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+    );
+    await conn.query(`USE ${identifier}`);
     await conn.query(sql);
 
     for (const [column, definition] of [

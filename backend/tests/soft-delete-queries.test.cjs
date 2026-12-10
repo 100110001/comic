@@ -111,6 +111,7 @@ test("旧数据库幂等补充软删除及进度版本字段，迁移失败也�
   const statements = [];
   let closed = 0;
   let fail = false;
+  const environment = {};
   const filename = path.resolve(__dirname, "../dist/db/init.js");
   const module = { exports: {} };
   const conn = {
@@ -130,7 +131,7 @@ test("旧数据库幂等补充软删除及进度版本字段，迁移失败也�
     on() {}, destroy() {},
   };
   const isolatedRequire = name => {
-    if (name === "mysql2/promise") return { createConnection: async () => conn };
+    if (name === "mysql2/promise") return { createConnection: async () => conn, escapeId: require("mysql2/promise").escapeId };
     if (name === "dotenv") return { config() {} };
     if (name === "../utils/config-input") return require("../dist/utils/config-input");
     if (name === "../utils/import-lock") return require("../dist/utils/import-lock");
@@ -140,7 +141,7 @@ test("旧数据库幂等补充软删除及进度版本字段，迁移失败也�
   };
   vm.runInNewContext(fs.readFileSync(filename, "utf8"), {
     exports: module.exports, module, __dirname: path.dirname(filename),
-    process: { env: {} }, console: { log() {} }, require: isolatedRequire,
+    process: { env: environment }, console: { log() {} }, require: isolatedRequire,
   }, { filename });
   await module.exports.init();
   await module.exports.init();
@@ -151,4 +152,16 @@ test("旧数据库幂等补充软删除及进度版本字段，迁移失败也�
   fail = true;
   await assert.rejects(module.exports.init(), /迁移失败/);
   assert.equal(closed, 3);
+  fail = false;
+  statements.length = 0;
+  environment.DB_NAME = "isolated.test`name";
+  await module.exports.init();
+  assert(statements.includes("USE `isolated.test``name`"));
+  assert(statements.includes("CREATE DATABASE IF NOT EXISTS `isolated.test``name` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"));
+  assert(!statements.some(sql => /USE comic;/.test(sql)));
+  assert.equal(statements[0], "SELECT GET_LOCK(?, 0) AS acquired");
+  environment.DB_NAME = "";
+  const count = statements.length;
+  await assert.rejects(module.exports.init(), /DB_NAME/);
+  assert.equal(statements.length, count);
 });

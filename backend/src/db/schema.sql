@@ -1,8 +1,5 @@
--- Comic App Database Schema
+-- 漫画应用表结构；由 db:init 建立并选择 DB_NAME 指定的数据库。
 -- MySQL / MariaDB
-
-CREATE DATABASE IF NOT EXISTS comic CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE comic;
 
 -- 漫画
 CREATE TABLE IF NOT EXISTS comics (
