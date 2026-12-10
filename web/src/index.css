@@ -34,11 +34,11 @@
 }
 .shell {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 204px minmax(0, 1fr);
   min-height: 100vh;
 }
 .navigation {
-  padding: 28px 18px;
+  padding: 20px 12px;
   border-right: 1px solid var(--border);
   position: sticky;
   top: 0;
@@ -48,7 +48,7 @@
 .nav-links {
   display: grid;
   gap: 8px;
-  margin-top: 36px;
+  margin-top: 24px;
 }
 .nav-links a {
   display: flex;
@@ -72,10 +72,10 @@
 }
 .main-content {
   min-width: 0;
-  padding: 32px;
+  padding: 24px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
 }
 .metrics {
   display: grid;
@@ -105,7 +105,7 @@
   min-width: 190px;
 }
 .detail-row {
-  padding: 16px 0;
+  padding: 12px 0;
   border-bottom: 1px solid var(--border);
 }
 .detail-row:first-child {
@@ -304,7 +304,7 @@
 .debug-grid {
   display: grid;
   grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
-  gap: 24px;
+  gap: 16px;
   align-items: start;
 }
 .endpoint-list {
@@ -429,18 +429,17 @@
   background: var(--card);
 }
 .quick-actions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
 }
 .quick-action {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 18px;
-  background: var(--card);
+  padding: 8px 12px;
 }
 .quick-action:hover {
   background: var(--accent);
@@ -448,13 +447,6 @@
 .quick-action > span {
   flex: 1;
   min-width: 0;
-}
-.quick-action strong,
-.quick-action .muted {
-  display: block;
-}
-.quick-action .muted {
-  margin-top: 5px;
 }
 .quick-action > svg {
   flex-shrink: 0;
@@ -483,23 +475,6 @@
   padding: 12px;
   border-radius: 8px;
   background: var(--background);
-}
-.maintenance-guide {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-  padding: 24px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-.maintenance-guide h2 {
-  font-weight: 600;
-  margin: 8px 0;
-}
-.step-number {
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted-foreground);
 }
 .workflow-status {
   display: flex;
@@ -534,17 +509,11 @@
 }
 @media (max-width: 800px) {
   .quick-actions,
-  .maintenance-guide {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .service-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .navigation {
     height: auto;
-  }
-  .maintenance-guide {
-    gap: 16px;
   }
 }
 @media (max-width: 480px) {
@@ -556,7 +525,7 @@
 .overview-grid {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
 }
 @media (min-width: 1101px) {
   .is-focused .overview-grid {
@@ -578,14 +547,6 @@
   .is-focused .overview-trend {
     order: 2;
   }
-  .is-focused .overview-grid > .traffic-metrics {
-    grid-column: 1/-1;
-    order: 3;
-  }
-  .is-focused .overview-grid > .two-panels {
-    grid-column: 1/-1;
-    order: 4;
-  }
   .is-focused .overview-grid > [data-slot="card"]:last-child {
     grid-column: 1/-1;
     order: 5;
@@ -603,4 +564,67 @@
     gap: 16px;
     padding-top: 20px;
   }
+}
+
+.developer-navigation {
+  margin-top: 20px;
+}
+.developer-navigation > summary,
+.collection-note > summary,
+.maintenance-tools > summary {
+  cursor: pointer;
+}
+summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+}
+.maintenance-tools {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.maintenance-tools > summary {
+  font-weight: 600;
+}
+.maintenance-tools > summary .muted {
+  margin-left: 8px;
+  font-weight: 400;
+}
+
+/* 紧凑密度只缩减空白，不缩小正文和表格文字。 */
+.workbench-panel {
+  padding-block: 16px;
+  gap: 16px;
+}
+.workbench-panel [data-slot="card-header"],
+.workbench-panel [data-slot="card-content"],
+.metric-card [data-slot="card-content"] {
+  padding-inline: 16px;
+}
+.metric-card {
+  padding-block: 16px;
+}
+.page-heading {
+  gap: 12px;
+}
+@media (min-width: 801px) {
+  .nav-links a {
+    padding: 10px 12px;
+  }
+  .metrics {
+    gap: 12px;
+  }
+  .poll-bar {
+    padding: 8px 12px;
+  }
+  .service-item {
+    padding: 10px 12px;
+  }
+  .workflow-status {
+    padding: 12px 16px;
+  }
+}
+
+.overview-trend svg {
+  max-height: 240px;
 }

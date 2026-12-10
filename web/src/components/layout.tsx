@@ -65,6 +65,21 @@ export function WorkbenchLayout() {
                 ))}
             </div>
           ))}
+          <details
+            className="developer-navigation"
+            key={location.pathname}
+            open={page?.group === "开发工具"}
+          >
+            <summary className="nav-group-title">开发工具</summary>
+            {routes
+              .filter((route) => route.group === "开发工具")
+              .map((route) => (
+                <NavLink key={route.path} to={route.path} end onClick={() => setOpen(false)}>
+                  <route.icon size={18} />
+                  <span>{route.title}</span>
+                </NavLink>
+              ))}
+          </details>
         </nav>
         <p className="muted nav-note">
           本地工作台
@@ -76,8 +91,8 @@ export function WorkbenchLayout() {
         <header className="page-heading">
           <div>
             <p className="muted mb-2">工作台 / {page?.group ?? "导航"}</p>
-            <h1 className="text-3xl font-semibold">{page?.title ?? "页面不存在"}</h1>
-            <p className="muted mt-3">{page?.description}</p>
+            <h1 className="text-2xl font-semibold">{page?.title ?? "页面不存在"}</h1>
+            <p className="muted mt-2">{page?.description}</p>
           </div>
           {location.pathname === "/" && (
             <Button variant="outline" onClick={() => setFocused(!focused)} aria-pressed={wall}>

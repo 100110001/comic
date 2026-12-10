@@ -202,24 +202,8 @@ export function MaintenancePage() {
   }
 
   return (
-    <div className="space-y-6">
-      <section className="maintenance-guide" aria-label="书库同步流程">
-        <div>
-          <span className="step-number">01</span>
-          <h2>连接维护服务</h2>
-          <p className="muted">输入凭据，确认任务状态。</p>
-        </div>
-        <div>
-          <span className="step-number">02</span>
-          <h2>预览缺失漫画</h2>
-          <p className="muted">检查候选与数量保护结果。</p>
-        </div>
-        <div>
-          <span className="step-number">03</span>
-          <h2>确认并同步</h2>
-          <p className="muted">从预览结果执行，等待缓存收尾。</p>
-        </div>
-      </section>
+    <div className="space-y-4">
+      <p className="muted">同步流程：连接维护服务 → 预览缺失漫画 → 从结果确认同步</p>
       <output className="workflow-status">
         <strong>
           {!token
@@ -297,8 +281,8 @@ export function MaintenancePage() {
         )}
       </Panel>
       <Panel
-        title="只读预览"
-        note="一次运行一个任务；关闭页面不会取消任务。整理预览只是当前目录的建议，不是执行授权或可直接执行的计划。"
+        title="同步书库"
+        note="先预览，再从结果确认同步；一次运行一个任务，关闭页面不会取消任务。"
       >
         <div className="flex flex-wrap gap-3">
           <Button
@@ -307,27 +291,36 @@ export function MaintenancePage() {
           >
             预览缺失漫画
           </Button>
-          <Button
-            variant="outline"
-            disabled={!token || !updated || !!connectionError || submitting || active}
-            onClick={() => void submit({ operation: "preview-organize" })}
-          >
-            预览目录整理
-          </Button>
         </div>
         <p className="muted mt-3">
-          同步需先完成缺失预览，再从结果中确认。确认不能绕过10本或20%的数量保护。目录整理仍只提供预览。
+          同步需先完成缺失预览，再从结果中确认。确认不能绕过10本或20%的数量保护。
         </p>
       </Panel>
-      <Panel title="章节排序修复" note="按现有规则重算章节顺序，更新数据库；不移动原文件。">
-        <Button
-          variant="outline"
-          disabled={!token || !updated || !!connectionError || submitting || active}
-          onClick={() => setConfirmation({ operation: "fix-chapter-order", confirmed: true })}
-        >
-          修复章节排序
-        </Button>
-      </Panel>
+      <details className="maintenance-tools">
+        <summary>
+          其他维护工具 <span className="muted">目录整理预览、章节排序修复</span>
+        </summary>
+        <div className="space-y-4 mt-4">
+          <Panel title="目录整理预览" note="仅查看整理建议，不移动文件，也不授权后续执行。">
+            <Button
+              variant="outline"
+              disabled={!token || !updated || !!connectionError || submitting || active}
+              onClick={() => void submit({ operation: "preview-organize" })}
+            >
+              预览目录整理
+            </Button>
+          </Panel>
+          <Panel title="章节排序修复" note="按现有规则重算章节顺序，更新数据库；不移动原文件。">
+            <Button
+              variant="outline"
+              disabled={!token || !updated || !!connectionError || submitting || active}
+              onClick={() => setConfirmation({ operation: "fix-chapter-order", confirmed: true })}
+            >
+              修复章节排序
+            </Button>
+          </Panel>
+        </div>
+      </details>
       <Panel
         title="任务记录"
         note="最多显示当前服务进程的20条记录；服务重启后清空，任务不会自动重放。"

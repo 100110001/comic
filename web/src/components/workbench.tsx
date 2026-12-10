@@ -33,7 +33,7 @@ export function Panel({
   note?: string;
 }) {
   return (
-    <Card className={className}>
+    <Card className={`workbench-panel ${className ?? ""}`}>
       <CardHeader>
         <CardTitle className="text-lg">{title}</CardTitle>
         {note && <p className="muted">{note}</p>}
@@ -55,7 +55,7 @@ export function Metric({
 }) {
   const content = (
     <Card className="metric-card h-full">
-      <CardContent className="pt-5">
+      <CardContent>
         <p className="muted">
           {label}
           {href && " ↗"}

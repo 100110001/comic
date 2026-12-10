@@ -40,7 +40,7 @@ export const routes = [
   {
     path: "/api-debug.html",
     title: "API 调试",
-    group: "管理",
+    group: "开发工具",
     description: "检查接口请求与响应",
     icon: FlaskConical,
     element: <ApiDebugPage />,

@@ -46,18 +46,21 @@ export function DashboardPage({ requests = false }: { requests?: boolean }) {
       <PollBar poll={poll} seconds={5} />
       {poll.data ? (
         <>
-          <p className="muted">
-            统计始于 {new Date(poll.data.traffic.startedAt).toLocaleString("zh-CN")}
-            。本进程累计与近期明细分别计算，重启清空；HTTP 和超分提交各保留最多{" "}
-            {poll.data.traffic.limit} 条。监视轮询不计入业务请求。
-          </p>
+          <details className="muted collection-note">
+            <summary>统计范围 · 当前进程，重启清空</summary>
+            <p className="mt-2">
+              统计始于 {new Date(poll.data.traffic.startedAt).toLocaleString("zh-CN")}
+              。本进程累计与近期明细分别计算，重启清空；HTTP 和超分提交各保留最多{" "}
+              {poll.data.traffic.limit} 条。监视轮询不计入业务请求。
+            </p>
+          </details>
           {requests ? <Requests data={poll.data} /> : <Overview data={poll.data} />}
         </>
       ) : (
         <div className="metrics">
           {(requests
             ? ["HTTP 请求", "失败 / 中断", "平均响应耗时", "响应数据量"]
-            : ["漫画总数", "章节总数", "图片总数", "超分缓存占用"]
+            : ["书库漫画", "HTTP 请求", "HTTP 异常", "超分提交"]
           ).map((label) => (
             <Metric key={label} label={label} value="—" note="尚未获取数据" />
           ))}
@@ -72,8 +75,9 @@ function Overview({
 }: {
   data: Dashboard;
 }) {
-  const s = summary(sr),
-    totals = t.totals;
+  const totals = t.totals;
+  const httpTotal = Object.values(totals).reduce((n, value) => n + value.requests, 0);
+  const httpFailed = Object.values(totals).reduce((n, value) => n + value.failed, 0);
   const errors = [
     ...t.records
       .filter((r) => r.aborted || r.status >= 400)
@@ -121,24 +125,38 @@ function Overview({
             note: "跟踪队列，对比图片结果",
           },
         ].map((item) => (
-          <Link key={item.href} to={item.href} className="quick-action">
+          <Link key={item.href} to={item.href} className="quick-action" title={item.note}>
             <item.icon size={20} />
             <span>
               <strong>{item.title}</strong>
-              <span className="muted">{item.note}</span>
             </span>
             <ArrowUpRight size={16} />
           </Link>
         ))}
       </section>
       <div className="metrics library-metrics">
-        <Metric label="漫画总数" value={num(i.library.comics)} note="已入库漫画" />
-        <Metric label="章节总数" value={num(i.library.chapters)} note="所有漫画章节" />
-        <Metric label="图片总数" value={num(i.library.images)} note="已索引的原图" />
         <Metric
-          label="超分缓存占用"
-          value={bytes(i.cache.bytes)}
-          note={`${num(i.cache.count)} 个文件 / 上限 ${bytes(i.cache.maxBytes)}${i.cache.status === "unavailable" ? " · 目录不可读" : ""}`}
+          label="书库漫画"
+          value={num(i.library.comics)}
+          note={`${num(i.library.chapters)} 章 · ${num(i.library.images)} 张图片`}
+        />
+        <Metric
+          label="HTTP 请求"
+          value={num(httpTotal)}
+          note="本进程累计 · 包含接口与图片"
+          href="/requests.html?category=all"
+        />
+        <Metric
+          label="HTTP 异常"
+          value={num(httpFailed)}
+          note="失败状态或连接中断"
+          href="/requests.html?category=all&status=failed"
+        />
+        <Metric
+          label="超分提交"
+          value={num(sr.total)}
+          note={`${sr.queued} 排队 · ${sr.running} 处理中 · 独立于 HTTP`}
+          href="/super-resolution-monitor.html"
         />
       </div>
       <Panel
@@ -164,36 +182,18 @@ function Overview({
           ))}
         </div>
         <p className="muted mt-4">
-          缓存已停用时继续查询数据库；修复 Redis 后重启后端，并确认启动时缓存失效成功。
-          “可尝试”只表示当前策略允许使用，不保证每次缓存操作成功。
+          超分缓存 {bytes(i.cache.bytes)} / {bytes(i.cache.maxBytes)} · {num(i.cache.count)} 个文件
+          {i.cache.status === "unavailable" ? " · 目录不可读" : ""}。
+          <Link className="underline underline-offset-4" to="/super-resolution-monitor.html">
+            查看超分详情
+          </Link>
         </p>
+        {(i.redisCache?.chapter === "disabled" || i.redisCache?.api === "disabled") && (
+          <p className="muted mt-4">
+            缓存已停用，读取绕过缓存。修复 Redis 后重启后端，并确认启动时缓存失效成功。
+          </p>
+        )}
       </Panel>
-      <div className="metrics traffic-metrics">
-        <Metric
-          label="普通接口"
-          value={num(totals.api.requests)}
-          note="本次运行请求数"
-          href="/requests.html?category=api"
-        />
-        <Metric
-          label="图片请求"
-          value={num(totals.image.requests)}
-          note="到达后端的原图请求"
-          href="/requests.html?category=image"
-        />
-        <Metric
-          label="超分提交"
-          value={num(sr.total)}
-          note={`${sr.queued} 排队 · ${sr.running} 处理中`}
-          href="/super-resolution-monitor.html"
-        />
-        <Metric
-          label="HTTP 异常"
-          value={num(Object.values(totals).reduce((n, v) => n + v.failed, 0))}
-          note="各链路失败状态或连接中断"
-          href="/requests.html?category=all&status=failed"
-        />
-      </div>
       <Panel
         className="overview-trend"
         title="HTTP 请求趋势"
@@ -201,46 +201,6 @@ function Overview({
       >
         <Trend records={t.records} timestamp={timestamp} stacked />
       </Panel>
-      <div className="two-panels">
-        <Panel title="缓存观察">
-          <DetailRow
-            label="接口 Redis 命中"
-            value={pct(totals.api.hit, totals.api.hit + totals.api.miss)}
-            note="仅包括实际查询缓存且可用的请求"
-            href="/requests.html?category=api&cache=hit"
-          />
-          <DetailRow
-            label="原图 304 协商缓存"
-            value={`${num(totals.image.notModified)} 次`}
-            note="浏览器本地命中不经过后端"
-            href="/requests.html?category=image&status=304"
-          />
-          <DetailRow
-            label="超分缓存命中"
-            value={pct(s.hits, s.known.length)}
-            note="近期已知处理类型 · 共享任务单列"
-            href="/super-resolution-monitor.html?kind=cache"
-          />
-        </Panel>
-        <Panel title="超分处理">
-          <DetailRow
-            label="任务队列"
-            value={`${sr.queued} 排队 / ${sr.running} 运行`}
-            note="推理串行执行；请求可能共享任务"
-          />
-          <DetailRow
-            label="近期成功率"
-            value={pct(s.success, s.ended.length)}
-            note="仅统计已结束的保留请求"
-          />
-          <DetailRow
-            label="共享任务"
-            value={num(s.shared)}
-            note="复用在途任务，不计入缓存命中"
-            href="/super-resolution-monitor.html?kind=shared"
-          />
-        </Panel>
-      </div>
       <Panel title="近期异常" note="仅展示最近保留的六条异常；无记录不代表全部历史请求均成功。">
         <DataTable
           headers={["类别", "请求", "结果", "时间"]}
