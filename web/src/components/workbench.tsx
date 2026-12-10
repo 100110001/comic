@@ -25,13 +25,15 @@ export function Panel({
   title,
   children,
   note,
+  className,
 }: {
   title: string;
+  className?: string;
   children: ReactNode;
   note?: string;
 }) {
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader>
         <CardTitle className="text-lg">{title}</CardTitle>
         {note && <p className="muted">{note}</p>}
@@ -52,13 +54,13 @@ export function Metric({
   href?: string;
 }) {
   const content = (
-    <Card className="h-full">
+    <Card className="metric-card h-full">
       <CardContent className="pt-5">
         <p className="muted">
           {label}
           {href && " ↗"}
         </p>
-        <p className="my-2 text-2xl font-semibold">{value}</p>
+        <p className="metric-value my-2 text-2xl font-semibold">{value}</p>
         {note && <p className="muted">{note}</p>}
       </CardContent>
     </Card>

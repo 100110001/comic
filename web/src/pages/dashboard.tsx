@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { ArrowUpRight, Wrench, Activity, ScanLine } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -98,8 +99,39 @@ function Overview({
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 6);
   return (
-    <>
-      <div className="metrics">
+    <div className="overview-grid">
+      <section className="quick-actions" aria-label="常用操作">
+        {[
+          {
+            href: "/maintenance.html",
+            icon: Wrench,
+            title: "管理书库",
+            note: "先预览，再确认同步与修复",
+          },
+          {
+            href: "/requests.html?category=all&status=failed",
+            icon: Activity,
+            title: "排查异常",
+            note: "查看失败请求与处理耗时",
+          },
+          {
+            href: "/super-resolution-monitor.html",
+            icon: ScanLine,
+            title: "查看超分",
+            note: "跟踪队列，对比图片结果",
+          },
+        ].map((item) => (
+          <Link key={item.href} to={item.href} className="quick-action">
+            <item.icon size={20} />
+            <span>
+              <strong>{item.title}</strong>
+              <span className="muted">{item.note}</span>
+            </span>
+            <ArrowUpRight size={16} />
+          </Link>
+        ))}
+      </section>
+      <div className="metrics library-metrics">
         <Metric label="漫画总数" value={num(i.library.comics)} note="已入库漫画" />
         <Metric label="章节总数" value={num(i.library.chapters)} note="所有漫画章节" />
         <Metric label="图片总数" value={num(i.library.images)} note="已索引的原图" />
@@ -110,10 +142,11 @@ function Overview({
         />
       </div>
       <Panel
+        className="overview-services"
         title="运行状态"
         note="基础信息每 15 秒更新。配置启用不代表引擎可用；Redis 连接不保证每次缓存操作成功。"
       >
-        <div className="flex flex-wrap gap-5">
+        <div className="service-grid">
           {[
             ["后台服务", "在线"],
             ["数据库", i.library.status === "ready" ? "可用" : "不可用"],
@@ -122,7 +155,7 @@ function Overview({
             ["接口缓存", cacheAvailabilityLabel(i.redisCache?.api)],
             ["超分配置", sr.enabled ? "已启用" : "已关闭"],
           ].map(([label, value]) => (
-            <div key={label} className="flex items-center gap-3">
+            <div key={label} className="service-item">
               <span>{label}</span>
               <Badge variant="secondary" className="text-sm">
                 {value}
@@ -135,7 +168,7 @@ function Overview({
           “可尝试”只表示当前策略允许使用，不保证每次缓存操作成功。
         </p>
       </Panel>
-      <div className="metrics">
+      <div className="metrics traffic-metrics">
         <Metric
           label="普通接口"
           value={num(totals.api.requests)}
@@ -161,7 +194,11 @@ function Overview({
           href="/requests.html?category=all&status=failed"
         />
       </div>
-      <Panel title="HTTP 请求趋势" note="最近十五分钟 · HTTP 与超分提交是独立维度，不相加">
+      <Panel
+        className="overview-trend"
+        title="HTTP 请求趋势"
+        note="最近十五分钟 · HTTP 与超分提交是独立维度，不相加"
+      >
         <Trend records={t.records} timestamp={timestamp} stacked />
       </Panel>
       <div className="two-panels">
@@ -204,7 +241,7 @@ function Overview({
           />
         </Panel>
       </div>
-      <Panel title="近期异常">
+      <Panel title="近期异常" note="仅展示最近保留的六条异常；无记录不代表全部历史请求均成功。">
         <DataTable
           headers={["类别", "请求", "结果", "时间"]}
           empty={!errors.length ? "目前没有异常记录" : undefined}
@@ -223,7 +260,7 @@ function Overview({
           ))}
         </DataTable>
       </Panel>
-    </>
+    </div>
   );
 }
 

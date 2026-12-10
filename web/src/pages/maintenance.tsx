@@ -179,7 +179,7 @@ export function MaintenancePage() {
   }, [selected, selectedJob?.status, selectedJob?.terminationPending, token, detailAttempt]);
 
   async function submit(operation: MaintenanceInput) {
-    if (submitting || active) return;
+    if (submitting || active || connectionError || !token || !updated) return;
     setSubmitting(true);
     setError("");
     const controller = new AbortController();
@@ -203,6 +203,51 @@ export function MaintenancePage() {
 
   return (
     <div className="space-y-6">
+      <section className="maintenance-guide" aria-label="书库同步流程">
+        <div>
+          <span className="step-number">01</span>
+          <h2>连接维护服务</h2>
+          <p className="muted">输入凭据，确认任务状态。</p>
+        </div>
+        <div>
+          <span className="step-number">02</span>
+          <h2>预览缺失漫画</h2>
+          <p className="muted">检查候选与数量保护结果。</p>
+        </div>
+        <div>
+          <span className="step-number">03</span>
+          <h2>确认并同步</h2>
+          <p className="muted">从预览结果执行，等待缓存收尾。</p>
+        </div>
+      </section>
+      <output className="workflow-status">
+        <strong>
+          {!token
+            ? "尚未连接"
+            : connectionError
+              ? "连接异常"
+              : !updated
+                ? "正在连接"
+                : submitting
+                  ? "正在提交任务"
+                  : active
+                    ? "维护任务进行中"
+                    : "可以开始预览"}
+        </strong>
+        <span className="muted">
+          {!token
+            ? "连接后开放维护操作，凭据不会保存到浏览器。"
+            : connectionError
+              ? "列表可能已过时，请等待连接恢复后再操作。"
+              : !updated
+                ? "正在读取任务列表，请稍候。"
+                : submitting
+                  ? "正在等待服务端确认，请勿重复提交。"
+                  : active
+                    ? "运行、缓存收尾或待终止期间不能启动新任务。"
+                    : "同步入口位于成功的缺失预览结果中。"}
+        </span>
+      </output>
       <Panel
         title="维护连接"
         note="同步和排序修复会更新数据库，执行前需确认。凭据只保存在当前页面内存中，离开页面需重新输入。"
@@ -257,14 +302,14 @@ export function MaintenancePage() {
       >
         <div className="flex flex-wrap gap-3">
           <Button
-            disabled={!token || !updated || submitting || active}
+            disabled={!token || !updated || !!connectionError || submitting || active}
             onClick={() => void submit({ operation: "preview-missing" })}
           >
             预览缺失漫画
           </Button>
           <Button
             variant="outline"
-            disabled={!token || !updated || submitting || active}
+            disabled={!token || !updated || !!connectionError || submitting || active}
             onClick={() => void submit({ operation: "preview-organize" })}
           >
             预览目录整理
@@ -277,7 +322,7 @@ export function MaintenancePage() {
       <Panel title="章节排序修复" note="按现有规则重算章节顺序，更新数据库；不移动原文件。">
         <Button
           variant="outline"
-          disabled={!token || !updated || submitting || active}
+          disabled={!token || !updated || !!connectionError || submitting || active}
           onClick={() => setConfirmation({ operation: "fix-chapter-order", confirmed: true })}
         >
           修复章节排序
@@ -383,7 +428,11 @@ export function MaintenancePage() {
               <Button
                 className="mt-4"
                 disabled={
-                  !token || submitting || active || detail.result?.missingGuard.blocked !== false
+                  !token ||
+                  !!connectionError ||
+                  submitting ||
+                  active ||
+                  detail.result?.missingGuard.blocked !== false
                 }
                 onClick={() =>
                   setConfirmation({ operation: "sync", previewId: detail.id, confirmed: true })
@@ -420,7 +469,7 @@ export function MaintenancePage() {
               取消
             </Button>
             <Button
-              disabled={!token || submitting || active}
+              disabled={!token || !updated || !!connectionError || submitting || active}
               onClick={() => {
                 if (confirmation) {
                   const input = confirmation;

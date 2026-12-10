@@ -31,9 +31,9 @@ export function Trend({
   const max = Math.max(1, ...buckets.map((b) => b.count));
   const maxMs = Math.max(1, ...buckets.map((b) => (b.count ? b.elapsed / b.count : 0)));
   const colors = {
-    api: "var(--primary)",
-    image: "var(--muted-foreground)",
-    upscale: "var(--ring)",
+    api: "var(--chart-api)",
+    image: "var(--chart-image)",
+    upscale: "var(--chart-upscale)",
     count: "var(--primary)",
   };
   return (
