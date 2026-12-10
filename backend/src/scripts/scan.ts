@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { randomUUID } from "node:crypto";
 import { progress, done } from "../utils/progress";
 import { compareChapterTitle } from "../utils/chapterSort";
 
@@ -140,8 +141,28 @@ function printTree(comics: Comic[]) {
 const OUTPUT = path.join(__dirname, "../../data/scan.json");
 
 export function saveScan(comics: Comic[]) {
+  const contents = JSON.stringify(comics, null, 2);
   fs.mkdirSync(path.dirname(OUTPUT), { recursive: true });
-  fs.writeFileSync(OUTPUT, JSON.stringify(comics, null, 2), "utf-8");
+  const temporary = `${OUTPUT}.${randomUUID()}.tmp`;
+  let owned = false;
+  try {
+    const file = fs.openSync(temporary, "wx");
+    owned = true;
+    try {
+      fs.writeFileSync(file, contents, "utf-8");
+      fs.fsyncSync(file);
+    } finally {
+      fs.closeSync(file);
+    }
+    // 同目录写完再发布；写入失败不能截断上一份可读快照。
+    fs.renameSync(temporary, OUTPUT);
+  } finally {
+    try {
+      if (owned) fs.rmSync(temporary, { force: true });
+    } catch {
+      // 保留原写入/发布错误；清理失败可能留下本次独立临时文件。
+    }
+  }
 }
 
 export function scan() {
