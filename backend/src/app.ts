@@ -86,6 +86,10 @@ app.use(
   }),
 );
 app.use("/api", router);
+app.use("/api", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  fail(res, "接口不存在", 1, 404);
+});
 app.use(requestError);
 
 export default app;

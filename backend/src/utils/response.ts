@@ -1,9 +1,17 @@
 import type { Response } from "express";
 
+export interface ApiResponse<T> {
+  code: number;
+  message: string;
+  data: T;
+}
+
 export function ok<T>(res: Response, data: T, extra?: Record<string, unknown>) {
-  res.json({ code: 0, message: "success", data, ...extra });
+  const body: ApiResponse<T> = { ...extra, code: 0, message: "success", data };
+  res.json(body);
 }
 
 export function fail(res: Response, message: string, code = 1, status = 400) {
-  res.status(status).json({ code, message, data: null });
+  const body: ApiResponse<null> = { code, message, data: null };
+  res.status(status).json(body);
 }
