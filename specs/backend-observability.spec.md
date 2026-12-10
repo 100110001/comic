@@ -21,6 +21,9 @@ scope: feature
 - `cache` 返回已发布超分文件的 `count`、`bytes`、配置上限 `maxBytes`；目录可读为 `ready`，不存在为 `missing` 且数量为零，不可读或探测超时为 `unavailable` 且数量为 `null`。只统计规范命名的已发布WebP，不包含临时文件。
 - `redis` 为 `ready` 或 `unavailable`，仅表达已有客户端连接状态；观测不主动重连。基础信息采样合并在途请求，结果复用15秒；等待至多3秒，超时仍保留底层在途探测以免后续刷新重复占用资源。
 - `traffic` 包含进程起始时间 `startedAt`、保留上限 `limit=500`、累计完成数 `total`、分类累计 `totals`、最近结束在前的 `records`。
+- 明细增加 `route` 注册模板。各API路由在校验、缓存和控制器前捕获固定挂载前缀与注册路径；不从请求ID、查询串或原始baseUrl推断模板。根路径省略尾斜杠，HEAD保留真实请求方法；原图固定为 `/static/*`，未匹配、解析前失败或尚未进入路由的中断固定为“未匹配路由”。不支持的非字符串路由也不回退为实际路径。
+- `traffic.routes` 按 category、method、route 汇总当前保留明细，包含 requests、failed、aborted、averageMs、p95Ms、maxMs。共享的是全局最近500条已结束请求窗口，不是每接口500条或进程累计；淘汰后重新计算，尚未结束请求不进入样本，既有排除规则不变。只创建本次快照的临时分组，无长期路由映射或历史样本库。
+- 汇总沿用HTTP elapsedMs（毫秒取整，包含等待和传输），包含失败及中断；failed为状态≥400或中断，aborted为其中子集。averageMs取一位小数，p95Ms为升序样本的第ceil(0.95×数量)个值，maxMs为最大值。按P95、最大耗时降序，再按模板、方法及类别稳定排序。小样本P95不代表长期性能或服务目标；此汇总不是SQL或GPU执行耗时。
 - HTTP分类 `image` 为 `/static/` 原图，`upscale` 为 `/api/super-resolution/` 专用接口与增强文件，其余 `/api/` 为 `api`；统一图片解析 `/api/images/resolve` 属于普通接口。GET存活检查、就绪检查、后台快照、超分监视、策略及任务状态轮询不计入业务请求。
 - 每条HTTP明细包含 `id`、`requestId`、`category`、`method`、`path`、`status`、`aborted`、`requestedAt`、`elapsedMs`、`bytes`、`cache`；只记录路径，不记录查询参数、正文或请求头，路径最多512字符。`id` 仍为请求完成时的流水号，不替代关联 ID。
 - 进入 Express 应用的每次请求由服务端生成 UUID 关联 ID，忽略来访同名头；`X-Request-Id` 响应头、访问日志和被采集的 HTTP 明细共用该 ID。跨源浏览器可读取该响应头。缓存命中也获得新 ID，响应正文与缓存身份不包含 ID。

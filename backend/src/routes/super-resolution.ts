@@ -1,3 +1,4 @@
+import { captureRequestRoute } from "../middleware/request-route";
 import { Router } from "express";
 import {
   getSuperResolutionPolicyController,
@@ -9,9 +10,34 @@ import {
 } from "../controllers/super-resolution";
 
 export const superResolutionRouter: Router = Router();
-superResolutionRouter.get("/policy", getSuperResolutionPolicyController);
-superResolutionRouter.post("/jobs", submitSuperResolutionJobsController);
-superResolutionRouter.get("/monitor", getSuperResolutionMonitorController);
-superResolutionRouter.get("/jobs", getSuperResolutionJobsController);
-superResolutionRouter.get("/files/:key", getSuperResolutionFileController);
-superResolutionRouter.delete("/cache", clearSuperResolutionCacheController);
+const captureRoute = captureRequestRoute("/api/super-resolution");
+superResolutionRouter.get(
+  "/policy",
+  captureRoute,
+  getSuperResolutionPolicyController,
+);
+superResolutionRouter.post(
+  "/jobs",
+  captureRoute,
+  submitSuperResolutionJobsController,
+);
+superResolutionRouter.get(
+  "/monitor",
+  captureRoute,
+  getSuperResolutionMonitorController,
+);
+superResolutionRouter.get(
+  "/jobs",
+  captureRoute,
+  getSuperResolutionJobsController,
+);
+superResolutionRouter.get(
+  "/files/:key",
+  captureRoute,
+  getSuperResolutionFileController,
+);
+superResolutionRouter.delete(
+  "/cache",
+  captureRoute,
+  clearSuperResolutionCacheController,
+);

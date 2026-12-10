@@ -28,6 +28,7 @@ scope: convention
   /:id 之前注册。业务失败以 ServiceError 的原因区分，由控制器决定 HTTP 状态；
   已处理的依赖异常保持对应接口原有映射；转交 Express 错误链的剩余失败由应用末尾
   请求错误中间件兜底。不为分层新增 ORM、Repository、基类或依赖注入框架。
+- API路由的首处理器捕获观测模板，先于业务校验和缓存；固定挂载前缀由对应路由模块提供，新增或调整挂载时同步维护。不要把动态请求值或参数化baseUrl作为模板，不能为捕获模板而改变正文解析、缓存身份或业务处理顺序。
 - 阅读进度 PUT 与图片解析/旧超分提交 POST 的专用 JSON 解析器在默认 express.json
   之前按对应路径注册，保留 chapterId/pageNumber 或 id/priority 的指数原文供 schema
   拒绝。其他接口保持默认解析规则，额外正文属性仍忽略。JSON 最后重复键生效语义不变。

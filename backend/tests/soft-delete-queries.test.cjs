@@ -55,15 +55,20 @@ function fixture(moduleName) {
     queries,
     async request(key, body = {}) {
       let response, status = 200;
-      const req = { params: { id: "99" }, query: {}, body };
+      const req = { params: { id: "99" }, query: {}, body, route: { path: key.slice(key.indexOf(" ") + 1) } };
       const res = {
+        locals: {},
         setHeader() {},
         status(value) { status = value; return this; },
         json(value) { response = value; },
       };
       const callbacks = handlers.get(key);
       assert(callbacks, key);
-      for (const callback of callbacks) await callback(req, res, () => {});
+      for (const callback of callbacks) {
+        let continued = false;
+        await callback(req, res, () => { continued = true; });
+        if (!continued) break;
+      }
       return { response, status };
     },
   };

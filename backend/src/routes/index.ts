@@ -1,3 +1,4 @@
+import { captureRequestRoute } from "../middleware/request-route";
 import {
   healthController,
   readyController,
@@ -13,10 +14,11 @@ import { superResolutionRouter } from "./super-resolution";
 import { imagesRouter } from "./images";
 
 export const router: Router = Router();
+const captureRoute = captureRequestRoute("/api");
 
-router.get("/health", healthController);
-router.get("/ready", readyController);
-router.get("/admin/dashboard", dashboardController);
+router.get("/health", captureRoute, healthController);
+router.get("/ready", captureRoute, readyController);
+router.get("/admin/dashboard", captureRoute, dashboardController);
 
 router.use("/comics", comicsRouter);
 router.use("/chapters", chaptersRouter);

@@ -1,4 +1,5 @@
 import type { RequestHandler } from "express";
+import { summarizeRouteTimings } from "../utils/route-timing";
 import {
   createQueryObservation,
   finishQueryObservation,
@@ -18,6 +19,7 @@ interface RecordEntry {
   category: RequestCategory;
   method: string;
   path: string;
+  route: string;
   status: number;
   aborted: boolean;
   requestedAt: string;
@@ -110,6 +112,10 @@ export const observeRequests: RequestHandler = (req, res, next) => {
       category,
       method: req.method,
       path: requestPath.slice(0, 512),
+      route:
+        category === "image"
+          ? "/static/*"
+          : (res.locals.requestRoute ?? "未匹配路由"),
       status,
       aborted,
       requestedAt,
@@ -139,17 +145,17 @@ export const observeRequests: RequestHandler = (req, res, next) => {
 };
 
 export function requestSnapshot() {
+  const retained = Array.from(
+    { length: records.length },
+    (_, index) =>
+      records[(nextRecordIndex - 1 - index + records.length) % records.length],
+  );
   return {
     startedAt,
     limit: recordLimit,
     total: sequence,
     totals,
-    records: Array.from(
-      { length: records.length },
-      (_, index) =>
-        records[
-          (nextRecordIndex - 1 - index + records.length) % records.length
-        ],
-    ),
+    records: retained,
+    routes: summarizeRouteTimings(retained),
   };
 }

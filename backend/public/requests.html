@@ -77,6 +77,38 @@
       </section>
       <section class="panel" style="margin-top: 20px">
         <div class="panel-heading">
+          <h2>接口耗时汇总</h2>
+          <small id="route-count"></small>
+        </div>
+        <p class="muted">
+          基于最近保留的最多 500 条已结束请求，按 P95
+          从高到低排列；随上方类别切换，
+          不受下方明细搜索和筛选影响。失败包含中断，耗时包含等待及传输。 P95
+          表示至少 95% 的样本耗时不超过此值（排序后第 ⌈95% × 样本数⌉
+          个值），小样本不代表稳定性能。 健康检查、后台快照及部分 GET
+          轮询不计入；未结束的请求尚未计入。
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>类别</th>
+                <th>方法</th>
+                <th>路由模板</th>
+                <th>次数</th>
+                <th>失败（含中断）</th>
+                <th>中断</th>
+                <th>平均耗时</th>
+                <th>P95</th>
+                <th>最大耗时</th>
+              </tr>
+            </thead>
+            <tbody id="route-rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel" style="margin-top: 20px">
+        <div class="panel-heading">
           <h2>最近请求</h2>
           <small id="visible-count"></small>
         </div>

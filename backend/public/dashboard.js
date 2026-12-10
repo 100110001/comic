@@ -491,7 +491,44 @@
         "upscale-chart",
       );
     $("cache-filter").hidden = category !== "api";
+    routeRows();
     rows();
+  }
+  function routeRows() {
+    const body = $("route-rows");
+    body.replaceChildren();
+    if (!Array.isArray(data.traffic.routes)) {
+      $("route-count").textContent = "未提供汇总";
+      empty(body, 9, "当前后端未提供接口汇总，请更新后端后刷新。");
+      return;
+    }
+    const visible = data.traffic.routes.filter(
+      (r) => category === "all" || r.category === category,
+    );
+    $("route-count").textContent =
+      visible.length +
+      " 组 · " +
+      visible.reduce((n, r) => n + r.requests, 0) +
+      " 条样本";
+    const names = { api: "普通接口", image: "原图", upscale: "超分" };
+    for (const r of visible) {
+      const tr = el("tr"),
+        route = el("td");
+      route.append(el("code", r.route));
+      tr.append(
+        el("td", names[r.category] || r.category),
+        el("td", r.method),
+        route,
+        el("td", String(r.requests)),
+        el("td", String(r.failed)),
+        el("td", String(r.aborted)),
+        el("td", r.averageMs.toFixed(1) + " ms"),
+        el("td", ms(r.p95Ms)),
+        el("td", ms(r.maxMs)),
+      );
+      body.append(tr);
+    }
+    if (!visible.length) empty(body, 9, "当前类别暂无已结束的请求样本。");
   }
   function rows() {
     if (!data) return;

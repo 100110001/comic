@@ -62,7 +62,16 @@ async function fixture(t, count = 1) {
     vm.runInNewContext(fs.readFileSync(filename, "utf8"), {
       module, exports: module.exports, console,
       require(name) {
-        if (name === "express") return { Router: () => ({ get(_path, callback) { handler = callback; } }) };
+        if (name === "express") return { Router: () => ({ get(route, ...callbacks) {
+          handler = async (req, res) => {
+            req.route = { path: route };
+            for (const callback of callbacks) {
+              let continued = false;
+              await callback(req, res, () => { continued = true; });
+              if (!continued) break;
+            }
+          };
+        } }) };
         if (name === "../db/knex") return { db };
         if (name === "../config") return { config: { comicRoot: root } };
         if (name === "../db/redis") return {
