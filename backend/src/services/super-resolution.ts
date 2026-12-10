@@ -97,6 +97,8 @@ export class SuperResolutionService {
   private drainDone: Promise<void> = Promise.resolve();
   private child?: ChildProcess;
   private childDone?: Promise<void>;
+  private terminateChild?: (message: string) => void;
+  private engineBlocked = false;
   private root = "";
   private cache = "";
 
@@ -431,18 +433,52 @@ export class SuperResolutionService {
     });
     this.child = child;
     this.childDone = new Promise<void>((resolve, reject) => {
-      let timedOut = false;
-      const timer = setTimeout(() => {
-        timedOut = true;
-        child.kill();
-      }, this.options.timeoutMs);
-      child.once("error", (error) => {
+      let failure: SuperResolutionError | undefined;
+      let terminationTimer: ReturnType<typeof setTimeout> | undefined;
+      let abandoned = false;
+      const terminate = (message: string) => {
+        if (failure) return;
+        failure = new SuperResolutionError(message);
         clearTimeout(timer);
-        reject(error);
+        // 信号发送成功不等于进程已退出；未确认关闭时不能启动下一项推理。
+        terminationTimer = setTimeout(() => {
+          abandoned = true;
+          this.engineBlocked = true;
+          const message =
+            "推理进程未确认退出，超分已停用，请检查进程后重启后端";
+          for (const queued of this.queue) {
+            queued.status = "failed";
+            queued.error = message;
+            this.updateRequests(queued);
+          }
+          this.queue = [];
+          reject(new SuperResolutionError(message));
+        }, 5_000);
+        try {
+          child.kill("SIGKILL");
+        } catch {
+          // 保留 close 监听和截止时间，不能因 kill 抛错丢失进程所有权。
+        }
+      };
+      const timer = setTimeout(() => {
+        terminate("超分处理超时");
+      }, this.options.timeoutMs);
+      this.terminateChild = terminate;
+      child.on("error", () => {
+        terminate("超分进程异常，请检查后端配置");
       });
       child.once("close", (code) => {
         clearTimeout(timer);
-        if (timedOut) reject(new SuperResolutionError("超分处理超时"));
+        clearTimeout(terminationTimer);
+        if (this.child === child) {
+          this.child = undefined;
+          this.terminateChild = undefined;
+        }
+        if (abandoned) {
+          // 等到关闭后才清理可能仍被写入的临时输出；不自动解除实例隔离。
+          void fs.rm(output, { force: true }).catch(() => {});
+        }
+        if (failure) reject(failure);
         else if (code !== 0)
           reject(new SuperResolutionError("超分处理失败，请检查显卡驱动"));
         else resolve();
@@ -452,20 +488,25 @@ export class SuperResolutionService {
       await this.childDone;
     } finally {
       superResolutionPolicy.setInferenceDevices([...devices.values()]);
-      this.child = undefined;
       this.childDone = undefined;
     }
   }
 
   private async drain(): Promise<void> {
-    if (this.draining || this.clearing || this.stopping) return;
+    if (this.draining || this.clearing || this.stopping || this.engineBlocked)
+      return;
     this.draining = true;
     let finish!: () => void;
     this.drainDone = new Promise<void>((resolve) => {
       finish = resolve;
     });
     try {
-      while (this.queue.length && !this.clearing && !this.stopping) {
+      while (
+        this.queue.length &&
+        !this.clearing &&
+        !this.stopping &&
+        !this.engineBlocked
+      ) {
         this.queue.sort((a, b) => a.priority - b.priority || b.order - a.order);
         const task = this.queue.shift()!;
         if (task.epoch !== this.epoch) continue;
@@ -515,13 +556,19 @@ export class SuperResolutionService {
           }
         } finally {
           this.updateRequests(task);
-          await fs.rm(temporary, { force: true }).catch(() => {});
+          if (!this.child)
+            await fs.rm(temporary, { force: true }).catch(() => {});
         }
       }
     } finally {
       this.draining = false;
       finish();
-      if (this.queue.length && !this.clearing && !this.stopping)
+      if (
+        this.queue.length &&
+        !this.clearing &&
+        !this.stopping &&
+        !this.engineBlocked
+      )
         setImmediate(() => {
           void this.drain();
         });
@@ -529,6 +576,10 @@ export class SuperResolutionService {
   }
 
   private checkRunning(): void {
+    if (this.engineBlocked)
+      throw new SuperResolutionError(
+        "推理进程未确认退出，超分已停用，请检查进程后重启后端",
+      );
     if (this.stopping)
       throw new SuperResolutionError("服务正在停止，请稍后重试");
   }
@@ -545,6 +596,8 @@ export class SuperResolutionService {
     // 子进程结束后仍有结果发布与临时文件清理，必须等待整个 drain。
     await this.drainDone;
     await this.files;
+    if (this.child)
+      throw new SuperResolutionError("推理进程尚未关闭，停机收尾失败");
   }
 
   /** 仅在停机截止时终止本实例持有的推理进程，使晚到结果不可发布。 */
@@ -606,6 +659,8 @@ export class SuperResolutionService {
   }
 
   async clear(): Promise<void> {
+    if (this.engineBlocked && this.child)
+      throw new SuperResolutionError("推理进程尚未关闭，未删除缓存文件");
     await this.initialize();
     if (this.clearing) throw new SuperResolutionError("正在清理缓存");
     this.clearing = true;
@@ -621,9 +676,11 @@ export class SuperResolutionService {
     this.queue = [];
     this.jobs.clear();
     const done = this.childDone;
-    this.child?.kill();
     try {
+      this.terminateChild?.("超分缓存清理，任务已取消");
       await done?.catch(() => {});
+      if (this.child)
+        throw new SuperResolutionError("推理进程尚未关闭，未删除缓存文件");
       await this.locked(async () => {
         for (const name of await fs.readdir(this.cache)) {
           if (/^[a-f0-9]{64}(?:-[a-f0-9-]+\.tmp)?\.webp$/.test(name)) {
