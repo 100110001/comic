@@ -1,110 +1,76 @@
 import { useState } from "react";
-import { ArrowDown, Blocks, BookOpen, Check, Layers3 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Activity, BookOpen, FlaskConical, Menu, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { DashboardPage } from "@/pages/dashboard";
 
-const steps = [
-  "公共布局与运行总览",
-  "请求与缓存监视",
-  "超分监视与图片对比",
-  "API 调试",
-  "切换页面入口并清理旧资源",
+const pages = [
+  { href: "/", title: "运行总览", description: "书库规模、服务状态与近期活动", icon: Activity },
+  {
+    href: "/requests.html",
+    title: "请求与缓存",
+    description: "观察请求链路、缓存与接口耗时",
+    icon: BookOpen,
+  },
+  {
+    href: "/super-resolution-monitor.html",
+    title: "超分监视",
+    description: "只读观察处理队列与图片结果",
+    icon: ScanLine,
+  },
+  {
+    href: "/api-debug.html",
+    title: "API 调试",
+    description: "检查接口请求与响应",
+    icon: FlaskConical,
+  },
 ];
-
 export default function App() {
-  const [expanded, setExpanded] = useState(false);
-
+  const [open, setOpen] = useState(false);
+  const page = pages.find((p) => p.href === location.pathname) ?? pages[0];
   return (
-    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col justify-center px-5 py-12 sm:px-10">
-      <header className="mb-9 flex items-center gap-3">
-        <span className="flex size-12 items-center justify-center rounded-xl border bg-card text-primary">
-          <BookOpen aria-hidden="true" className="size-6" />
-        </span>
-        <div>
-          <p className="font-semibold">漫画后台</p>
-          <p className="text-sm text-muted-foreground">本地漫画 · 管理工作台</p>
-        </div>
-      </header>
-      <Card className="gap-7 rounded-2xl border-border/80 py-0 shadow-none">
-        <CardHeader className="gap-4 p-7 pb-0 sm:p-9 sm:pb-0">
-          <Badge variant="secondary" className="gap-1.5 self-start text-sm">
-            <Check className="size-3.5" aria-hidden="true" />
-            基础工程已建立
-          </Badge>
-          <CardTitle className="text-3xl font-semibold tracking-tight">
-            新的界面，从这里开始。
-          </CardTitle>
-          <CardDescription className="max-w-lg text-base leading-7">
-            当前是独立 Web
-            工程的起始页，尚未接入监控数据。现有后台页面仍然可用，各项功能将逐步迁移。
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-7 p-7 pt-0 sm:p-9 sm:pt-0">
-          <div className="grid gap-4 rounded-xl border bg-background/50 p-5 sm:grid-cols-2">
-            <div className="flex gap-3">
-              <Blocks
-                className="mt-1 size-5 shrink-0 text-primary"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="font-medium">独立开发</p>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  保留阅读客户端和后端，分步迁移管理界面。
-                </p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <Layers3
-                className="mt-1 size-5 shrink-0 text-primary"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="font-medium">统一组件</p>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  使用 React 与 shadcn/ui，建立可维护的页面基础。
-                </p>
-              </div>
-            </div>
-          </div>
+    <div className="shell">
+      <aside className="navigation">
+        <div className="flex items-center justify-between gap-3">
+          <a href="/" className="text-lg font-semibold">
+            Comic <span className="text-primary">管理台</span>
+          </a>
           <Button
-            variant="outline"
-            aria-expanded={expanded}
-            aria-controls="migration-steps"
-            onClick={() => setExpanded(!expanded)}
-            className="h-11 gap-2 text-sm"
+            variant="ghost"
+            className="mobile-menu"
+            aria-expanded={open}
+            aria-controls="main-navigation"
+            aria-label="展开或收起导航"
+            onClick={() => setOpen(!open)}
           >
-            {expanded ? "收起迁移顺序" : "查看迁移顺序"}
-            <ArrowDown
-              aria-hidden="true"
-              className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`}
-            />
+            <Menu />
           </Button>
-          <ol
-            id="migration-steps"
-            hidden={!expanded}
-            className="space-y-3 border-l border-border pl-5 text-sm leading-6 text-muted-foreground"
-          >
-            {steps.map((step, index) => (
-              <li key={step}>
-                <span className="mr-3 font-mono text-primary">
-                  0{index + 1}
-                </span>
-                {step}
-              </li>
-            ))}
-          </ol>
-        </CardContent>
-      </Card>
-      <p className="mt-6 text-sm leading-6 text-muted-foreground">
-        此页面不会连接业务数据库、发送 API 请求或启动超分任务。
-      </p>
-    </main>
+        </div>
+        <nav
+          id="main-navigation"
+          className={open ? "nav-links is-open" : "nav-links"}
+          aria-label="主导航"
+        >
+          {pages.map((p) => (
+            <a key={p.href} href={p.href} aria-current={p === page ? "page" : undefined}>
+              <p.icon size={18} />
+              <span>{p.title}</span>
+            </a>
+          ))}
+        </nav>
+        <p className="muted nav-note">
+          本地工作台
+          <br />
+          统计范围：当前后端进程
+        </p>
+      </aside>
+      <main className="main-content">
+        <header>
+          <p className="muted mb-2">COMIC / 后台管理</p>
+          <h1 className="text-3xl font-semibold">{page.title}</h1>
+          <p className="muted mt-3">{page.description}</p>
+        </header>
+        <DashboardPage requests={page.href === "/requests.html"} />
+      </main>
+    </div>
   );
 }

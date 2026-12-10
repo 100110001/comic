@@ -21,7 +21,7 @@ origin: specs/changes/2026-12-10-admin-web-migration/define.md
 
 ## 实现单元
 
-### U1. 公共布局、总览与请求缓存
+### U1. 已完成：公共布局、总览与请求缓存（本地提交）
 
 - 依赖：现有基础工程。
 - 文件：web/src、web/vite.config.ts、web/package.json、web/pnpm-lock.yaml。
