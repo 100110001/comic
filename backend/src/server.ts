@@ -6,6 +6,7 @@ import app from "./app";
 import { db } from "./db/knex";
 import { invalidateProjectCache, redis } from "./db/redis";
 import { superResolution } from "./services/super-resolution";
+import { localLog } from "./utils/local-log";
 
 try {
   validateConfig();
@@ -88,6 +89,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   }
 
   // 先等业务收尾，再断开业务依赖；数据库销毁不能无限等待。
+  const cleanupStarted = Date.now();
   const deadline = setTimeout(() => {
     console.error("[Shutdown] 连接或任务清理超过 5 秒，退出进程。");
     server.closeAllConnections();
@@ -109,6 +111,8 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
     console.error("[Shutdown] 数据库或任务清理失败。");
   }
   clearTimeout(deadline);
+  // 业务已收尾；日志只使用剩余预算，超时不改变业务退出状态。
+  await localLog.flush(Math.max(0, 5000 - (Date.now() - cleanupStarted)));
   console.log(`[Shutdown] 收尾完成，退出状态 ${failed ? 1 : 0}。`);
   if (signal === "SIGUSR2" && !failed) {
     // 非 Windows nodemon 通过原信号识别重启；避免再次进入本处理器。

@@ -11,6 +11,7 @@ import { config } from "./config";
 import { imageTransferLimit } from "./middleware/image-transfer-limit";
 import { requestContext } from "./middleware/request-context";
 import { requestError } from "./middleware/request-error";
+import { localLog } from "./utils/local-log";
 import {
   readingProgressJson,
   imageReferencesJson,
@@ -21,8 +22,6 @@ import { observeRequests } from "./services/request-monitor";
 const app: express.Express = express();
 
 app.use(requestContext);
-app.use(cors({ exposedHeaders: ["X-Request-Id"] }));
-app.use(observeRequests);
 morgan.token("request-id", (_req, res) =>
   String(res.getHeader("X-Request-Id") ?? "-"),
 );
@@ -33,8 +32,22 @@ morgan.token("safe-path", (_req, res) =>
 app.use(
   morgan(
     "[:date[iso]] :request-id :method :safe-path :status :response-time ms",
+    {
+      stream: {
+        write(line) {
+          localLog.write("access", line);
+          try {
+            process.stdout.write(line);
+          } catch {
+            // 终端不可写不影响响应和文件记录。
+          }
+        },
+      },
+    },
   ),
 );
+app.use(cors({ exposedHeaders: ["X-Request-Id"] }));
+app.use(observeRequests);
 app.put("/api/comics/:id/progress", readingProgressJson);
 app.post("/api/images/resolve", imageReferencesJson);
 app.post("/api/super-resolution/jobs", imageReferencesJson);

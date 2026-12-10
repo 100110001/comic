@@ -5,6 +5,7 @@ import mysql from "mysql2";
 import { config } from "../config";
 import { withImportLock } from "../utils/import-lock";
 import { logFailure } from "../utils/failure-log";
+import { localLog } from "../utils/local-log";
 
 async function main() {
   let poolCloseFailed = false;
@@ -88,7 +89,7 @@ async function main() {
   if (poolCloseFailed) throw poolCloseError;
 }
 
-main().catch((err) => {
+main().catch(async (err) => {
   process.exitCode = 1;
   logFailure("maintenance.fix-chapter-order", err);
   try {
@@ -96,4 +97,6 @@ main().catch((err) => {
   } catch {
     // 日志输出失败不能改变失败退出状态。
   }
+  await localLog.flush();
+  process.exit(1);
 });

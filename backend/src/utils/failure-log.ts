@@ -1,3 +1,5 @@
+import { localLog } from "./local-log";
+
 type Operation =
   | "maintenance.scan"
   | "maintenance.stop"
@@ -70,26 +72,27 @@ export function logFailure(
     // Proxy 等不可信异常对象不能阻止原错误路径继续响应。
   }
   try {
-    console.error(
-      JSON.stringify({
-        event: "backend_failure",
-        operation,
-        requestId:
-          typeof requestId === "string" &&
-          requestId.length === 36 &&
-          /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(
-            requestId,
-          )
-            ? requestId
-            : null,
-        code,
-        ...(typeof taskKey === "string" &&
-        taskKey.length === 64 &&
-        !/[^a-f0-9]/.test(taskKey)
-          ? { taskKey }
-          : {}),
-      }),
-    );
+    const line = JSON.stringify({
+      timestamp: new Date().toISOString(),
+      event: "backend_failure",
+      operation,
+      requestId:
+        typeof requestId === "string" &&
+        requestId.length === 36 &&
+        /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(
+          requestId,
+        )
+          ? requestId
+          : null,
+      code,
+      ...(typeof taskKey === "string" &&
+      taskKey.length === 64 &&
+      !/[^a-f0-9]/.test(taskKey)
+        ? { taskKey }
+        : {}),
+    });
+    localLog.write("error", line);
+    console.error(line);
   } catch {
     // 日志输出失败不改变原响应或任务收尾。
   }

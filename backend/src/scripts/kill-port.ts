@@ -1,6 +1,7 @@
 import { execFileSync } from "child_process";
 import { config } from "../config";
 import { logFailure } from "../utils/failure-log";
+import { localLog } from "../utils/local-log";
 
 export function listeningPids(output: string, port: number): number[] {
   const pids = new Set<number>();
@@ -47,5 +48,6 @@ if (require.main === module) {
     } catch {
       // 日志输出失败不能改变失败退出状态。
     }
+    void localLog.flush().finally(() => process.exit(1));
   }
 }

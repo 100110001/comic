@@ -141,6 +141,7 @@ for (const platform of ["linux", "darwin"]) {
       } };
       if (id === "../config") return { config: { port: 8888 } };
       if (id === "../utils/failure-log") return require("../dist/utils/failure-log");
+      if (id === "../utils/local-log") return require("../dist/utils/local-log");
       throw new Error(`未预期的模块: ${id}`);
     };
     isolatedRequire.main = entry;

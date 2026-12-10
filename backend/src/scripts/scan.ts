@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { progress, done } from "../utils/progress";
 import { compareChapterTitle } from "../utils/chapterSort";
 import { logFailure } from "../utils/failure-log";
+import { localLog } from "../utils/local-log";
 
 import { config } from "../config";
 const COMIC_ROOT = config.comicRoot;
@@ -190,5 +191,6 @@ if (require.main === module) {
     } catch {
       // 日志输出失败不能改变失败退出状态。
     }
+    void localLog.flush().finally(() => process.exit(1));
   }
 }
