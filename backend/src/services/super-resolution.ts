@@ -102,6 +102,8 @@ export class SuperResolutionService {
     if (!this.options.enabled)
       throw new SuperResolutionError("后端尚未启用超分，请配置 waifu2x 引擎");
     if (!this.initialized) {
+      if (this.stopping)
+        throw new SuperResolutionError("服务正在停止，请稍后重试");
       this.initialized = (async () => {
         if (!this.options.comicRoot)
           throw new SuperResolutionError("漫画根目录未配置");
@@ -584,6 +586,9 @@ export class SuperResolutionService {
       this.updateRequests(task);
     }
     this.queue = [];
+    // 等待已经开始的初始化，不能让 stop 返回后初始化继续安排文件操作。
+    // 不调用 initialize：未使用过超分的实例停机时仍不创建缓存。
+    await this.initialized;
     // 子进程结束后仍有结果发布与临时文件清理，必须等待整个 drain。
     await this.drainDone;
     await this.files;
@@ -652,9 +657,13 @@ export class SuperResolutionService {
   }
 
   async clear(): Promise<void> {
+    if (this.stopping)
+      throw new SuperResolutionError("服务正在停止，请稍后重试");
     if (this.engineBlocked && this.child)
       throw new SuperResolutionError("推理进程尚未关闭，未删除缓存文件");
     await this.initialize();
+    if (this.stopping)
+      throw new SuperResolutionError("服务正在停止，请稍后重试");
     if (this.clearing) throw new SuperResolutionError("正在清理缓存");
     this.clearing = true;
     for (const record of this.requests) {
