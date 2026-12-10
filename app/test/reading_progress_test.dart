@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:comic/models/comic.dart';
+import 'package:comic/models/pending_reading_progress.dart';
 import 'package:comic/models/reading_progress_entry.dart';
 import 'package:comic/providers/reading_progress_provider.dart';
 import 'package:comic/providers/comics_providers.dart';
@@ -277,6 +278,38 @@ void main() {
       await FileProgressStorage(directory: () async => directory).read(),
       '第二版',
     );
+    // 模拟停止客户端后独立备份，恢复到另一目录再由实际模型解析。
+    final pending = PendingReadingProgress(entry: position(2), revision: 1001);
+    await storage.write(
+      jsonEncode({
+        'version': 1,
+        'entries': [pending.toJson()],
+      }),
+    );
+    final backup = await File(
+      '${directory.path}/pending-reading-progress.json',
+    ).copy('${directory.path}/backup.json');
+    await storage.write(jsonEncode({'version': 1, 'entries': []}));
+    final restoredDirectory = await Directory(
+      '${directory.path}/restored',
+    ).create();
+    await backup.copy(
+      '${restoredDirectory.path}/pending-reading-progress.json',
+    );
+    final restored =
+        jsonDecode(
+              (await FileProgressStorage(
+                directory: () async => restoredDirectory,
+              ).read())!,
+            )
+            as Map<String, dynamic>;
+    expect(restored['version'], 1);
+    final recovered = PendingReadingProgress.fromJson(
+      (restored['entries'] as List).single as Map<String, dynamic>,
+    );
+    expect(recovered.key, pending.key);
+    expect(recovered.position, pending.position);
+    expect(recovered.revision, 1001);
   });
 
   test('本机位置覆盖远端且翻页不重新 GET，确认后恢复远端权威', () async {
