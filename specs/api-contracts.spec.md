@@ -38,3 +38,5 @@ ComicSummary 复用漫画身份、标题、作者、封面。出口验证整数�
 生成器使用后端已有格式化依赖，Web Oxfmt 排除 types.ts，Oxlint 和 TypeScript 检查仍覆盖它。文件查询契约包含缓存代际 g 与历史 v。
 
 生成与漂移检查递归验证 ApiEndpoints 的 JSON response 类型：禁止可选响应属性及 undefined/void，包括嵌套、数组、元组、字典和联合分支；错误定位接口与字段。循环引用有界处理，联合分支可拥有不同字段。输入可选参数与文件协议不受此规则约束。此检查验证类型声明，不代替运行时出口校验。
+
+章节图片dimensions在业务读取前校验；非法输入返回400且不因数据库故障变成500，带dimensions的响应继续no-store。
