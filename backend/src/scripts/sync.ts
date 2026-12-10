@@ -27,7 +27,10 @@ const failureHints: Record<Stage, string> = {
   close: "数据库连接收尾失败，请稍后重试并检查数据库连接",
 };
 
-async function main() {
+export async function runSync(
+  args: string[] = [],
+  onStage?: (stage: Stage) => void,
+): Promise<SyncResult> {
   const started = performance.now();
   const result: {
     event: "comic_sync_result";
@@ -48,8 +51,16 @@ async function main() {
     cache: "not-started",
   };
   let confirmationFailed = false;
+  const stage = (value: Stage) => {
+    result.stage = value;
+    try {
+      onStage?.(value);
+    } catch {
+      /* 观察故障不能改变业务结果。 */
+    }
+  };
   try {
-    const confirmation = parseMissingConfirmation(process.argv.slice(2));
+    const confirmation = parseMissingConfirmation(args);
     await syncComics(
       () => {
         const comics = scan();
@@ -58,9 +69,9 @@ async function main() {
       },
       config.comicRoot,
       async (comics) => {
-        result.stage = "save";
+        stage("save");
         saveScan(comics);
-        result.stage = "cache";
+        stage("cache");
         result.cache = "unknown";
         result.cache = await clearCache(true);
       },
@@ -68,7 +79,7 @@ async function main() {
         if (step === "database-complete") {
           result.database = "completed";
         } else {
-          result.stage = step;
+          stage(step);
           if (step === "import") result.database = "partial-or-unknown";
         }
       },
@@ -78,7 +89,6 @@ async function main() {
   } catch (error) {
     confirmationFailed = error instanceof MissingConfirmationError;
     if (error instanceof MissingGuardError) result.missingGuard = error.guard;
-    process.exitCode = 1;
   }
   const record: SyncResult = {
     schemaVersion: 1,
@@ -95,17 +105,24 @@ async function main() {
         }
       : {}),
   };
-  // 终端与历史使用同一份最终结果；两种输出各自失败不相互阻断。
+  await saveSyncHistory(record);
+  return record;
+}
+
+async function main() {
+  const record = await runSync(process.argv.slice(2));
+  if (record.status === "failed") process.exitCode = 1;
+  // CLI与worker共用同一份结果，历史仅由runSync保存一次。
   try {
     const serialized = JSON.stringify(record);
-    if (result.status === "failed") console.error(`\n${serialized}`);
+    if (record.status === "failed") console.error(`\n${serialized}`);
     else console.log(`\n${serialized}`);
   } catch {
     // 输出故障不改变业务结果或退出状态。
   }
-  await saveSyncHistory(record);
 }
 
-void main().catch(() => {
-  process.exitCode = 1;
-});
+if (require.main === module)
+  void main().catch(() => {
+    process.exitCode = 1;
+  });

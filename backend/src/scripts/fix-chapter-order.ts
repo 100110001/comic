@@ -7,15 +7,25 @@ import { withImportLock } from "../utils/import-lock";
 import { logFailure } from "../utils/failure-log";
 import { localLog } from "../utils/local-log";
 
-async function main() {
+export async function fixChapterOrder(
+  onStage?: (stage: "connect" | "lock" | "repair" | "cache" | "close") => void,
+) {
+  const stage = (value: "connect" | "lock" | "repair" | "cache" | "close") => {
+    try {
+      onStage?.(value);
+    } catch {
+      /* 观察故障不能改变维护。 */
+    }
+  };
+  const result = {
+    chaptersFixed: 0,
+    comicsFixed: 0,
+    cache: "skipped" as "cleared" | "skipped",
+  };
   let poolCloseFailed = false;
   let poolCloseError: unknown;
   try {
-    if (process.argv.length > 2) {
-      process.exitCode = 1;
-      console.error("用法: comics:fix-chapter-order（不接受参数）");
-      return;
-    }
+    stage("connect");
     const connection = mysql.createConnection({
       host: config.db.host,
       port: config.db.port,
@@ -24,16 +34,15 @@ async function main() {
       database: config.db.name,
       charset: "utf8mb4",
     });
+    stage("lock");
     await withImportLock(connection.promise(), async (checkConnection) => {
+      stage("repair");
       // Knex 只使用这条持锁连接，不为各次查询从池中另取连接。
       const query = (table: string) => {
         checkConnection();
         return db(table).connection(connection);
       };
       const comics = await query("comics").select("id", "cover_path");
-
-      let comicsFixed = 0;
-      let chaptersFixed = 0;
 
       for (const comic of comics) {
         const chapters = await query("chapters")
@@ -50,7 +59,7 @@ async function main() {
             await query("chapters")
               .where({ id: chapter.id })
               .update({ sort_order: i });
-            chaptersFixed++;
+            result.chaptersFixed++;
           }
         }
 
@@ -66,18 +75,20 @@ async function main() {
             await query("comics")
               .where({ id: comic.id })
               .update({ cover_path: firstImage.path });
-            comicsFixed++;
+            result.comicsFixed++;
           }
         }
       }
 
       checkConnection();
       console.log(
-        `修复完成: ${chaptersFixed} 个章节的排序, ${comicsFixed} 个漫画的封面`,
+        `修复完成: ${result.chaptersFixed} 个章节的排序, ${result.comicsFixed} 个漫画的封面`,
       );
-      await clearCache(true);
+      stage("cache");
+      result.cache = await clearCache(true);
     });
   } finally {
+    stage("close");
     try {
       await db.destroy();
     } catch (error) {
@@ -87,16 +98,31 @@ async function main() {
   }
   // 修复失败优先；仅修复成功时报告池的收尾失败。
   if (poolCloseFailed) throw poolCloseError;
+  return result;
 }
 
-main().catch(async (err) => {
-  process.exitCode = 1;
-  logFailure("maintenance.fix-chapter-order", err);
-  try {
-    console.error("章节排序修复失败，请核对数据库连接、维护锁及访问权限");
-  } catch {
-    // 日志输出失败不能改变失败退出状态。
+async function main() {
+  if (process.argv.length > 2) {
+    process.exitCode = 1;
+    try {
+      console.error("用法: comics:fix-chapter-order（不接受参数）");
+    } finally {
+      await db.destroy();
+    }
+    return;
   }
-  await localLog.flush();
-  process.exit(1);
-});
+  await fixChapterOrder();
+}
+
+if (require.main === module)
+  void main().catch(async (err) => {
+    process.exitCode = 1;
+    logFailure("maintenance.fix-chapter-order", err);
+    try {
+      console.error("章节排序修复失败，请核对数据库连接、维护锁及访问权限");
+    } catch {
+      // 日志输出失败不能改变失败退出状态。
+    }
+    await localLog.flush();
+    process.exit(1);
+  });

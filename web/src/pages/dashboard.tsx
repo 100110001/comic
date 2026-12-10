@@ -29,6 +29,8 @@ function cacheAvailabilityLabel(value?: string) {
       return "可尝试";
     case "disabled":
       return "已停用";
+    case "paused":
+      return "维护中暂停";
     case "unavailable":
       return "不可用";
     default:

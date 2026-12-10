@@ -19,6 +19,39 @@ const TTL = 60 * 60 * 24; // 24h
 const CACHE_PREFIX = "comic:";
 const CACHE_GENERATION_KEY = `${CACHE_PREFIX}generation`;
 let projectCacheDisabled = false;
+let maintenancePauses = 0;
+let cacheEpoch = 0;
+
+/** fork成功后、发送写任务之前调用；只在worker确认退出后结束本次租约。 */
+export function beginMaintenanceCache() {
+  maintenancePauses++;
+  cacheEpoch++;
+  let completion: Promise<"invalidated" | "disabled"> | undefined;
+  return () => (completion ??= finish());
+
+  async function finish(): Promise<"invalidated" | "disabled"> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      // 已有永久旁路不自动恢复，也不为挂起连接重复积压失效命令。
+      if (projectCacheDisabled) return "disabled";
+      await Promise.race([
+        invalidateProjectCache(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("维护缓存收尾超时")), 3000);
+        }),
+      ]);
+      return projectCacheDisabled || apiCacheDisabled
+        ? "disabled"
+        : "invalidated";
+    } catch {
+      projectCacheDisabled = true;
+      return "disabled";
+    } finally {
+      clearTimeout(timer);
+      maintenancePauses--;
+    }
+  }
+}
 
 export interface CacheEntry<T> {
   value: T | null;
@@ -48,11 +81,14 @@ async function cacheVersions(keys: string[]): Promise<string[]> {
 }
 
 export async function cacheGet<T>(key: string): Promise<CacheEntry<T>> {
-  if (projectCacheDisabled) return { value: null, generation: null };
+  const epoch = cacheEpoch;
+  if (projectCacheDisabled || maintenancePauses)
+    return { value: null, generation: null };
   try {
     const [generation] = await cacheVersions([CACHE_GENERATION_KEY]);
     const val = await redis.get(dataKey(generation!, key));
-    if (projectCacheDisabled) return { value: null, generation: null };
+    if (projectCacheDisabled || maintenancePauses || epoch !== cacheEpoch)
+      return { value: null, generation: null };
     return {
       value: val ? (JSON.parse(val) as T) : null,
       generation: generation!,
@@ -68,7 +104,7 @@ export async function cacheSet(
   generation: string | null,
   ttl = TTL,
 ): Promise<void> {
-  if (generation == null || projectCacheDisabled) return;
+  if (generation == null || projectCacheDisabled || maintenancePauses) return;
 
   try {
     await redis.set(dataKey(generation, key), JSON.stringify(value), "EX", ttl);
@@ -95,9 +131,11 @@ export function cacheAvailability() {
   const state = (disabled: boolean) =>
     disabled
       ? "disabled"
-      : redis.status === "ready"
-        ? "enabled"
-        : "unavailable";
+      : maintenancePauses
+        ? "paused"
+        : redis.status === "ready"
+          ? "enabled"
+          : "unavailable";
   return {
     chapter: state(projectCacheDisabled),
     api: state(projectCacheDisabled || apiCacheDisabled),
@@ -109,7 +147,8 @@ export async function apiCacheGet<T>(
   key: string,
   groups: string[],
 ): Promise<CacheEntry<T>> {
-  if (projectCacheDisabled || apiCacheDisabled)
+  const epoch = cacheEpoch;
+  if (projectCacheDisabled || apiCacheDisabled || maintenancePauses)
     return { value: null, generation: null };
   try {
     const versions = await cacheVersions([
@@ -119,7 +158,12 @@ export async function apiCacheGet<T>(
     const generation = JSON.stringify(versions);
     const value = await redis.get(dataKey(generation, key));
     // 失效失败可能发生在上述读取期间，不能再返回旧缓存。
-    if (projectCacheDisabled || apiCacheDisabled)
+    if (
+      projectCacheDisabled ||
+      apiCacheDisabled ||
+      maintenancePauses ||
+      epoch !== cacheEpoch
+    )
       return { value: null, generation: null };
     return { value: value ? (JSON.parse(value) as T) : null, generation };
   } catch {
