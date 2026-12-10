@@ -74,3 +74,5 @@ scope: feature
 - 排序修复入口捕获失败使用 maintenance.fix-chapter-order 安全日志及固定提示，先设置退出码1；额外参数保留固定用法、不建立维护连接，仍销毁已加载的池。日志输出失败不改变失败状态。
 - sync与fix-chapter-order导入不自行执行维护。runSync接收明确参数数组并返回既有SyncResult，保存一次历史但不设置调用进程退出码；CLI负责原终端摘要和失败状态。fixChapterOrder返回排序/封面计数及可选缓存结果，仍销毁自身导入的Knex池，仅供隔离worker调用，不在HTTP主进程调用。阶段观察器失败不改变业务、原错误或收尾优先级。
 - 需要脱离导入流程手动失效本项目缓存时，运行 `npm run cache:clear`；Redis 不可用时该命令以失败状态退出。
+
+- 后台同步和排序修复通过固定隔离worker调用导出入口，保留维护锁和部分提交语义；确认、结果及当前主服务缓存收尾遵循maintenance-tasks.spec.md，不能把独立CLI的缓存结果视为主服务已协调。

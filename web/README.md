@@ -8,7 +8,7 @@ React + TypeScript + React Router + Vite + Tailwind CSS + shadcn/ui 的独立管
 - `/requests.html`：请求、缓存、趋势、接口耗时和数据库观测。
 - `/super-resolution-monitor.html`：只读超分监视、筛选与图片对比。
 - `/api-debug.html`：接口目录、请求编辑、写操作确认与响应查看。
-- `/maintenance.html`：需维护凭据的缺失/整理预览与任务结果；同步、排序修复及文件移动尚未开放。配置见[后台维护使用说明](../docs/后台维护使用说明.md)。
+- `/maintenance.html`：需维护凭据的缺失/整理预览与任务结果；同步与排序修复需明确确认，文件移动仍未开放。配置见[后台维护使用说明](../docs/后台维护使用说明.md)。
 
 `src/routes.tsx` 维护路由及导航元信息；`components/layout.tsx` 提供公共布局。页面放在 `pages/`，快照类型、接口目录及轮询生命周期放在 `lib/`，通用展示与图片预览放在 `components/`，官方 shadcn 组件源码放在 `components/ui/`。
 

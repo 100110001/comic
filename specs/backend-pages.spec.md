@@ -7,7 +7,7 @@ scope: feature
 
 ## 职责
 
-- 管理端首页 `/` 提供运行总览，`/requests.html` 提供请求与缓存，`/super-resolution-monitor.html` 提供超分请求监视，`/api-debug.html` 提供 API 调试，`/maintenance.html` 提供受保护的只读维护预览；页面共享 shadcn/ui 默认中性深色组件与当前页导航，桌面侧栏、窄屏可展开顶部导航。维护契约见maintenance-tasks.spec.md。
+- 管理端首页 `/` 提供运行总览，`/requests.html` 提供请求与缓存，`/super-resolution-monitor.html` 提供超分请求监视，`/api-debug.html` 提供 API 调试，`/maintenance.html` 提供受保护的维护预览、同步与章节排序修复；页面共享 shadcn/ui 默认中性深色组件与当前页导航，桌面侧栏、窄屏可展开顶部导航。维护契约见maintenance-tasks.spec.md。
 - 页面由独立 React 工程构建，React Router 管理内部导航；保留历史 URL、查询参数、前进后退和直接刷新。资源由后端同源提供，无外部字体或 CDN；构建与静态服务安全边界见 `web-frontend.spec.md`。
 - 超分服务与图片对比的公开契约以 `specs/super-resolution.spec.md` 为准。
 
