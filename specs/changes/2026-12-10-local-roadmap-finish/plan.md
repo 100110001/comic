@@ -11,3 +11,5 @@
 ## Spec Impact
 
 import-pipeline、backend-observability、super-resolution、data-layer及相关调查和总路线。每个实施单元完成现有检查，临时验证不新增测试文件；后续纯文档复用同代码门禁。只master本地commit，不push/PR/部署。
+
+状态：各单元实施及隔离验收完成；数据库/Redis/真实GPU记录91c1905，本地锁及错误治理1829b8f。迁移框架按具体结构变化条件延期，远程/非Windows部署不适用；正在最终收割。

@@ -1,3 +1,5 @@
+import { logFailure } from "../utils/failure-log";
+import { localLog } from "../utils/local-log";
 import { invalidateProjectCache, redis } from "../db/redis";
 
 function printResult(message: string, warning = false) {
@@ -18,6 +20,7 @@ export async function clearCache(
     printResult(`缓存已清理（代际 ${generation}）`);
     return "cleared";
   } catch (err) {
+    logFailure("maintenance.clear-cache", err);
     printResult(
       `Redis 不可用，缓存清理${optional ? "已跳过" : "失败"}；请检查 Redis 服务与连接配置`,
       true,
@@ -35,8 +38,13 @@ if (require.main === module) {
     console.error("用法: cache:clear [--optional]");
     process.exitCode = 1;
   } else {
-    void clearCache(args.includes("--optional")).catch(() => {
-      process.exitCode = 1;
-    });
+    void clearCache(args.includes("--optional"))
+      .catch(() => {
+        process.exitCode = 1;
+      })
+      .finally(async () => {
+        await localLog.flush();
+        process.exit(process.exitCode === 1 ? 1 : 0);
+      });
   }
 }

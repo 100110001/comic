@@ -140,6 +140,9 @@ const maintenance = new Set([
   "init",
   "scan",
   "organize",
+  "sync",
+  "preview-missing",
+  "clear-cache",
   "fix-chapter-order",
   "kill-port",
 ]);

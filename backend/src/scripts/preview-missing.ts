@@ -1,3 +1,5 @@
+import { logFailure } from "../utils/failure-log";
+import { localLog } from "../utils/local-log";
 import mysql from "mysql2/promise";
 import path from "node:path";
 import { config } from "../config";
@@ -90,9 +92,19 @@ async function main() {
 }
 
 if (require.main === module)
-  void main().catch(() => {
-    console.error(
-      "缺失预览失败；请确认无其他维护任务，检查数据库连接、漫画库挂载及目录是否非空。未执行导入或缺失标记。",
-    );
-    process.exitCode = 1;
-  });
+  void main()
+    .catch((error) => {
+      process.exitCode = 1;
+      logFailure("maintenance.preview-missing", error);
+      try {
+        console.error(
+          "缺失预览失败；请确认无其他维护任务，检查数据库连接、漫画库挂载及目录是否非空。未执行导入或缺失标记。",
+        );
+      } catch {
+        // 终端输出故障不改变退出状态。
+      }
+    })
+    .finally(async () => {
+      await localLog.flush();
+      if (process.exitCode === 1) process.exit(1);
+    });

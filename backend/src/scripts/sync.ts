@@ -2,6 +2,8 @@ import { scan, saveScan } from "./scan";
 import { syncComics, type ImportStep } from "./seed";
 import { clearCache } from "./clear-cache";
 import { config } from "../config";
+import { logFailure } from "../utils/failure-log";
+import { localLog } from "../utils/local-log";
 import { randomUUID } from "node:crypto";
 import { saveSyncHistory, type SyncResult } from "../utils/sync-history";
 import { MissingGuardError, type MissingGuard } from "../utils/missing-guard";
@@ -87,6 +89,7 @@ export async function runSync(
     );
     result.status = "success";
   } catch (error) {
+    logFailure("maintenance.sync", error);
     confirmationFailed = error instanceof MissingConfirmationError;
     if (error instanceof MissingGuardError) result.missingGuard = error.guard;
   }
@@ -123,6 +126,12 @@ async function main() {
 }
 
 if (require.main === module)
-  void main().catch(() => {
-    process.exitCode = 1;
-  });
+  void main()
+    .catch((error) => {
+      process.exitCode = 1;
+      logFailure("maintenance.sync", error);
+    })
+    .finally(async () => {
+      await localLog.flush();
+      if (process.exitCode === 1) process.exit(1);
+    });

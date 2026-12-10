@@ -7,3 +7,9 @@
 查询样本不足以支持改索引或分页，保留语义。迁移框架仍按具体结构变化触发，当前无新结构变更。用户确认只本地运行，Linux/systemd/远程部署不适用。
 
 Web真实浏览器测试初次绝对路径编译错误、.dart_tool入口路径失败，改到运行后删除的test临时入口后停在加载；不把此项标通过，继续定位。没有保留新增测试文件。
+
+补充成功：独立release Web程序经真实Chrome localStorage备份恢复通过，绕过本机Flutter browser test加载问题。实际Flutter controller/API→HTTP适配层→真实GPU/文件下载快速切窗与销毁后不轮询通过；不包括DB解析和指针UI，既有reader屏幕测试另行覆盖。首个样本未明确on模式导致未推理，修正样本后通过。临时入口均已删除。
+
+当前server五场景重跑通过：正常慢请求/晚到503、初始化退出、清理失败、5秒清理上限、10秒任务上限。测试handler信号由自建进程内部发送，实际Windows控制台信号沿用已有已验证记录；非Windows部署按用户范围不适用。
+
+补齐sync/preview-missing/clear-cache安全日志与有界flush，4个CLI失败注入通过（optional退出0）；初次验证误从根目录执行，未加载业务模块，改backend工作目录后通过。两文件移入顶部的import格式随后经Prettier修正。
