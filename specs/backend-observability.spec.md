@@ -16,6 +16,7 @@ scope: feature
 - `GET /api/ready` 是轻量数据库就绪检查：只执行 `SELECT 1`，成功返回 HTTP 200、标准成功响应及 `data.status = "ready"`；失败或等待超过 1.5 秒返回 HTTP 503、`code=503`、固定中文消息与 `data=null`。health 与 ready 均禁止缓存，不返回底层错误或凭据。
 - 并发就绪请求共享同一次数据库探测；超时后保留底层在途任务，直到其真正结束才允许新查询，期间返回未就绪，不重复占用连接。就绪只证明能取得连接并执行基础查询，不证明表结构、写权限、漫画文件或 GPU 正常；不扫描目录或查询库数量。
 - Redis 是可降级依赖，不作为就绪前提；探测失败不退出进程、不自动重启服务。初始化未完成时尚未监听，停机后新请求沿用服务入口的 503；不新增另一套生命周期状态。
+- Redis 客户端有待回复命令时，连续五秒无入站数据便销毁连接，使未完成命令失败并沿用缓存降级规则；正常无待回复命令的空闲连接不因此断开。任意入站数据会重新计时，因此不是单命令或 HTTP 请求的绝对五秒期限。保持不自动重连与不缓存离线命令，服务恢复响应不会自动恢复本实例缓存连接。
 - `GET /api/admin/dashboard` 返回标准业务响应，数据包含 `timestamp`、`infrastructure`、`traffic`、`superResolution`，响应禁止缓存。
 - `infrastructure` 包含 `sampledAt`、`library`、`cache`、`redis`。库数量只统计未软删除漫画及其关联的章节和图片；可用状态为 `ready`，读取失败或超时为 `unavailable` 且数量为 `null`。
 - `cache` 返回已发布超分文件的 `count`、`bytes`、配置上限 `maxBytes`；目录可读为 `ready`，不存在为 `missing` 且数量为零，不可读或探测超时为 `unavailable` 且数量为 `null`。只统计规范命名的已发布WebP，不包含临时文件。

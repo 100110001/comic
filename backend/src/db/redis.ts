@@ -7,6 +7,8 @@ export const redis = new Redis({
   lazyConnect: true,
   enableOfflineQueue: false,
   maxRetriesPerRequest: 0,
+  // 只限制有待回复命令时连续无入站数据的等待，不是每条命令的总时限。
+  socketTimeout: 5_000,
   retryStrategy: () => null, // 不重试
 });
 
