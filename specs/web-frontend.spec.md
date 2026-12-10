@@ -39,4 +39,4 @@ scope: feature
 - 后端按模块目录定位web/dist，四个白名单页面入口返回index.html且no-store。只有/assets挂载构建资源，禁止目录索引、隐藏文件及目录跳转，内容哈希资源可长期缓存。
 - 不设置生产通用SPA回退：未知API、static原图、超分文件及不存在的assets仍返回相应错误，源码、配置和仓库目录不公开。管理端index.html缺失时页面返回中文503；业务API不因此停用。
 
-- 维护接口使用后端生成的`web/types.ts`，生成与漂移检查见maintenance-tasks.spec.md。该文件只含类型，不将后端运行时引入浏览器；其他页面暂保留既有类型定义。
+- 全部API公开类型使用后端生成的`web/types.ts`，生成与漂移检查见api-contracts.spec.md。维护与监控页面直接引用生成类型，监控不再维护一份手写响应模型。该文件只含类型，不将后端运行时引入浏览器。

@@ -1,9 +1,0 @@
-# 调研与审查
-
-业务接口：favorited列表SQL数字与详情boolean不一致，Flutter兼容true/1，统一boolean；DB时间需序列化string。Knex any不能作为公开类型。分页与deletedComicIds保留顶层兼容。旧snake字段仍被Flutter消费。
-监控接口：prefetch与观测字段前端重复类型不完整，应使用生成结构。JSON省略undefined，不能把所有字段都标成required。static繁忙缺data可补null；文件/HTML不伪装JSON。参数额外字段当前strip应保留。
-
-审查记录：业务审查确认apiOk路径与旧Zod规则一致、Flutter读取旧字段保留、favorited兼容；指出维护UUID错误复用数字IdParams，已改为独立maintenanceIdSchema并由controller/契约共用。时间旧别名不是当前Flutter所需但属于历史HTTP兼容，文档更正。
-监控审查指出数组/route链式注册可静默跳过及固定根挂载未核对，已改不支持形式报错并核对app实际根挂载；有限状态string过宽，已收紧library/cache/redis/redisCache联合类型，服务返回注解跟进。维护结果匹配、IPC收尾与前端缩窄未发现新错误。
-用户追加合并返回值：共用Comic、FavoriteResult、ComicIdentity/ProgressVersion/ReadingPosition、MaintenanceSummary/JobBase与Monitor；去掉页面重复同步错误。不能合并数据库结果、任务生命周期、主缓存状态，保留独立语义；旧别名同值派生，未移除。
-临时验证：字段/别名/类型白名单、参数兼容与严格结果、27路由覆盖及数组/根挂载拒绝、生成类型负例编译5组通过；维护8组生命周期及实际隔离HTTP预览通过。后端42、Flutter164、Web lint/build均通过，无真实DB/Redis。生成清单避免文档复制路由表。

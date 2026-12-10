@@ -78,3 +78,5 @@ scope: feature
 - 不支持混跑旧后端写者或外部 SQL 的顺序保证；旧后端不递增版本。回退可保留新增列，但丢失条件保护；再次启用新协议前必须排除旧写者及旧在途操作，不把结构兼容等同于顺序语义兼容。
 
 事务与锁语义依据 [MySQL locking reads](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html) 和 [Knex transactions](https://knexjs.org/guide/transactions.html)。本步隔离替身验证SQL形状与事务路径，未实测真实MySQL并发锁调度。
+
+- 最近阅读、作者收藏的规范字段采用camelCase，旧snake_case值同步保留兼容。收藏操作共用FavoriteResult，阅读版本与位置共享结构；不改变既有进度冲突或分页语义，详见api-contracts.spec.md。

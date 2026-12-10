@@ -8,7 +8,7 @@
 
 后台 `/maintenance.html` 提供受保护的缺失/整理预览、同步和章节排序修复；默认关闭，配置 MAINTENANCE_TOKEN 后使用。写操作须确认，同步绑定成功缺失预览；实际整理仍只预览。接口、缓存协调与验证见[后台维护使用说明](后台维护使用说明.md)。原CLI仍可用。
 
-从backend执行`npm run types:web`生成维护接口的`web/types.ts`，再从web执行`pnpm exec oxfmt --write types.ts`。backend lint包含`types:web:check`，类型过期时失败。
+从backend执行`npm run types:web`生成全部API契约的`web/types.ts`和`docs/API接口清单.md`，再从web执行`pnpm exec oxfmt --write types.ts`。backend lint包含`types:web:check`，类型过期时失败。
 
 独立扫描、章节排序修复及手动 stop 的捕获错误同样只记录固定提示和安全错误码，操作名分别为 maintenance.scan、maintenance.fix-chapter-order、maintenance.stop。正常目录树/进度及系统命令输出仍保留；整理命令和第三方输出尚未全面核查。stop 仍是手动强制结束占用进程的命令，不因日志改动变成安全的进程身份检查。
 

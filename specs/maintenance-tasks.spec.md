@@ -39,6 +39,6 @@ scope: feature
 
 ## 前后端契约生成
 
-- `backend/src/contracts/maintenance.ts`集中公开任务和HTTP响应契约，任务服务直接使用该类型。输入从Zod的maintenanceInput推导，不独立手写前端请求类型。`npm run types:web`从backend执行，生成`web/types.ts`，页面只导入类型，不加载后端模块。
+- `backend/src/contracts/maintenance.ts`集中公开任务类型，`contracts/api.ts`登记HTTP契约，任务服务直接使用该类型。输入从Zod的maintenanceInput推导，不独立手写前端请求类型。`npm run types:web`从backend执行，生成`web/types.ts`，页面只导入类型，不加载后端模块。
 - 生成器只使用TypeScript编译器分析类型，不启动服务、连接数据库或Redis。backend lint包含`types:web:check`，比较语法结构，允许前后端格式化差异，类型漂移失败。生成文件纳入提交，不手动编辑。
-- 当前覆盖创建、列表、详情的请求/响应包络、任务状态、阶段字段和主缓存状态；任务result保留`Record<string, unknown>`，展示仍校验对应字段，不声称其他接口或每种结果都已完整生成。类型检查不替代HTTP运行时校验。
+- 维护result由operation区分完整结果，父进程使用同一schema验证IPC；类型不匹配会请求终止并继续既有缓存收尾。列表返回MaintenanceSummary，详情返回MaintenanceJob；前端直接按operation缩窄，不使用unknown结果断言。全API覆盖与生成规则见api-contracts.spec.md。类型检查不替代HTTP运行时校验。
