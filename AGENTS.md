@@ -13,6 +13,7 @@
 - `app/` 是完整 Flutter 项目。Flutter、Dart、Android、iOS、Web、Windows 和
   Inno Setup 相关命令均从该目录执行。
 - `backend/` 是独立 Node.js 后端项目，其命令从该目录执行。
+- `web/` 是独立 React + TypeScript + Vite + shadcn/ui 管理前端工程，命令从该目录执行；当前为基础工程，旧后台页面仍由 backend/public 提供。
 - 仓库根目录用于共享规范、CI、文档和发版协调；根级 `scripts/release.ps1`
   负责跨应用目录与仓库级发布元数据的发版流程。
 
@@ -32,6 +33,9 @@ flutter test
 npm run lint
 npm run test
 ```
+
+并从 `web/` 运行 `pnpm run lint` 与 `pnpm run build`。Web 依赖由
+`web/pnpm-lock.yaml` 锁定，CI 独立 `web-check` 每次 push/PR 均执行冻结安装、检查和构建。
 
 GitHub Actions 位于 `.github/workflows/`：push/PR 使用固定的 Flutter **3.38.9**
 运行格式检查、`flutter analyze`（包含 `flutter_lints`）与 `flutter test`；后端

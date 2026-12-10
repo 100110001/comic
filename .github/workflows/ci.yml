@@ -92,3 +92,32 @@ jobs:
       - name: Backend test
         if: steps.scope.outputs.backend == 'true'
         run: pnpm run test
+
+  web-check:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v5
+        with:
+          version: 10.24.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24.11.1
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Web lint and types
+        run: pnpm run lint
+
+      - name: Web build
+        run: pnpm run build

@@ -23,6 +23,7 @@
 | --- | --- |
 | `app/` | 完整 Flutter 应用（源码、测试、平台工程和 Windows 安装器） |
 | `backend/` | Node.js 后端 |
+| `web/` | React + shadcn/ui 后台管理端基础工程（功能分步迁移中） |
 | `scripts/` | 发版脚本（`release.ps1`） |
 | `specs/` | 设计规范（spec 是设计的事实源） |
 | `releases/` | 应用更新清单 |
@@ -31,6 +32,11 @@
 
 Claude Code 聊天命令、Flutter 和后端终端命令、手动发版流程统一见
 [项目命令速查](docs/commands.md)。
+
+管理端迁移采用 `app/`、`backend/`、`web/` 三个独立工程，Flutter 目录保持不变。
+本轮仅建立 Web 工程，旧后台入口继续可用；迁移顺序见[后台 Web 迁移路线](docs/后台Web迁移路线.md)。
+Web 开发从 `web/` 执行 `pnpm install --frozen-lockfile` 和 `pnpm dev`，浏览器访问
+`http://127.0.0.1:5173`。起始页不连接业务服务，不代表后台功能已经迁移。
 
 ## 快速开始
 

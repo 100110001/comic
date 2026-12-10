@@ -1,5 +1,21 @@
 # 项目命令速查
 
+## Web 管理端
+
+从 `web/` 执行，当前仅为独立基础工程，旧后台入口保持可用。
+
+| 命令 | 用途 |
+| --- | --- |
+| `pnpm install --frozen-lockfile` | 按锁文件安装依赖 |
+| `pnpm dev` | 127.0.0.1:5173 开发服务，端口占用则失败 |
+| `pnpm run lint` | 格式、ESLint 与类型检查 |
+| `pnpm run fix` | 修复格式及可自动修复的 lint 问题 |
+| `pnpm run build` | 类型检查并构建到 web/dist |
+| `pnpm preview` | 127.0.0.1:4173 预览已有构建 |
+
+两种服务均不自动换端口或结束占用者；preview 不作为生产部署。分步计划见
+[后台 Web 迁移路线](后台Web迁移路线.md)。
+
 ## Claude Code 聊天命令
 
 在本仓库中启动 Claude Code，然后在聊天输入框输入以下命令；不要在 PowerShell
