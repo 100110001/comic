@@ -1,0 +1,340 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Choice, Panel } from "@/components/workbench";
+import { ENDPOINTS } from "@/lib/endpoints";
+import { bytes } from "@/lib/monitor";
+
+interface RequestDraft {
+  url: string;
+  method: string;
+  body?: string;
+}
+interface Result {
+  status: string;
+  elapsed: number;
+  size?: number;
+  text: string;
+  failed: boolean;
+}
+const risks =
+  "此请求可能修改数据或触发操作。阅读进度会覆盖原位置；打开目录会在后端电脑打开文件夹；超分推理可能占用 GPU；清空超分缓存会停止任务、清空队列并删除缓存文件。";
+
+export function ApiDebugPage() {
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<number | null>(0);
+  const [url, setUrl] = useState(location.origin + ENDPOINTS[0].url);
+  const [method, setMethod] = useState("GET");
+  const [body, setBody] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<RequestDraft | null>(null);
+  const [result, setResult] = useState<Result | null>(null);
+  const [copy, setCopy] = useState("");
+  const active = useRef<AbortController | null>(null);
+  const sendButton = useRef<HTMLButtonElement>(null);
+  useEffect(
+    () => () => {
+      active.current?.abort("unmount");
+      active.current = null;
+    },
+    [],
+  );
+  const hint =
+    selected === null
+      ? "默认连接当前后端，支持完整 URL 或相对路径；请核对地址与请求体。"
+      : (ENDPOINTS[selected].hint ?? "示例 ID 请替换为真实值；选择接口只填表，不会发送。");
+  const locked = busy || pending !== null;
+  async function send(draft: RequestDraft) {
+    if (active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setBusy(true);
+    setPending(null);
+    setResult(null);
+    setCopy("");
+    setError("");
+    const started = performance.now();
+    const timer = setTimeout(() => controller.abort("timeout"), 30000);
+    let status = "请求失败",
+      size: number | undefined;
+    try {
+      const response = await fetch(draft.url, {
+        method: draft.method,
+        body: draft.body,
+        headers: draft.body === undefined ? undefined : { "Content-Type": "application/json" },
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      status = `${response.status} ${response.statusText}`.trim();
+      const blob = await response.blob();
+      size = blob.size;
+      const type = (response.headers.get("Content-Type") ?? "").toLowerCase();
+      let text: string;
+      if (type.startsWith("image/") || type.includes("application/octet-stream"))
+        text = `二进制响应 · ${type}\n大小：${bytes(size)}`;
+      else {
+        text = await blob.text();
+        try {
+          text = JSON.stringify(JSON.parse(text), null, 2);
+        } catch {
+          /* 非 JSON 正文原样以文本展示。 */
+        }
+      }
+      if (controller.signal.aborted) throw Error("已取消");
+      setResult({ status, elapsed: performance.now() - started, size, text, failed: !response.ok });
+    } catch {
+      if (controller.signal.reason !== "unmount") {
+        const message =
+          controller.signal.reason === "timeout"
+            ? "请求超过 30 秒（包括读取正文），已停止等待。"
+            : controller.signal.aborted
+              ? "已取消等待；后端已接受的操作可能仍会执行。"
+              : "无法获取响应，请检查地址、后端连接和跨域设置。";
+        setResult({
+          status:
+            status === "请求失败"
+              ? controller.signal.reason === "timeout"
+                ? "请求超时"
+                : controller.signal.aborted
+                  ? "已取消"
+                  : status
+              : status,
+          elapsed: performance.now() - started,
+          size,
+          text: message,
+          failed: true,
+        });
+      }
+    } finally {
+      clearTimeout(timer);
+      if (active.current === controller) {
+        active.current = null;
+        setBusy(false);
+      }
+    }
+  }
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (locked || active.current) return;
+    let serialized: string | undefined;
+    if (method !== "GET" && body.trim()) {
+      try {
+        serialized = JSON.stringify(JSON.parse(body));
+      } catch {
+        setError("JSON 格式不正确，请检查引号、逗号和括号；请求尚未发送。");
+        return;
+      }
+    }
+    try {
+      const parsed = new URL(url.trim(), location.origin);
+      if (!["http:", "https:"].includes(parsed.protocol)) throw Error();
+    } catch {
+      setError("请输入有效的 HTTP 或 HTTPS 地址。");
+      return;
+    }
+    const draft = { url: url.trim(), method, body: serialized };
+    setError("");
+    if (method === "GET") void send(draft);
+    else setPending(draft);
+  }
+  const filtered = ENDPOINTS.map((entry, index) => ({ entry, index })).filter(({ entry }) =>
+    `${entry.label} ${entry.url} ${entry.method}`
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  );
+  return (
+    <div className="debug-grid">
+      <Panel title="接口目录" note="选择接口仅填入配置，发送由你显式触发。">
+        <Input
+          aria-label="搜索接口"
+          placeholder="搜索名称、路径或方法"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          disabled={locked}
+        />
+        <div className="endpoint-list">
+          {filtered.length ? (
+            filtered.map(({ entry, index }) => (
+              <Button
+                key={index}
+                variant={selected === index ? "secondary" : "ghost"}
+                className="endpoint-button"
+                disabled={locked}
+                aria-pressed={selected === index}
+                onClick={() => {
+                  setSelected(index);
+                  setUrl(location.origin + entry.url);
+                  setMethod(entry.method);
+                  setBody(entry.body ? JSON.stringify(entry.body, null, 2) : "");
+                  setError("");
+                }}
+              >
+                <Badge variant="outline" className="text-sm shrink-0">
+                  {entry.method}
+                </Badge>
+                <span className="min-w-0">
+                  <strong className="block">{entry.label}</strong>
+                  <code className="block break-all text-sm font-normal text-muted-foreground">
+                    {entry.url}
+                  </code>
+                </span>
+              </Button>
+            ))
+          ) : (
+            <p className="empty">没有匹配的接口，试试其他关键词。</p>
+          )}
+        </div>
+      </Panel>
+      <div className="space-y-6 min-w-0">
+        <Panel title="请求配置">
+          <form onSubmit={submit} className="space-y-4">
+            <div className="flex flex-wrap gap-3">
+              <Choice
+                label="请求方法"
+                value={method}
+                onChange={(v) => {
+                  setMethod(v);
+                  setSelected(null);
+                  setError("");
+                }}
+                options={{ GET: "GET", POST: "POST", PUT: "PUT", DELETE: "DELETE" }}
+                disabled={locked}
+              />
+              <div className="flex-1 min-w-[180px]">
+                <Input
+                  aria-label="请求地址"
+                  required
+                  value={url}
+                  disabled={locked}
+                  onChange={(e) => {
+                    setUrl(e.target.value);
+                    setSelected(null);
+                  }}
+                />
+              </div>
+            </div>
+            <p className="muted">{hint}</p>
+            {method !== "GET" && (
+              <div className="space-y-2">
+                <Label htmlFor="request-body">JSON 请求体</Label>
+                <Textarea
+                  id="request-body"
+                  className="min-h-44 font-mono"
+                  value={body}
+                  disabled={locked}
+                  onChange={(e) => setBody(e.target.value)}
+                  spellCheck={false}
+                />
+              </div>
+            )}
+            <output className="block text-sm text-destructive">{error}</output>
+            <div className="flex flex-wrap gap-3">
+              <Button
+                ref={sendButton}
+                type="submit"
+                disabled={locked}
+                variant={method === "DELETE" ? "destructive" : "default"}
+              >
+                {busy ? "请求中…" : method === "DELETE" ? "发送删除请求" : "发送请求"}
+              </Button>
+              {busy && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => active.current?.abort("cancel")}
+                >
+                  取消等待
+                </Button>
+              )}
+            </div>
+          </form>
+        </Panel>
+        <Panel
+          title="响应结果"
+          note="耗时包括正文读取，大小按实际响应字节计算；内容仅作为文本展示。"
+        >
+          <div className="flex flex-wrap items-center gap-4 mb-4">
+            <Badge className="text-sm" variant={result?.failed ? "destructive" : "secondary"}>
+              {busy ? "请求中" : (result?.status ?? "尚未发送")}
+            </Badge>
+            <span className="text-sm">{result ? `${Math.round(result.elapsed)} ms` : "—"}</span>
+            <span className="text-sm">{result?.size === undefined ? "—" : bytes(result.size)}</span>
+            <Button
+              variant="outline"
+              disabled={busy || !result?.text}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(result?.text ?? "");
+                  setCopy("已复制");
+                } catch {
+                  setCopy("复制不可用，请选中响应内容复制。");
+                }
+              }}
+            >
+              复制响应
+            </Button>
+            <output className="muted">{copy}</output>
+          </div>
+          <Textarea
+            readOnly
+            className="response-body min-h-64"
+            aria-label="响应正文"
+            value={
+              busy
+                ? "正在等待后端响应…"
+                : result
+                  ? result.text || "响应内容为空。"
+                  : "选择接口并发送后，在此查看结果。"
+            }
+          />
+        </Panel>
+      </div>
+      <Dialog
+        open={pending !== null}
+        onOpenChange={(open) => {
+          if (!open) setPending(null);
+        }}
+      >
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            sendButton.current?.focus();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>确认发送 {pending?.method} 请求？</DialogTitle>
+            <DialogDescription className="break-all">{pending?.url}</DialogDescription>
+          </DialogHeader>
+          <p className="text-sm">{hint}</p>
+          <p className="text-sm text-muted-foreground">{risks}</p>
+          {pending?.body && <pre className="response-body max-h-48">{pending.body}</pre>}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPending(null)}>
+              取消
+            </Button>
+            <Button
+              variant={pending?.method === "DELETE" ? "destructive" : "default"}
+              onClick={() => {
+                if (pending) void send(pending);
+              }}
+            >
+              确认发送
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

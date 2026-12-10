@@ -28,7 +28,7 @@ origin: specs/changes/2026-12-10-admin-web-migration/define.md
 - 对应 R1、R5；共用布局、格式化、轮询、表格和筛选组件，保留统计语义及旧快照兼容。
 - 验证：首次失败不显示零、恢复立即刷新、分类只影响路由汇总而明细筛选独立、SQL 观测兼容；运行全套门禁。
 
-### U2. 超分监视与 API 调试
+### U2. 已完成：超分监视与 API 调试（本地提交）
 
 - 依赖：U1。
 - 文件：web/src/pages、web/src/lib、web/src/components。

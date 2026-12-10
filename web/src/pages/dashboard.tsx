@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -191,9 +192,9 @@ function Overview({
             <TableRow key={r.key}>
               <TableCell>{r.type}</TableCell>
               <TableCell>
-                <a className="text-primary break-all" href={r.href}>
+                <Link className="text-primary break-all" to={r.href}>
                   {r.name}
-                </a>
+                </Link>
               </TableCell>
               <TableCell className="whitespace-normal">{r.result}</TableCell>
               <TableCell>{clock(r.at)}</TableCell>

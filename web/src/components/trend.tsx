@@ -31,10 +31,10 @@ export function Trend({
   const max = Math.max(1, ...buckets.map((b) => b.count));
   const maxMs = Math.max(1, ...buckets.map((b) => (b.count ? b.elapsed / b.count : 0)));
   const colors = {
-    api: "#91b2ee",
-    image: "#c5ccd9",
-    upscale: "#b4a3d3",
-    count: "#91b2ee",
+    api: "var(--primary)",
+    image: "var(--muted-foreground)",
+    upscale: "var(--ring)",
+    count: "var(--primary)",
   };
   return (
     <>
@@ -90,7 +90,7 @@ export function Trend({
                       cx={x + 12}
                       cy={175 - (b.elapsed / b.count / maxMs) * 144}
                       r="4"
-                      fill="#e9eaee"
+                      fill="var(--foreground)"
                     >
                       <title>{ms(b.elapsed / b.count)}</title>
                     </circle>
@@ -100,7 +100,7 @@ export function Trend({
                         x2={x + 12}
                         y1={175 - (buckets[i - 1].elapsed / buckets[i - 1].count / maxMs) * 144}
                         y2={175 - (b.elapsed / b.count / maxMs) * 144}
-                        stroke="#e9eaee"
+                        stroke="var(--foreground)"
                       />
                     )}
                   </>
@@ -124,7 +124,7 @@ export function Trend({
                   ● {name}
                 </span>
               ))
-          : "蓝柱：请求数（左轴） · 白线：平均耗时 ms（右轴）"}{" "}
+          : "柱形：请求数（左轴） · 折线：平均耗时 ms（右轴）"}{" "}
         · 基于保留明细，较早时间桶可能不完整。
       </p>
     </>

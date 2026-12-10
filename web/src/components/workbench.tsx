@@ -1,4 +1,7 @@
-import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { useId, type ReactNode } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -61,9 +64,9 @@ export function Metric({
     </Card>
   );
   return href ? (
-    <a href={href} className="rounded-xl">
+    <Link to={href} className="rounded-xl">
       {content}
-    </a>
+    </Link>
   ) : (
     content
   );
@@ -145,6 +148,7 @@ export function PollBar({
   };
   seconds: number;
 }) {
+  const id = useId();
   return (
     <div className="poll-bar">
       <output className={poll.error ? "text-destructive" : "muted"}>
@@ -155,14 +159,14 @@ export function PollBar({
             : "正在获取数据…"}
       </output>
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+        <Label htmlFor={id} className="flex items-center gap-2 text-sm">
+          <Checkbox
+            id={id}
             checked={poll.automatic}
-            onChange={(e) => poll.toggle(e.target.checked)}
+            onCheckedChange={(value) => poll.toggle(value === true)}
           />
           每 {seconds} 秒自动刷新
-        </label>
+        </Label>
         <Button variant="outline" disabled={poll.busy} onClick={() => void poll.refresh()}>
           {poll.busy ? "刷新中…" : "立即刷新"}
         </Button>
@@ -185,9 +189,9 @@ export function DetailRow({
     <div className="detail-row">
       <div className="flex flex-wrap justify-between gap-2">
         {href ? (
-          <a className="text-primary underline-offset-4 hover:underline" href={href}>
+          <Link className="text-primary underline-offset-4 hover:underline" to={href}>
             {label} ↗
-          </a>
+          </Link>
         ) : (
           <span>{label}</span>
         )}
