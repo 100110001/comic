@@ -1,4 +1,5 @@
 import Redis from "ioredis";
+import { randomUUID } from "node:crypto";
 import { config } from "../config";
 
 export const redis = new Redis({
@@ -28,15 +29,33 @@ function dataKey(generation: string, key: string): string {
   return `${CACHE_PREFIX}${generation}:${key}`;
 }
 
+async function cacheVersions(keys: string[]): Promise<string[]> {
+  let versions = await redis.mget(...keys);
+  if (versions.some((version) => version === null)) {
+    await Promise.all(
+      keys.map((key, index) =>
+        versions[index] === null
+          ? redis.set(key, randomUUID(), "NX")
+          : undefined,
+      ),
+    );
+    // 使用并发初始化或失效的胜者，不假定本次 NX 成功。
+    versions = await redis.mget(...keys);
+  }
+  if (versions.some((version) => version === null))
+    throw new Error("缓存版本不可用");
+  return versions as string[];
+}
+
 export async function cacheGet<T>(key: string): Promise<CacheEntry<T>> {
   if (projectCacheDisabled) return { value: null, generation: null };
   try {
-    const generation = (await redis.get(CACHE_GENERATION_KEY)) ?? "0";
-    const val = await redis.get(dataKey(generation, key));
+    const [generation] = await cacheVersions([CACHE_GENERATION_KEY]);
+    const val = await redis.get(dataKey(generation!, key));
     if (projectCacheDisabled) return { value: null, generation: null };
     return {
       value: val ? (JSON.parse(val) as T) : null,
-      generation,
+      generation: generation!,
     };
   } catch {
     return { value: null, generation: null };
@@ -58,9 +77,11 @@ export async function cacheSet(
   }
 }
 
-export async function invalidateProjectCache(): Promise<number> {
+export async function invalidateProjectCache(): Promise<string> {
   try {
-    return await redis.incr(CACHE_GENERATION_KEY);
+    const generation = randomUUID();
+    await redis.set(CACHE_GENERATION_KEY, generation);
+    return generation;
   } catch (error) {
     // 连接可读也不能证明整体失效成功；本实例直到重启都不能重用旧数据。
     projectCacheDisabled = true;
@@ -91,13 +112,11 @@ export async function apiCacheGet<T>(
   if (projectCacheDisabled || apiCacheDisabled)
     return { value: null, generation: null };
   try {
-    const versions = await redis.mget(
+    const versions = await cacheVersions([
       CACHE_GENERATION_KEY,
       ...groups.map(revisionKey),
-    );
-    const generation = JSON.stringify(
-      versions.map((version) => version ?? "0"),
-    );
+    ]);
+    const generation = JSON.stringify(versions);
     const value = await redis.get(dataKey(generation, key));
     // 失效失败可能发生在上述读取期间，不能再返回旧缓存。
     if (projectCacheDisabled || apiCacheDisabled)
@@ -110,7 +129,9 @@ export async function apiCacheGet<T>(
 
 export async function invalidateApiCache(groups: string[]): Promise<void> {
   try {
-    await Promise.all(groups.map((group) => redis.incr(revisionKey(group))));
+    await Promise.all(
+      groups.map((group) => redis.set(revisionKey(group), randomUUID())),
+    );
   } catch {
     // 业务修改已经提交，禁止该进程在 Redis 恢复后继续读取旧缓存。
     apiCacheDisabled = true;
