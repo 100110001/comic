@@ -4,21 +4,15 @@ import path from "node:path";
 import {
   maintenanceMessage,
   type MaintenanceInput,
+  type WorkerMaintenanceInput,
 } from "../utils/maintenance-input";
 import { ServiceError } from "./service-error";
+import { beginMaintenanceCache, disableProjectCache } from "../db/redis";
 
-interface Job {
-  id: string;
-  operation: MaintenanceInput["operation"];
-  status: "running" | "succeeded" | "failed" | "interrupted";
-  startedAt: string;
-  completedAt?: string;
-  result?: Record<string, unknown>;
-  message?: string;
-  terminationPending?: boolean;
-}
+import type { MaintenanceJob as Job } from "../contracts/maintenance";
 const jobs = new Map<string, Job>();
 let active: ChildProcess | undefined;
+let activeDone: Promise<void> | undefined;
 let terminateActive: (() => void) | undefined;
 let stopping = false;
 
@@ -42,13 +36,42 @@ export function startMaintenance(input: MaintenanceInput) {
   if (stopping || active)
     throw new ServiceError(
       "conflict",
-      "已有预览任务运行或服务正在停止，请稍后再试",
+      "已有维护任务运行、正在收尾或服务正在停止，请稍后再试",
     );
+  let workerInput: WorkerMaintenanceInput;
+  if (input.operation === "sync") {
+    const preview = jobs.get(input.previewId);
+    if (
+      !preview ||
+      preview.operation !== "preview-missing" ||
+      preview.status !== "succeeded"
+    )
+      throw new ServiceError(
+        "conflict",
+        "请先完成本服务实例的缺失预览，再确认同步",
+      );
+    const guard = preview.result?.missingGuard as
+      { blocked?: boolean } | undefined;
+    const confirmation = preview.result?.confirmation;
+    if (
+      guard?.blocked !== false ||
+      typeof confirmation !== "string" ||
+      !/^[a-f0-9]{64}$/.test(confirmation)
+    )
+      throw new ServiceError(
+        "conflict",
+        "缺失预览超过数量保护或结果无效，不能执行同步",
+      );
+    workerInput = { operation: "sync", confirmation };
+  } else workerInput = { operation: input.operation };
+  const writes =
+    input.operation === "sync" || input.operation === "fix-chapter-order";
   const job: Job = {
     id: randomUUID(),
     operation: input.operation,
     status: "running",
     startedAt: new Date().toISOString(),
+    stage: "starting",
   };
   const source = __filename.endsWith(".ts");
   const worker = path.join(
@@ -72,17 +95,29 @@ export function startMaintenance(input: MaintenanceInput) {
     },
   });
   active = child;
+  // worker必须收到IPC才执行；先暂停主进程缓存，再发送写操作。
+  const finishCache = writes ? beginMaintenanceCache() : undefined;
+  if (writes) job.mainCache = "paused";
+  let resolveDone!: () => void;
+  const done = new Promise<void>((resolve) => {
+    resolveDone = resolve;
+  });
+  activeDone = done;
   jobs.set(job.id, job);
   while (jobs.size > 20) jobs.delete(jobs.keys().next().value!);
   let result: Record<string, unknown> | undefined;
   let failed = false;
   let interrupted = false;
+  let closed = false;
+  let resultOk = false;
   const interrupt = () => {
+    if (closed) return;
     failed = true;
     interrupted = true;
     job.status = "interrupted";
     job.terminationPending = true;
-    job.message = "已请求终止预览，尚未确认进程退出；暂不能启动新任务";
+    job.message =
+      "已请求终止维护，尚未确认进程退出；暂不能启动新任务，已提交更新不会自动回滚";
     try {
       child.kill("SIGKILL");
     } catch {
@@ -100,39 +135,68 @@ export function startMaintenance(input: MaintenanceInput) {
       Buffer.byteLength(JSON.stringify(message)) > 256 * 1024 + 1024
     )
       return interrupt();
-    if (parsed.data.type === "result") result = parsed.data.data;
-    else {
+    if (parsed.data.type === "progress") job.stage = parsed.data.stage;
+    else if (parsed.data.type === "result") {
+      result = parsed.data.data;
+      resultOk = parsed.data.ok;
+    } else {
       failed = true;
       job.message = parsed.data.message;
     }
   });
   child.on("error", () => {
     failed = true;
-    job.message = "预览进程启动或通信失败";
+    job.message = "维护进程启动或通信失败";
   });
   child.once("close", (code) => {
+    closed = true;
     clearTimeout(deadline);
-    if (active === child) {
-      active = undefined;
-      terminateActive = undefined;
-    }
-    job.completedAt = new Date().toISOString();
     delete job.terminationPending;
-    if (interrupted) {
-      job.status = "interrupted";
-      job.message =
-        "预览已中断或超过30分钟，进程已退出；请检查服务与目录后重新预览";
-    } else if (!failed && code === 0 && result) {
-      job.status = "succeeded";
-      job.result = result;
-    } else {
-      job.status = result || failed ? "failed" : "interrupted";
-      job.message ??= "预览进程未返回完整结果，请重新预览";
+    const workerStage = job.stage;
+    if (writes) {
+      job.status = "finalizing";
+      job.stage = "main-cache";
     }
+    // 失败或被杀也可能已有提交；close后的缓存收尾仍占用同一槽位。
+    void (async () => {
+      try {
+        if (finishCache) job.mainCache = await finishCache();
+      } catch {
+        disableProjectCache();
+        job.mainCache = "disabled";
+      } finally {
+        job.stage = workerStage;
+        if (result) job.result = result;
+        if (interrupted) {
+          job.status = "interrupted";
+          job.message =
+            "维护已中断，进程已退出；可能已有部分更新，请核对后再执行";
+        } else if (!failed && code === 0 && result && resultOk)
+          job.status = "succeeded";
+        else {
+          job.status = result || failed ? "failed" : "interrupted";
+          job.message ??=
+            typeof result?.message === "string"
+              ? result.message
+              : "维护未成功完成，可能已有部分更新，请核对结果";
+        }
+        job.completedAt = new Date().toISOString();
+        if (active === child) {
+          active = undefined;
+          activeDone = undefined;
+          terminateActive = undefined;
+        }
+        resolveDone();
+      }
+    })();
   });
-  child.send(input, (error) => {
-    if (error) interrupt();
-  });
+  try {
+    child.send(workerInput, (error) => {
+      if (error) interrupt();
+    });
+  } catch {
+    interrupt();
+  }
   return structuredClone(job);
 }
 
@@ -142,17 +206,21 @@ export function forceStopMaintenance() {
 }
 export async function stopMaintenance() {
   stopping = true;
-  const child = active;
-  if (!child) return;
-  await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(
-      () => reject(new Error("预览进程未确认退出")),
-      3000,
-    );
-    child.once("close", () => {
-      clearTimeout(timer);
-      resolve();
-    });
-    forceStopMaintenance();
-  });
+  const done = activeDone;
+  if (!done) return;
+  forceStopMaintenance();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      done,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("维护进程或缓存收尾未确认完成")),
+          5000,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

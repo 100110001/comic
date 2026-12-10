@@ -8,7 +8,7 @@ export const routes = [
   {
     path: "/maintenance.html",
     title: "书库维护",
-    description: "预览缺失漫画与目录整理建议",
+    description: "缺失预览、同步与章节排序修复",
     icon: BookOpen,
     element: <MaintenancePage />,
   },

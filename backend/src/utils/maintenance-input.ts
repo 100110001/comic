@@ -1,23 +1,66 @@
 import { z } from "zod";
 
-export const maintenanceInput = z
-  .object({
-    operation: z.enum(["preview-missing", "preview-organize"]),
-  })
+const preview = z
+  .object({ operation: z.enum(["preview-missing", "preview-organize"]) })
   .strict();
+export const maintenanceInput = z.discriminatedUnion("operation", [
+  preview,
+  z
+    .object({
+      operation: z.literal("sync"),
+      previewId: z.uuid(),
+      confirmed: z.literal(true),
+    })
+    .strict(),
+  z
+    .object({
+      operation: z.literal("fix-chapter-order"),
+      confirmed: z.literal(true),
+    })
+    .strict(),
+]);
 export type MaintenanceInput = z.infer<typeof maintenanceInput>;
+export const workerMaintenanceInput = z.discriminatedUnion("operation", [
+  preview,
+  z
+    .object({
+      operation: z.literal("sync"),
+      confirmation: z.string().regex(/^[a-f0-9]{64}$/),
+    })
+    .strict(),
+  z.object({ operation: z.literal("fix-chapter-order") }).strict(),
+]);
+export type WorkerMaintenanceInput = z.infer<typeof workerMaintenanceInput>;
+export const maintenanceStage = z.enum([
+  "validate",
+  "connect",
+  "lock",
+  "scan",
+  "missing-check",
+  "import",
+  "mark-missing",
+  "save",
+  "cache",
+  "close",
+  "repair",
+]);
 
 export const maintenanceMessage = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("progress"), stage: maintenanceStage }).strict(),
   z
     .object({
       type: z.literal("result"),
+      ok: z.boolean(),
       data: z.record(z.string(), z.unknown()),
     })
     .strict(),
   z
     .object({
       type: z.literal("failed"),
-      message: z.literal("预览失败，请检查维护锁、数据库连接及漫画库目录"),
+      message: z.enum([
+        "预览失败，请检查维护锁、数据库连接及漫画库目录",
+        "维护任务失败，可能已有部分更新，请检查任务阶段、数据库及日志",
+      ]),
     })
     .strict(),
 ]);

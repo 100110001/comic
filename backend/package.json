@@ -9,7 +9,7 @@
     "build": "tsc",
     "build:admin": "pnpm --dir ../web run build && npm run build",
     "start": "node dist/server.js",
-    "lint": "prettier --check \"src/**/*.ts\" && eslint src --max-warnings=0 && tsc --noEmit",
+    "lint": "prettier --check \"src/**/*.ts\" && eslint src --max-warnings=0 && tsc --noEmit && npm run types:web:check",
     "fix": "eslint src --fix --max-warnings=0 && prettier --write \"src/**/*.ts\"",
     "test": "npm run build && node --test tests/*.test.cjs",
     "setup": "npm run db:init && npm run comics:sync",
@@ -19,7 +19,9 @@
     "comics:preview-missing": "ts-node src/scripts/preview-missing.ts",
     "comics:organize": "ts-node src/scripts/organize.ts",
     "comics:fix-chapter-order": "ts-node src/scripts/fix-chapter-order.ts",
-    "cache:clear": "ts-node src/scripts/clear-cache.ts"
+    "cache:clear": "ts-node src/scripts/clear-cache.ts",
+    "types:web": "ts-node src/scripts/generate-web-types.ts",
+    "types:web:check": "ts-node src/scripts/generate-web-types.ts --check"
   },
   "keywords": [],
   "author": "",

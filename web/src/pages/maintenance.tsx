@@ -5,6 +5,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import type { MaintenanceInput, MaintenanceJob as Job } from "../../types";
+import {
   Table,
   TableBody,
   TableCell,
@@ -13,18 +22,35 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-type Operation = "preview-missing" | "preview-organize";
-interface Job {
-  id: string;
-  operation: Operation;
-  status: "running" | "succeeded" | "failed" | "interrupted";
-  startedAt: string;
-  message?: string;
-  result?: Record<string, unknown>;
-  terminationPending?: boolean;
-}
-const labels = { "preview-missing": "缺失预览", "preview-organize": "整理预览" };
-const states = { running: "执行中", succeeded: "已完成", failed: "失败", interrupted: "已中断" };
+type WriteInput = Extract<MaintenanceInput, { confirmed: true }>;
+const labels = {
+  "preview-missing": "缺失预览",
+  "preview-organize": "整理预览",
+  sync: "同步漫画",
+  "fix-chapter-order": "章节排序修复",
+};
+const states = {
+  running: "执行中",
+  finalizing: "缓存收尾中",
+  succeeded: "已完成",
+  failed: "失败",
+  interrupted: "已中断",
+};
+const stages: Record<string, string> = {
+  starting: "启动",
+  validate: "参数校验",
+  connect: "连接数据库",
+  lock: "获取维护锁",
+  scan: "扫描",
+  "missing-check": "复核缺失候选",
+  import: "导入",
+  "mark-missing": "标记缺失",
+  save: "保存",
+  cache: "子进程缓存处理",
+  close: "关闭连接",
+  repair: "修复排序",
+  "main-cache": "主服务缓存收尾",
+};
 const endpoint = "/api/admin/maintenance/jobs";
 
 function isJob(value: unknown): value is Job {
@@ -38,7 +64,12 @@ function isJob(value: unknown): value is Job {
   );
 }
 
-async function request(url: string, token: string, signal: AbortSignal, operation?: Operation) {
+async function request(
+  url: string,
+  token: string,
+  signal: AbortSignal,
+  operation?: MaintenanceInput,
+) {
   const response = await fetch(url, {
     method: operation ? "POST" : "GET",
     cache: "no-store",
@@ -47,7 +78,7 @@ async function request(url: string, token: string, signal: AbortSignal, operatio
       Authorization: `Bearer ${token}`,
       ...(operation ? { "Content-Type": "application/json" } : {}),
     },
-    ...(operation ? { body: JSON.stringify({ operation }) } : {}),
+    ...(operation ? { body: JSON.stringify(operation) } : {}),
   });
   const body = await response.json();
   if (!response.ok || body.code !== 0)
@@ -67,7 +98,10 @@ export function MaintenancePage() {
   const [connectionError, setConnectionError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [updated, setUpdated] = useState("");
-  const active = jobs.some((job) => job.status === "running" || job.terminationPending);
+  const [confirmation, setConfirmation] = useState<WriteInput | null>(null);
+  const active = jobs.some(
+    (job) => job.status === "running" || job.status === "finalizing" || job.terminationPending,
+  );
   const selectedJob = jobs.find((job) => job.id === selected);
 
   useEffect(() => {
@@ -108,7 +142,13 @@ export function MaintenancePage() {
   }, [token]);
 
   useEffect(() => {
-    if (!selected || !token || selectedJob?.status === "running") return;
+    if (
+      !selected ||
+      !token ||
+      selectedJob?.status === "running" ||
+      selectedJob?.status === "finalizing"
+    )
+      return;
     let disposed = false;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort("timeout"), 10000);
@@ -138,7 +178,7 @@ export function MaintenancePage() {
     };
   }, [selected, selectedJob?.status, selectedJob?.terminationPending, token, detailAttempt]);
 
-  async function submit(operation: Operation) {
+  async function submit(operation: MaintenanceInput) {
     if (submitting || active) return;
     setSubmitting(true);
     setError("");
@@ -165,7 +205,7 @@ export function MaintenancePage() {
     <div className="space-y-6">
       <Panel
         title="维护连接"
-        note="仅预览，不移动文件或修改数据库。凭据只保存在当前页面内存中，离开页面需重新输入。"
+        note="同步和排序修复会更新数据库，执行前需确认。凭据只保存在当前页面内存中，离开页面需重新输入。"
       >
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-64 flex-1 space-y-2">
@@ -191,6 +231,7 @@ export function MaintenancePage() {
                 setDetail(null);
                 setSelected("");
                 setUpdated("");
+                setConfirmation(null);
               }}
             >
               断开
@@ -217,21 +258,30 @@ export function MaintenancePage() {
         <div className="flex flex-wrap gap-3">
           <Button
             disabled={!token || !updated || submitting || active}
-            onClick={() => void submit("preview-missing")}
+            onClick={() => void submit({ operation: "preview-missing" })}
           >
             预览缺失漫画
           </Button>
           <Button
             variant="outline"
             disabled={!token || !updated || submitting || active}
-            onClick={() => void submit("preview-organize")}
+            onClick={() => void submit({ operation: "preview-organize" })}
           >
             预览目录整理
           </Button>
         </div>
         <p className="muted mt-3">
-          同步、章节排序修复及实际整理尚未开放。缺失确认码不能绕过10本或20%的数量保护。
+          同步需先完成缺失预览，再从结果中确认。确认不能绕过10本或20%的数量保护。目录整理仍只提供预览。
         </p>
+      </Panel>
+      <Panel title="章节排序修复" note="按现有规则重算章节顺序，更新数据库；不移动原文件。">
+        <Button
+          variant="outline"
+          disabled={!token || !updated || submitting || active}
+          onClick={() => setConfirmation({ operation: "fix-chapter-order", confirmed: true })}
+        >
+          修复章节排序
+        </Button>
       </Panel>
       <Panel
         title="任务记录"
@@ -253,6 +303,7 @@ export function MaintenancePage() {
                 <TableCell>{new Date(job.startedAt).toLocaleString()}</TableCell>
                 <TableCell>
                   <Badge variant="secondary">{states[job.status]}</Badge>
+                  {job.stage && <span className="ml-2">{stages[job.stage] ?? job.stage}</span>}
                 </TableCell>
                 <TableCell>
                   <Button
@@ -297,11 +348,28 @@ export function MaintenancePage() {
           )}
           {selectedJob?.terminationPending && (
             <p role="alert" className="mt-3">
-              已请求终止，尚未确认预览进程退出；暂不能启动新任务。
+              已请求终止，尚未确认维护进程退出；暂不能启动新任务。
             </p>
           )}
           {selectedJob?.status === "running" && (
-            <p className="mt-3">正在扫描并生成预览，请稍候。</p>
+            <p className="mt-3">
+              正在执行：{stages[selectedJob.stage ?? "starting"] ?? "处理中"}。
+            </p>
+          )}
+          {selectedJob?.status === "finalizing" && (
+            <p className="mt-3">正在处理主服务缓存，完成前不能启动新任务。</p>
+          )}
+          {selectedJob?.mainCache && (
+            <p className="mt-3">
+              主服务缓存：
+              {
+                {
+                  paused: "维护期间暂停",
+                  invalidated: "已失效，可以重新读取",
+                  disabled: "已停用，读取绕过缓存；修复 Redis 后重启后端",
+                }[selectedJob.mainCache]
+              }
+            </p>
           )}
           {detail?.id === selected && detail?.message && (
             <p role="alert" className="mt-3">
@@ -309,14 +377,93 @@ export function MaintenancePage() {
             </p>
           )}
           {detail?.id === selected && detail?.result && <PreviewResult job={detail} />}
+          {detail?.id === selected &&
+            detail.operation === "preview-missing" &&
+            detail.status === "succeeded" && (
+              <Button
+                className="mt-4"
+                disabled={
+                  !token ||
+                  submitting ||
+                  active ||
+                  (detail.result?.missingGuard as { blocked?: boolean } | undefined)?.blocked !==
+                    false
+                }
+                onClick={() =>
+                  setConfirmation({ operation: "sync", previewId: detail.id, confirmed: true })
+                }
+              >
+                确认此预览并同步
+              </Button>
+            )}
         </Panel>
       )}
+      <Dialog
+        open={!!confirmation}
+        onOpenChange={(open) => {
+          if (!open) setConfirmation(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              确认{confirmation ? labels[confirmation.operation] : "维护操作"}
+            </DialogTitle>
+            <DialogDescription>
+              此操作会更新数据库。关闭页面不会取消任务，失败时已提交的更新不会自动回滚。
+            </DialogDescription>
+          </DialogHeader>
+          {confirmation?.operation === "sync" && (
+            <p className="break-all">
+              使用预览 {confirmation.previewId}
+              。执行前会重新核对候选；候选变化或超过数量保护时拒绝执行。
+            </p>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmation(null)}>
+              取消
+            </Button>
+            <Button
+              disabled={!token || submitting || active}
+              onClick={() => {
+                if (confirmation) {
+                  const input = confirmation;
+                  setConfirmation(null);
+                  void submit(input);
+                }
+              }}
+            >
+              确认执行
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
 function PreviewResult({ job }: { job: Job }) {
   const result = job.result!;
+  if (job.operation === "sync" || job.operation === "fix-chapter-order")
+    return (
+      <div className="mt-4 space-y-3">
+        <p>
+          数据库阶段：{String(result.database ?? "请结合任务状态与日志核对")}；子进程缓存：
+          {String(result.cache ?? "未报告")}。
+        </p>
+        {job.operation === "fix-chapter-order" ? (
+          <p>
+            修复漫画：{String(result.comicsFixed)}；修复章节：{String(result.chaptersFixed)}。
+          </p>
+        ) : (
+          <p>
+            同步状态：{String(result.status)}；最后阶段：
+            {stages[String(result.stage)] ?? String(result.stage)}。
+          </p>
+        )}
+        <p className="muted">任务失败不代表全部更新已回滚。主服务缓存状态单独显示。</p>
+      </div>
+    );
   const rows = (job.operation === "preview-missing" ? result.candidates : result.items) as
     | Record<string, unknown>[]
     | undefined;

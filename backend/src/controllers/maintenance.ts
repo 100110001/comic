@@ -19,7 +19,10 @@ function failure(res: Response, error: unknown) {
 export function createMaintenanceController(req: Request, res: Response) {
   const input = maintenanceInput.safeParse(req.body);
   if (!input.success)
-    return fail(res, "仅支持缺失预览和整理预览，不接受目录、命令或其他参数");
+    return fail(
+      res,
+      "维护参数无效：写操作必须明确确认，同步还需缺失预览编号；不接受目录或命令",
+    );
   try {
     const job = startMaintenance(input.data);
     res.status(202);

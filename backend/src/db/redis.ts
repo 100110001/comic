@@ -21,6 +21,9 @@ const CACHE_GENERATION_KEY = `${CACHE_PREFIX}generation`;
 let projectCacheDisabled = false;
 let maintenancePauses = 0;
 let cacheEpoch = 0;
+export function disableProjectCache() {
+  projectCacheDisabled = true;
+}
 
 /** fork成功后、发送写任务之前调用；只在worker确认退出后结束本次租约。 */
 export function beginMaintenanceCache() {
