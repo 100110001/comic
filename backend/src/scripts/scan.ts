@@ -195,7 +195,9 @@ if (require.main === module) {
     process.exitCode = 1;
     logFailure("maintenance.scan", err);
     try {
-      console.error("扫描失败，请核对漫画库目录、访问权限及快照写入空间");
+      console.error(
+        "扫描失败，请核对漫画库目录、访问权限、快照写入空间及本地维护锁；详见 docs/commands.md",
+      );
     } catch {
       // 日志输出失败不能改变失败退出状态。
     }

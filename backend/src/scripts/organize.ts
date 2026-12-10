@@ -184,7 +184,9 @@ if (require.main === module) {
     process.exitCode = 1;
     logFailure("maintenance.organize", err);
     try {
-      console.error("整理失败，请核对参数、目录权限及冲突；详见安全错误日志");
+      console.error(
+        "整理失败，请核对参数、目录权限、冲突及本地维护锁；详见安全错误日志与 docs/commands.md",
+      );
     } catch {
       // 输出故障不能改变失败状态或阻止日志收尾。
     }

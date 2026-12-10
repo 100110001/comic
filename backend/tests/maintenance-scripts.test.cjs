@@ -45,9 +45,10 @@ test("同名冲突不覆盖，保留 original；已有子目录不归章", (t) =
 
 test("明确指定漫画目录不依赖 COMIC_ROOT，拒绝混用目标和未知参数", (t) => {
   const root = fixture(t);
+  const lockRoot = fixture(t);
   fs.writeFileSync(path.join(root, "001.jpg"), "image");
   const run = (args) => spawnSync(process.execPath, [path.join(__dirname, "../dist/scripts/organize.js"), ...args], {
-    env: { ...process.env, COMIC_ROOT: path.join(root, "missing") }, encoding: "utf8",
+    env: { ...process.env, COMIC_ROOT: path.join(root, "missing"), COMIC_MAINTENANCE_LOCK_DIR: lockRoot }, encoding: "utf8",
   });
   assert.equal(run(["--comic", root, "--dry-run"]).status, 0);
   assert.equal(run(["--comic", root, "--root", root]).status, 1);
