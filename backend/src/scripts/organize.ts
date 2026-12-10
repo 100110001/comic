@@ -17,7 +17,19 @@ function directory(target: string): string {
   return fs.realpathSync(resolved);
 }
 
-export function organizeComic(target: string, dryRun: boolean): number {
+export interface OrganizeEvent {
+  action:
+    "move" | "remove-empty-directory" | "group-images" | "conflict" | "skip";
+  source: string;
+  target?: string;
+  count?: number;
+}
+
+export function organizeComic(
+  target: string,
+  dryRun: boolean,
+  report?: (event: OrganizeEvent) => void,
+): number {
   const comic = directory(target);
   const entries = new Map(
     fs
@@ -44,11 +56,20 @@ export function organizeComic(target: string, dryRun: boolean): number {
           `冲突，保留原文件: ${path.join(originalPath, entry.name)}`,
         );
         conflicts++;
+        report?.({
+          action: "conflict",
+          source: path.join(originalPath, entry.name),
+        });
         continue;
       }
       console.log(
         `${dryRun ? "[预览] " : ""}上移: ${path.join(originalPath, entry.name)} → ${path.join(comic, entry.name)}`,
       );
+      report?.({
+        action: "move",
+        source: path.join(originalPath, entry.name),
+        target: path.join(comic, entry.name),
+      });
       if (!dryRun)
         fs.renameSync(
           path.join(originalPath, entry.name),
@@ -58,6 +79,7 @@ export function organizeComic(target: string, dryRun: boolean): number {
     }
     if (conflicts === 0) {
       console.log(`${dryRun ? "[预览] " : ""}删除空目录: ${originalPath}`);
+      report?.({ action: "remove-empty-directory", source: originalPath });
       if (!dryRun) fs.rmdirSync(originalPath);
       entries.delete("original");
     }
@@ -71,6 +93,7 @@ export function organizeComic(target: string, dryRun: boolean): number {
       entries.has(CHAPTER)
     ) {
       console.log(`已有章节或同名目标，跳过根目录图片: ${comic}`);
+      report?.({ action: "skip", source: comic });
     } else {
       const chapter = path.join(comic, CHAPTER);
       console.log(
@@ -84,6 +107,12 @@ export function organizeComic(target: string, dryRun: boolean): number {
             path.join(chapter, image.name),
           );
       }
+      report?.({
+        action: "group-images",
+        source: comic,
+        target: chapter,
+        count: images.length,
+      });
     }
   }
   return conflicts;

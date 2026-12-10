@@ -1,6 +1,7 @@
 import { localLog } from "./local-log";
 
 type Operation =
+  | "maintenance.preview"
   | "maintenance.scan"
   | "maintenance.stop"
   | "maintenance.fix-chapter-order"

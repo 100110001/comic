@@ -16,12 +16,7 @@ import {
 
 import { createMissingConfirmation } from "../utils/missing-confirmation";
 
-async function main() {
-  if (process.argv.length > 2) {
-    console.error("用法: comics:preview-missing（不接受参数，仅预览）");
-    process.exitCode = 1;
-    return;
-  }
+export async function previewMissing() {
   const databaseTarget = {
     host: process.env.DB_HOST ?? "localhost",
     port: parsePort(process.env.DB_PORT, "DB_PORT", 3306),
@@ -78,15 +73,26 @@ async function main() {
     checkConnection();
   });
   // 连接成功收尾后才发布完整预览，不保存文件或进入实际导入。
+  return result!;
+}
+
+async function main() {
+  if (process.argv.length > 2) {
+    console.error("用法: comics:preview-missing（不接受参数，仅预览）");
+    process.exitCode = 1;
+    return;
+  }
+  const result = await previewMissing();
   console.log(`\n${JSON.stringify(result)}`);
   console.log(
     "仅预览，未修改数据；可用 comics:sync --confirm-missing <confirmation> 核对候选，仍受数量保护。不保证扫描完整，异常时请先检查挂载与目录。",
   );
 }
 
-void main().catch(() => {
-  console.error(
-    "缺失预览失败；请确认无其他维护任务，检查数据库连接、漫画库挂载及目录是否非空。未执行导入或缺失标记。",
-  );
-  process.exitCode = 1;
-});
+if (require.main === module)
+  void main().catch(() => {
+    console.error(
+      "缺失预览失败；请确认无其他维护任务，检查数据库连接、漫画库挂载及目录是否非空。未执行导入或缺失标记。",
+    );
+    process.exitCode = 1;
+  });

@@ -13,7 +13,7 @@
 - `app/` 是完整 Flutter 项目。Flutter、Dart、Android、iOS、Web、Windows 和
   Inno Setup 相关命令均从该目录执行。
 - `backend/` 是独立 Node.js 后端项目，其命令从该目录执行。
-- `web/` 是独立 React + TypeScript + React Router + Vite + shadcn/ui 管理前端工程，命令从该目录执行；四个后台页面由 backend 服务 web/dist 构建产物，保留历史 URL。
+- `web/` 是独立 React + TypeScript + React Router + Vite + shadcn/ui 管理前端工程，命令从该目录执行；后台页面由 backend 服务 web/dist 构建产物，保留历史 URL，维护预览见 maintenance-tasks.spec.md。
 - 仓库根目录用于共享规范、CI、文档和发版协调；根级 `scripts/release.ps1`
   负责跨应用目录与仓库级发布元数据的发版流程。
 

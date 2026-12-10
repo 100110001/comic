@@ -24,7 +24,7 @@
 | --- | --- |
 | `app/` | 完整 Flutter 应用（源码、测试、平台工程和 Windows 安装器） |
 | `backend/` | Node.js 后端 |
-| `web/` | React + shadcn/ui 后台管理端（总览、请求缓存、超分监视、API 调试） |
+| `web/` | React + shadcn/ui 后台管理端（总览、请求缓存、超分监视、API 调试、维护预览） |
 | `scripts/` | 发版脚本（`release.ps1`） |
 | `specs/` | 设计规范（spec 是设计的事实源） |
 | `releases/` | 应用更新清单 |
@@ -35,7 +35,7 @@ Claude Code 聊天命令、Flutter 和后端终端命令、手动发版流程统
 [项目命令速查](docs/commands.md)。
 
 管理端迁移采用 `app/`、`backend/`、`web/` 三个独立工程，Flutter 目录保持不变。
-后台四页由 React Router 管理，保留原页面地址；实施与验收记录见[后台 Web 迁移路线](docs/后台Web迁移路线.md)。
+后台页面由 React Router 管理，保留原页面地址；实施与验收记录见[后台 Web 迁移路线](docs/后台Web迁移路线.md)。新增书库维护页的配置和只读边界见[后台维护使用说明](docs/后台维护使用说明.md)。
 Web 开发从 `web/` 执行 `pnpm install --frozen-lockfile` 和 `pnpm dev`，浏览器访问
 `http://127.0.0.1:5173`，开发代理默认指向 `http://127.0.0.1:8888`。
 构建部署、检查命令与目录职责见 [Web 开发说明](web/README.md)。

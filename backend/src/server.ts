@@ -7,6 +7,7 @@ import { db } from "./db/knex";
 import { invalidateProjectCache, redis } from "./db/redis";
 import { superResolution } from "./services/super-resolution";
 import { localLog } from "./utils/local-log";
+import { stopMaintenance, forceStopMaintenance } from "./services/maintenance";
 
 try {
   validateConfig();
@@ -42,6 +43,7 @@ function fatalExit(origin: "uncaughtException" | "unhandledRejection"): never {
     () => server.close(),
     () => server.closeAllConnections(),
     () => superResolution.forceStop(),
+    () => forceStopMaintenance(),
     () => redis.disconnect(),
   ]) {
     try {
@@ -64,7 +66,11 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   const httpDone = new Promise<void>((resolve) => {
     server.close(() => resolve());
   });
-  const workDone = Promise.all([httpDone, superResolution.stop()]);
+  const workDone = Promise.all([
+    httpDone,
+    superResolution.stop(),
+    stopMaintenance(),
+  ]);
   let workTimer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([

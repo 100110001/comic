@@ -2,8 +2,16 @@ import { Activity, BookOpen, FlaskConical, ScanLine } from "lucide-react";
 import { DashboardPage } from "@/pages/dashboard";
 import { SuperResolutionPage } from "@/pages/super-resolution";
 import { ApiDebugPage } from "@/pages/api-debug";
+import { MaintenancePage } from "@/pages/maintenance";
 
 export const routes = [
+  {
+    path: "/maintenance.html",
+    title: "书库维护",
+    description: "预览缺失漫画与目录整理建议",
+    icon: BookOpen,
+    element: <MaintenancePage />,
+  },
   {
     path: "/",
     title: "运行总览",

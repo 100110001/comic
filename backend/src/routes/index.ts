@@ -12,6 +12,7 @@ import { mineRouter } from "./mine";
 
 import { superResolutionRouter } from "./super-resolution";
 import { imagesRouter } from "./images";
+import { maintenanceRouter } from "./maintenance";
 
 export const router: Router = Router();
 const captureRoute = captureRequestRoute("/api");
@@ -19,6 +20,7 @@ const captureRoute = captureRequestRoute("/api");
 router.get("/health", captureRoute, healthController);
 router.get("/ready", captureRoute, readyController);
 router.get("/admin/dashboard", captureRoute, dashboardController);
+router.use("/admin/maintenance", maintenanceRouter);
 
 router.use("/comics", comicsRouter);
 router.use("/chapters", chaptersRouter);

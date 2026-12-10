@@ -9,7 +9,7 @@ scope: feature
 
 - `web/` 是独立 React、TypeScript、React Router、Vite 工程，使用 Tailwind CSS 与官方 shadcn/ui 本地组件源码；依赖由独立 pnpm 锁文件管理。Flutter 与业务后端保持各自目录和 API 合同。
 - `/`、`/requests.html`、`/super-resolution-monitor.html`、`/api-debug.html` 分别提供总览、请求缓存、超分监视和 API 调试。完整交互与统计语义见 `backend-pages.spec.md`、`backend-observability.spec.md` 和 `super-resolution.spec.md`。
-- `routes.tsx` 集中定义四页与导航元信息；公共布局使用 NavLink 和 Outlet，页面使用 Link 进行内部跳转。历史 URL、query、前进后退和直接刷新可用。页面路径或定位查询变化时重建页面状态，卸载会取消在途读取；未知前端路径显示不存在，不伪装为总览。
+- `routes.tsx` 集中定义页面与导航元信息；新增 `/maintenance.html` 的任务预览交互遵循maintenance-tasks.spec.md。公共布局使用 NavLink 和 Outlet，页面使用 Link 进行内部跳转。历史 URL、query、前进后退和直接刷新可用。页面路径或定位查询变化时重建页面状态，卸载会取消在途读取；未知前端路径显示不存在，不伪装为总览。
 - 页面位于 `pages/`；类型、接口目录、格式化和轮询在 `lib/`；公共展示及图片预览在 `components/`。不把业务访问、DOM 拼装和页面导航混入官方 UI 组件。
 
 ## 读取与交互生命周期
