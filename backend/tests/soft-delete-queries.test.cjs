@@ -3,6 +3,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const lockDirectory = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "comic-test-lock-"));
+process.env.COMIC_MAINTENANCE_LOCK_DIR = lockDirectory;
+require("node:test").after(() => fs.rmSync(lockDirectory, { recursive: true, force: true }));
 const { createRequire } = require("node:module");
 const knex = require("knex");
 

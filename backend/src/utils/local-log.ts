@@ -136,7 +136,13 @@ export function createLocalLog(directory: string) {
 const entry = path
   .basename(process.argv[1] || "server")
   .replace(/\.(js|ts)$/, "");
-const maintenance = new Set(["init", "scan", "fix-chapter-order", "kill-port"]);
+const maintenance = new Set([
+  "init",
+  "scan",
+  "organize",
+  "fix-chapter-order",
+  "kill-port",
+]);
 const defaultDirectory = maintenance.has(entry)
   ? path.join(__dirname, "../../logs/maintenance", entry)
   : path.join(__dirname, "../../logs");

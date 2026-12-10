@@ -12,7 +12,6 @@ export async function getChapterImagesController(req: Request, res: Response) {
     const parsedId = positiveIdSchema.safeParse(req.params.id);
     if (!parsedId.success) return fail(res, "章节 ID 必须为正安全整数");
     const id = parsedId.data;
-    const images = await getChapterImages(id);
     let requested: string | undefined;
     const rawDimensions = req.query.dimensions;
     if (rawDimensions !== undefined) {
@@ -27,6 +26,7 @@ export async function getChapterImagesController(req: Request, res: Response) {
         );
       requested = parsed.data;
     }
+    const images = await getChapterImages(id);
     const result = await resolveChapterImages(
       id,
       images,

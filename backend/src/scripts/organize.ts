@@ -2,6 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { config } from "../config";
+import { logFailure } from "../utils/failure-log";
+import { localLog } from "../utils/local-log";
+import { acquireLocalMaintenanceLock } from "../utils/local-maintenance-lock";
 
 const IMAGE_EXTS = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"]);
 const CHAPTER = "第1話";
@@ -159,7 +162,7 @@ function main() {
     try {
       issues += organizeComic(target, values["dry-run"]);
     } catch (err) {
-      console.error(`整理失败: ${target}`, err);
+      logFailure("maintenance.organize", err);
       issues++;
     }
   }
@@ -171,9 +174,21 @@ function main() {
 
 if (require.main === module) {
   try {
-    main();
+    const release = acquireLocalMaintenanceLock();
+    try {
+      main();
+    } finally {
+      release();
+    }
   } catch (err) {
-    console.error("整理失败:", err);
     process.exitCode = 1;
+    logFailure("maintenance.organize", err);
+    try {
+      console.error("整理失败，请核对参数、目录权限及冲突；详见安全错误日志");
+    } catch {
+      // 输出故障不能改变失败状态或阻止日志收尾。
+    }
   }
+  if (process.exitCode === 1)
+    void localLog.flush().finally(() => process.exit(1));
 }

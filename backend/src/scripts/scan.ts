@@ -5,6 +5,7 @@ import { progress, done } from "../utils/progress";
 import { compareChapterTitle } from "../utils/chapterSort";
 import { logFailure } from "../utils/failure-log";
 import { localLog } from "../utils/local-log";
+import { acquireLocalMaintenanceLock } from "../utils/local-maintenance-lock";
 
 import { config } from "../config";
 const COMIC_ROOT = config.comicRoot;
@@ -182,7 +183,14 @@ if (require.main === module) {
     if (process.argv.length > 2) {
       process.exitCode = 1;
       console.error("用法: scan（不接受参数）");
-    } else scan();
+    } else {
+      const release = acquireLocalMaintenanceLock();
+      try {
+        scan();
+      } finally {
+        release();
+      }
+    }
   } catch (err) {
     process.exitCode = 1;
     logFailure("maintenance.scan", err);

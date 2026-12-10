@@ -1,4 +1,5 @@
 import type mysql from "mysql2/promise";
+import { acquireLocalMaintenanceLock } from "./local-maintenance-lock";
 
 // 接管此连接的生命周期；调用方的所有写入必须使用同一个连接。
 export async function withImportLock(
@@ -17,7 +18,9 @@ export async function withImportLock(
   };
   let closeFailed = false;
   let closeError: unknown;
+  let releaseLocal: (() => void) | undefined;
   try {
+    releaseLocal = acquireLocalMaintenanceLock();
     // 同一服务的导入保守串行化，不按路径、用户名或客户端主机别名拆锁。
     // 锁与写入使用同一连接，断线后不重连；事务提交不会释放会话锁。
     const [locks] = await conn.query<mysql.RowDataPacket[]>(
@@ -41,6 +44,12 @@ export async function withImportLock(
     } catch (error) {
       closeFailed = true;
       closeError = error;
+    }
+    try {
+      releaseLocal?.();
+    } catch (error) {
+      closeFailed = true;
+      closeError ??= error;
     }
   }
   // 正文失败会直接向外抛出；只有正文成功时才报告关闭失败。
