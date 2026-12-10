@@ -8,3 +8,4 @@
 
 backend-observability.spec.md、import-pipeline.spec.md、project-layout.convention.md，命令文档和后端优化路线。仅成功加载模块后的捕获日志，不涵盖第三方、进度及正常路径输出。无接口、数据结构和客户端变化；无需客户端发版、版本级别无、最低版本不变、无部署顺序要求。
 扫描单元完成，随本地提交 fix: 安全记录独立扫描失败。
+排序修复单元完成，随本地提交 fix: 安全记录章节排序修复失败。

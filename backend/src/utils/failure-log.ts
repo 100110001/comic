@@ -1,5 +1,6 @@
 type Operation =
   | "maintenance.scan"
+  | "maintenance.fix-chapter-order"
   | "db.initialize"
   | "http.unhandled"
   | "comic.open-directory"

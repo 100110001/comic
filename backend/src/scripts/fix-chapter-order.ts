@@ -4,13 +4,17 @@ import { clearCache } from "./clear-cache";
 import mysql from "mysql2";
 import { config } from "../config";
 import { withImportLock } from "../utils/import-lock";
+import { logFailure } from "../utils/failure-log";
 
 async function main() {
   let poolCloseFailed = false;
   let poolCloseError: unknown;
   try {
-    if (process.argv.length > 2)
-      throw new Error("用法: comics:fix-chapter-order（不接受参数）");
+    if (process.argv.length > 2) {
+      process.exitCode = 1;
+      console.error("用法: comics:fix-chapter-order（不接受参数）");
+      return;
+    }
     const connection = mysql.createConnection({
       host: config.db.host,
       port: config.db.port,
@@ -85,6 +89,11 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error("修复失败:", err);
   process.exitCode = 1;
+  logFailure("maintenance.fix-chapter-order", err);
+  try {
+    console.error("章节排序修复失败，请核对数据库连接、维护锁及访问权限");
+  } catch {
+    // 日志输出失败不能改变失败退出状态。
+  }
 });
