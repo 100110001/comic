@@ -3,6 +3,7 @@ import path from "path";
 import { randomUUID } from "node:crypto";
 import { progress, done } from "../utils/progress";
 import { compareChapterTitle } from "../utils/chapterSort";
+import { logFailure } from "../utils/failure-log";
 
 import { config } from "../config";
 const COMIC_ROOT = config.comicRoot;
@@ -177,10 +178,17 @@ export function scan() {
 
 if (require.main === module) {
   try {
-    if (process.argv.length > 2) throw new Error("用法: scan（不接受参数）");
-    scan();
+    if (process.argv.length > 2) {
+      process.exitCode = 1;
+      console.error("用法: scan（不接受参数）");
+    } else scan();
   } catch (err) {
-    console.error("扫描失败:", err);
     process.exitCode = 1;
+    logFailure("maintenance.scan", err);
+    try {
+      console.error("扫描失败，请核对漫画库目录、访问权限及快照写入空间");
+    } catch {
+      // 日志输出失败不能改变失败退出状态。
+    }
   }
 }

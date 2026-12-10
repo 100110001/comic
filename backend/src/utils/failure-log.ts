@@ -1,4 +1,5 @@
 type Operation =
+  | "maintenance.scan"
   | "db.initialize"
   | "http.unhandled"
   | "comic.open-directory"
