@@ -19,7 +19,10 @@ function routeFixture() {
       queries.push(sql);
       const result = sql.sql.includes("count(distinct")
         ? { total: 12 }
-        : [{ id: 4 }, { id: 3 }];
+        : [4, 3].map((id) => ({
+            id, title: `漫画${id}`, author: null, cover_path: null,
+            created_at: null, chapter_count: 1, image_count: 2, favorited: 0,
+          }));
       return Promise.resolve(result).then(resolve, reject);
     };
     return query;

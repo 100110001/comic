@@ -95,15 +95,15 @@ export async function runSync(
     ...result,
     completedAt: new Date().toISOString(),
     durationMs: Math.round(performance.now() - started),
-    ...(result.status === "failed"
-      ? {
-          message: confirmationFailed
-            ? "缺失候选或库信息已变化，未执行缺失标记；请重新预览并核对校验码"
-            : result.missingGuard?.blocked
-              ? "缺失数量超过10本或导入前可见漫画的20%，已停止标记；请先预览并检查挂载与目录"
-              : failureHints[result.stage],
-        }
-      : {}),
+    missingGuard: result.missingGuard ?? null,
+    message:
+      result.status === "failed"
+        ? confirmationFailed
+          ? "缺失候选或库信息已变化，未执行缺失标记；请重新预览并核对校验码"
+          : result.missingGuard?.blocked
+            ? "缺失数量超过10本或导入前可见漫画的20%，已停止标记；请先预览并检查挂载与目录"
+            : failureHints[result.stage]
+        : null,
   };
   await saveSyncHistory(record);
   return record;

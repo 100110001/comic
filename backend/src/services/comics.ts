@@ -1,3 +1,4 @@
+import { responseInteger } from "../utils/response-value";
 import { invalidateApiCache } from "../db/redis";
 import type { ProgressVersion, ProgressResult } from "../contracts/catalog";
 import { ServiceError } from "./service-error";
@@ -114,7 +115,7 @@ export async function getComics({
   const total = await totalQuery
     .countDistinct({ total: "comics.id" })
     .first()
-    .then((r) => Number(r!.total));
+    .then((r) => responseInteger(r!.total));
   const ordered = random
     ? seed !== undefined
       ? query.orderByRaw("RAND(?)", [seed])
@@ -137,7 +138,10 @@ export async function getComicProgressVersion(
     .first();
   if (!comic) throw new ServiceError("not_found", "Comic not found");
   const progress = await db("reading_progress").where({ comic_id: id }).first();
-  return { comicId: id, revision: Number(progress?.revision ?? 0) };
+  return {
+    comicId: id,
+    revision: progress ? responseInteger(progress.revision, 0, 4294967295) : 0,
+  };
 }
 
 export async function updateComicProgress(
@@ -162,7 +166,9 @@ export async function updateComicProgress(
       .where({ comic_id: id })
       .forUpdate()
       .first();
-    const current = progress?.revision ?? 0;
+    const current = progress
+      ? responseInteger(progress.revision, 0, 4294967295)
+      : 0;
     if (expectedRevision !== undefined && expectedRevision !== current) {
       throw new ServiceError(
         "conflict",
@@ -190,7 +196,12 @@ export async function updateComicProgress(
   });
   // 版本核对和写入已提交；拒绝或事务回滚不会进入缓存失效。
   await invalidateApiCache(["recent", `detail:${id}`]);
-  return { comicId: id, chapterId, pageNumber, revision: Number(revision) };
+  return {
+    comicId: id,
+    chapterId,
+    pageNumber,
+    revision: responseInteger(revision, 0, 4294967295),
+  };
 }
 
 export async function favoriteComic(id: number) {

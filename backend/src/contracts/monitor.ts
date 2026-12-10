@@ -2,17 +2,17 @@ export interface UpscaleJob {
   key: string;
   imageId: number;
   status: "queued" | "running" | "ready" | "failed";
-  url?: string;
-  error?: string;
+  url: string | null;
+  error: string | null;
 }
 export interface PrefetchPolicy {
   lookahead: number;
   source: "nvidia" | "fallback";
   reason: string;
-  utilization?: number;
-  memoryUsedMiB?: number;
-  memoryTotalMiB?: number;
-  processingMs?: number;
+  utilization: number | null;
+  memoryUsedMiB: number | null;
+  memoryTotalMiB: number | null;
+  processingMs: number | null;
 }
 
 export type Category = "api" | "image" | "upscale";
@@ -21,7 +21,6 @@ export interface Observation {
   attempts: number;
   failed: number;
   pending: number;
-  available?: boolean;
 }
 export interface HttpRecord {
   id: number;
@@ -69,14 +68,14 @@ export interface UpscaleRecord {
   requestedAt: string;
   priority: number;
   status: UpscaleJob["status"] | "submitting";
-  kind?: "inference" | "cache" | "shared";
-  key?: string;
-  originalUrl?: string;
-  url?: string;
-  width?: number;
-  height?: number;
+  kind: "inference" | "cache" | "shared" | null;
+  key: string | null;
+  originalUrl: string | null;
+  url: string | null;
+  width: number | null;
+  height: number | null;
   elapsedMs: number;
-  error?: string;
+  error: string | null;
 }
 export interface Monitor {
   enabled: boolean;

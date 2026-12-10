@@ -19,15 +19,19 @@ export interface UpscaleSource {
 }
 import type { UpscaleJob, UpscaleRecord, Monitor } from "../contracts/monitor";
 export type { UpscaleJob } from "../contracts/monitor";
-export type UpscaleRequestRecord = Omit<UpscaleRecord, "elapsedMs"> & {
-  elapsedMs?: number;
-};
+export type UpscaleRequestRecord = Pick<
+  UpscaleRecord,
+  "id" | "imageId" | "filename" | "requestedAt" | "priority" | "status"
+> &
+  Partial<UpscaleRecord>;
 interface RequestRecord extends UpscaleRequestRecord {
   epoch: number;
   time: number;
 }
 
-interface Task extends UpscaleJob {
+interface Task extends Omit<UpscaleJob, "url" | "error"> {
+  url?: string;
+  error?: string;
   source: string;
   stamp: string;
   width: number;
@@ -146,8 +150,8 @@ export class SuperResolutionService {
       key: task.key,
       imageId: task.imageId,
       status: task.status,
-      ...(task.status === "ready" ? { url: this.url(task.key) } : {}),
-      ...(task.error ? { error: task.error } : {}),
+      url: task.status === "ready" ? this.url(task.key) : null,
+      error: task.error ?? null,
     };
   }
   private url(key: string): string {
@@ -247,13 +251,13 @@ export class SuperResolutionService {
           requestedAt: record.requestedAt,
           priority: record.priority,
           status: record.status,
-          kind: record.kind,
-          key: record.key,
-          originalUrl: record.originalUrl,
-          url: record.url,
-          width: record.width,
-          height: record.height,
-          error: record.error,
+          kind: record.kind ?? null,
+          key: record.key ?? null,
+          originalUrl: record.originalUrl ?? null,
+          url: record.url ?? null,
+          width: record.width ?? null,
+          height: record.height ?? null,
+          error: record.error ?? null,
           elapsedMs: record.elapsedMs ?? Date.now() - record.time,
         })),
     };
@@ -377,6 +381,7 @@ export class SuperResolutionService {
             imageId: 0,
             status: "failed",
             error: "任务已失效，请重试",
+            url: null,
           };
     });
   }

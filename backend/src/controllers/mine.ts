@@ -1,3 +1,4 @@
+import { responseInteger } from "../utils/response-value";
 import { apiOk } from "../utils/contract-response";
 import { comicResponse, recentComicResponse } from "../utils/catalog-response";
 import { logFailure } from "../utils/failure-log";
@@ -9,7 +10,9 @@ export async function getRecentComicsController(_req: Request, res: Response) {
   try {
     const result = await getRecentComics();
     apiOk("GET /api/mine/recent", res, result.rows.map(recentComicResponse), {
-      deletedComicIds: result.deletedComicIds.map(Number),
+      deletedComicIds: result.deletedComicIds.map((id: unknown) =>
+        responseInteger(id, 1),
+      ),
     });
   } catch (err) {
     logFailure("mine.recent", err, res.locals?.requestId);

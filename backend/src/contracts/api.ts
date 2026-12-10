@@ -41,7 +41,7 @@ export interface ResolvedImage {
   id: number;
   url: string;
   superResolution: UpscaleJob | null;
-  error?: string;
+  error: string | null;
 }
 export interface JsonEndpoint<
   Data,
@@ -155,7 +155,7 @@ export interface ApiEndpoints {
 export interface FileEndpoints {
   "GET /api/super-resolution/files/:key": {
     params: JobKeyParams;
-    query: { v?: string };
+    query: { g?: string; v?: string };
     body: never;
     response: Blob | ApiResponse<null>;
   };

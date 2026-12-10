@@ -1,5 +1,6 @@
 import type {
   Comic,
+  ComicSummary,
   ComicChapter,
   ComicDetail,
   RecentComic,
@@ -8,9 +9,21 @@ import type {
 } from "../contracts/catalog";
 
 type Row = Record<string, unknown>;
-const nullableText = (value: unknown) => (value == null ? null : String(value));
-const date = (value: unknown) =>
-  value instanceof Date ? value.toISOString() : nullableText(value);
+import {
+  responseInteger,
+  responseText,
+  responseNullableText as nullableText,
+  responseBoolean,
+  responseDate as date,
+} from "./response-value";
+function comicSummary(row: Row): ComicSummary {
+  return {
+    id: responseInteger(row.id, 1),
+    title: responseText(row.title),
+    author: nullableText(row.author),
+    coverPath: nullableText(row.cover_path),
+  };
+}
 // 别名值从规范字段派生，避免两份字段更新后不一致。
 function legacy<T extends object, M extends Record<string, keyof T>>(
   data: T,
@@ -24,14 +37,11 @@ function legacy<T extends object, M extends Record<string, keyof T>>(
 export function comicResponse(row: Row): Comic {
   return legacy(
     {
-      id: Number(row.id),
-      title: String(row.title),
-      author: nullableText(row.author),
-      coverPath: nullableText(row.cover_path),
+      ...comicSummary(row),
       createdAt: date(row.created_at),
-      chapterCount: Number(row.chapter_count),
-      imageCount: Number(row.image_count),
-      favorited: row.favorited === true || Number(row.favorited) === 1,
+      chapterCount: responseInteger(row.chapter_count),
+      imageCount: responseInteger(row.image_count),
+      favorited: responseBoolean(row.favorited),
     },
     {
       cover_path: "coverPath",
@@ -45,9 +55,9 @@ export function comicDetailResponse(row: Row): ComicDetail {
   const chapters = (row.chapters as Row[]).map((chapter): ComicChapter =>
     legacy(
       {
-        id: Number(chapter.id),
-        title: String(chapter.title),
-        sortOrder: Number(chapter.sort_order),
+        id: responseInteger(chapter.id, 1),
+        title: responseText(chapter.title),
+        sortOrder: responseInteger(chapter.sort_order, Number.MIN_SAFE_INTEGER),
       },
       { sort_order: "sortOrder" },
     ),
@@ -58,12 +68,12 @@ export function comicDetailResponse(row: Row): ComicDetail {
   } | null;
   return {
     ...comicResponse(row),
-    authorFavorited: row.authorFavorited === true,
+    authorFavorited: responseBoolean(row.authorFavorited),
     chapters,
     progress: progress
       ? {
-          chapterId: Number(progress.chapterId),
-          pageNumber: Number(progress.pageNumber),
+          chapterId: responseInteger(progress.chapterId, 1),
+          pageNumber: responseInteger(progress.pageNumber, 0, 65535),
         }
       : null,
   };
@@ -71,13 +81,10 @@ export function comicDetailResponse(row: Row): ComicDetail {
 export function recentComicResponse(row: Row): RecentComic {
   return legacy(
     {
-      id: Number(row.id),
-      title: String(row.title),
-      author: nullableText(row.author),
-      coverPath: nullableText(row.cover_path),
-      chapterId: Number(row.chapter_id),
-      chapterTitle: String(row.chapter_title),
-      pageNumber: Number(row.page_number),
+      ...comicSummary(row),
+      chapterId: responseInteger(row.chapter_id, 1),
+      chapterTitle: responseText(row.chapter_title),
+      pageNumber: responseInteger(row.page_number, 0, 65535),
       updatedAt: date(row.updated_at),
     },
     {
@@ -92,8 +99,8 @@ export function recentComicResponse(row: Row): RecentComic {
 export function favoriteAuthorResponse(row: Row): FavoriteAuthor {
   return legacy(
     {
-      author: String(row.author),
-      comicCount: Number(row.comic_count),
+      author: responseText(row.author),
+      comicCount: responseInteger(row.comic_count),
       createdAt: date(row.created_at),
     },
     { comic_count: "comicCount", created_at: "createdAt" },

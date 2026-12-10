@@ -1,4 +1,14 @@
 import { z } from "zod";
+export const missingGuardSchema = z
+  .object({
+    missingCount: z.int().nonnegative(),
+    visibleBeforeImport: z.int().nonnegative(),
+    maxCount: z.literal(10),
+    maxPercent: z.literal(20),
+    blocked: z.boolean(),
+  })
+  .strict();
+
 export const syncResultSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -27,17 +37,8 @@ export const syncResultSchema = z
     database: z.enum(["not-started", "partial-or-unknown", "completed"]),
     cache: z.enum(["not-started", "unknown", "cleared", "skipped"]),
     durationMs: z.int().nonnegative(),
-    message: z.string().max(300).optional(),
-    missingGuard: z
-      .object({
-        missingCount: z.int().nonnegative(),
-        visibleBeforeImport: z.int().nonnegative(),
-        maxCount: z.literal(10),
-        maxPercent: z.literal(20),
-        blocked: z.boolean(),
-      })
-      .strict()
-      .optional(),
+    message: z.string().max(300).nullable().default(null),
+    missingGuard: missingGuardSchema.nullable().default(null),
   })
   .strict();
 
@@ -60,7 +61,7 @@ export const missingPreviewSchema = z
     truncated: z.boolean(),
     alreadyDeletedMissing: z.int().nonnegative(),
     unknownRootSkipped: z.int().nonnegative(),
-    missingGuard: syncResultSchema.shape.missingGuard.unwrap(),
+    missingGuard: missingGuardSchema,
     confirmation: z.string().regex(/^[a-f0-9]{64}$/),
     readOnly: z.literal(true),
   })
@@ -83,8 +84,8 @@ export const organizePreviewSchema = z
               "error",
             ]),
             source: z.string(),
-            target: z.string().optional(),
-            count: z.int().nonnegative().optional(),
+            target: z.string().nullable().default(null),
+            count: z.int().nonnegative().nullable().default(null),
           })
           .strict(),
       )
@@ -117,9 +118,9 @@ const common = {
     "interrupted",
   ]),
   startedAt: z.string(),
-  completedAt: z.string().optional(),
-  message: z.string().optional(),
-  terminationPending: z.boolean().optional(),
+  completedAt: z.string().nullable().default(null),
+  message: z.string().nullable().default(null),
+  terminationPending: z.boolean().default(false),
   stage: z
     .enum([
       "starting",
@@ -136,29 +137,33 @@ const common = {
       "repair",
       "main-cache",
     ])
-    .optional(),
-  mainCache: z.enum(["paused", "invalidated", "disabled"]).optional(),
+    .nullable()
+    .default(null),
+  mainCache: z
+    .enum(["paused", "invalidated", "disabled"])
+    .nullable()
+    .default(null),
 };
 export const maintenanceJobSchema = z.discriminatedUnion("operation", [
   z.object({
     ...common,
     operation: z.literal("preview-missing"),
-    result: missingPreviewSchema.optional(),
+    result: missingPreviewSchema.nullable().default(null),
   }),
   z.object({
     ...common,
     operation: z.literal("preview-organize"),
-    result: organizePreviewSchema.optional(),
+    result: organizePreviewSchema.nullable().default(null),
   }),
   z.object({
     ...common,
     operation: z.literal("sync"),
-    result: syncResultSchema.optional(),
+    result: syncResultSchema.nullable().default(null),
   }),
   z.object({
     ...common,
     operation: z.literal("fix-chapter-order"),
-    result: chapterOrderResultSchema.optional(),
+    result: chapterOrderResultSchema.nullable().default(null),
   }),
 ]);
 export type MissingPreviewResult = z.infer<typeof missingPreviewSchema>;

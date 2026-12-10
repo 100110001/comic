@@ -87,7 +87,7 @@ export async function resolveImages(
       id: source.id,
       url: source.url,
       superResolution: job,
-      ...(error ? { error } : {}),
+      error: error ?? null,
     });
   }
   return result;

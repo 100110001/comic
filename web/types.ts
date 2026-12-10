@@ -16,7 +16,7 @@ export type MaintenanceInput =
 export type MaintenanceJob = {
   [K in keyof MaintenanceResults]: MaintenanceJobBase & {
     operation: K;
-    result?: MaintenanceResults[K];
+    result: MaintenanceResults[K] | null;
   };
 }[keyof MaintenanceResults];
 
@@ -39,10 +39,10 @@ export type MaintenanceJobBase = {
   id: string;
   status: "failed" | "running" | "finalizing" | "succeeded" | "interrupted";
   startedAt: string;
-  completedAt?: string | undefined;
-  message?: string | undefined;
-  terminationPending?: boolean | undefined;
-  stage?:
+  completedAt: string | null;
+  message: string | null;
+  terminationPending: boolean;
+  stage:
     | "validate"
     | "connect"
     | "lock"
@@ -56,8 +56,8 @@ export type MaintenanceJobBase = {
     | "repair"
     | "starting"
     | "main-cache"
-    | undefined;
-  mainCache?: "paused" | "disabled" | "invalidated" | undefined;
+    | null;
+  mainCache: "paused" | "disabled" | "invalidated" | null;
 };
 
 export type SyncResult = {
@@ -81,16 +81,14 @@ export type SyncResult = {
   database: "not-started" | "partial-or-unknown" | "completed";
   cache: "unknown" | "not-started" | "cleared" | "skipped";
   durationMs: number;
-  message?: string | undefined;
-  missingGuard?:
-    | {
-        missingCount: number;
-        visibleBeforeImport: number;
-        maxCount: 10;
-        maxPercent: 20;
-        blocked: boolean;
-      }
-    | undefined;
+  message: string | null;
+  missingGuard: {
+    missingCount: number;
+    visibleBeforeImport: number;
+    maxCount: 10;
+    maxPercent: 20;
+    blocked: boolean;
+  } | null;
 };
 
 export type MissingPreviewResult = {
@@ -116,10 +114,16 @@ export type OrganizePreviewResult = {
   issues: number;
   totalItems: number;
   items: {
-    action: "error" | "move" | "remove-empty-directory" | "group-images" | "conflict" | "skip";
+    action:
+      | "error"
+      | "move"
+      | "remove-empty-directory"
+      | "group-images"
+      | "conflict"
+      | "skip";
     source: string;
-    target?: string | undefined;
-    count?: number | undefined;
+    target: string | null;
+    count: number | null;
   }[];
   truncated: boolean;
   readOnly: true;
@@ -176,16 +180,24 @@ export interface ResolvedImage {
   id: number;
   url: string;
   superResolution: UpscaleJob | null;
-  error?: string;
+  error: string | null;
 }
 
-export interface JsonEndpoint<Data, Params = never, Query = never, Body = never, Extra = never> {
+export interface JsonEndpoint<
+  Data,
+  Params = never,
+  Query = never,
+  Body = never,
+  Extra = never,
+> {
   params: Params;
   query: Query;
   body: Body;
   data: Data;
   extra: Extra;
-  response: (ApiResponse<Data> & ([Extra] extends [never] ? object : Extra)) | ApiResponse<null>;
+  response:
+    | (ApiResponse<Data> & ([Extra] extends [never] ? object : Extra))
+    | ApiResponse<null>;
 }
 
 // 方法与路径共同标识接口；参数是原始HTTP输入，非schema转换后的内部值。
@@ -197,7 +209,13 @@ export interface ApiEndpoints {
     status: "ready";
   }>;
   "GET /api/admin/dashboard": JsonEndpoint<Dashboard>;
-  "GET /api/comics": JsonEndpoint<Comic[], never, ComicListQuery, never, Pagination>;
+  "GET /api/comics": JsonEndpoint<
+    Comic[],
+    never,
+    ComicListQuery,
+    never,
+    Pagination
+  >;
   "GET /api/comics/random": JsonEndpoint<
     Comic[],
     never,
@@ -208,10 +226,22 @@ export interface ApiEndpoints {
   "GET /api/comics/:id": JsonEndpoint<ComicDetail, IdParams>;
   "POST /api/comics/:id/open-directory": JsonEndpoint<ComicIdentity, IdParams>;
   "GET /api/comics/:id/progress": JsonEndpoint<ProgressVersion, IdParams>;
-  "PUT /api/comics/:id/progress": JsonEndpoint<ProgressResult, IdParams, never, ProgressBody>;
+  "PUT /api/comics/:id/progress": JsonEndpoint<
+    ProgressResult,
+    IdParams,
+    never,
+    ProgressBody
+  >;
   "POST /api/comics/:id/favorite": JsonEndpoint<ComicFavoriteResult, IdParams>;
-  "DELETE /api/comics/:id/favorite": JsonEndpoint<ComicFavoriteResult, IdParams>;
-  "GET /api/chapters/:id/images": JsonEndpoint<ChapterImage[], IdParams, ChapterImagesQuery>;
+  "DELETE /api/comics/:id/favorite": JsonEndpoint<
+    ComicFavoriteResult,
+    IdParams
+  >;
+  "GET /api/chapters/:id/images": JsonEndpoint<
+    ChapterImage[],
+    IdParams,
+    ChapterImagesQuery
+  >;
   "GET /api/mine/recent": JsonEndpoint<
     RecentComic[],
     never,
@@ -235,10 +265,24 @@ export interface ApiEndpoints {
     never,
     FavoriteAuthorBody
   >;
-  "POST /api/images/resolve": JsonEndpoint<ResolvedImage[], never, never, ResolveImagesBody>;
+  "POST /api/images/resolve": JsonEndpoint<
+    ResolvedImage[],
+    never,
+    never,
+    ResolveImagesBody
+  >;
   "GET /api/super-resolution/policy": JsonEndpoint<PrefetchPolicy>;
-  "POST /api/super-resolution/jobs": JsonEndpoint<UpscaleJob[], never, never, UpscaleJobsBody>;
-  "GET /api/super-resolution/jobs": JsonEndpoint<UpscaleJob[], never, UpscaleJobsQuery>;
+  "POST /api/super-resolution/jobs": JsonEndpoint<
+    UpscaleJob[],
+    never,
+    never,
+    UpscaleJobsBody
+  >;
+  "GET /api/super-resolution/jobs": JsonEndpoint<
+    UpscaleJob[],
+    never,
+    UpscaleJobsQuery
+  >;
   "GET /api/super-resolution/monitor": JsonEndpoint<Monitor>;
   "DELETE /api/super-resolution/cache": JsonEndpoint<{
     cleared: true;
@@ -254,7 +298,10 @@ export interface ApiEndpoints {
   "GET /api/admin/maintenance/jobs": JsonEndpoint<MaintenanceSummary[]> & {
     headers: MaintenanceHeaders;
   };
-  "GET /api/admin/maintenance/jobs/:id": JsonEndpoint<MaintenanceJob, MaintenanceIdParams> & {
+  "GET /api/admin/maintenance/jobs/:id": JsonEndpoint<
+    MaintenanceJob,
+    MaintenanceIdParams
+  > & {
     headers: MaintenanceHeaders;
   };
 }
@@ -263,6 +310,7 @@ export interface FileEndpoints {
   "GET /api/super-resolution/files/:key": {
     params: JobKeyParams;
     query: {
+      g?: string;
       v?: string;
     };
     body: never;
@@ -275,11 +323,14 @@ export type Legacy<T, Names extends Record<string, keyof T>> = {
   [K in keyof Names]: T[Names[K]];
 };
 
-export interface ComicFields {
+export interface ComicSummary {
   id: number;
   title: string;
   author: string | null;
   coverPath: string | null;
+}
+
+export interface ComicFields extends ComicSummary {
   createdAt: string | null;
   chapterCount: number;
   imageCount: number;
@@ -322,11 +373,7 @@ export interface ComicDetail extends Comic {
   chapters: ComicChapter[];
 }
 
-export interface RecentComicFields extends ReadingPosition {
-  id: number;
-  title: string;
-  author: string | null;
-  coverPath: string | null;
+export interface RecentComicFields extends ComicSummary, ReadingPosition {
   chapterTitle: string;
   updatedAt: string | null;
 }
@@ -391,18 +438,18 @@ export interface UpscaleJob {
   key: string;
   imageId: number;
   status: "queued" | "running" | "ready" | "failed";
-  url?: string;
-  error?: string;
+  url: string | null;
+  error: string | null;
 }
 
 export interface PrefetchPolicy {
   lookahead: number;
   source: "nvidia" | "fallback";
   reason: string;
-  utilization?: number;
-  memoryUsedMiB?: number;
-  memoryTotalMiB?: number;
-  processingMs?: number;
+  utilization: number | null;
+  memoryUsedMiB: number | null;
+  memoryTotalMiB: number | null;
+  processingMs: number | null;
 }
 
 export type Category = "api" | "image" | "upscale";
@@ -412,7 +459,6 @@ export interface Observation {
   attempts: number;
   failed: number;
   pending: number;
-  available?: boolean;
 }
 
 export interface HttpRecord {
@@ -466,14 +512,14 @@ export interface UpscaleRecord {
   requestedAt: string;
   priority: number;
   status: UpscaleJob["status"] | "submitting";
-  kind?: "inference" | "cache" | "shared";
-  key?: string;
-  originalUrl?: string;
-  url?: string;
-  width?: number;
-  height?: number;
+  kind: "inference" | "cache" | "shared" | null;
+  key: string | null;
+  originalUrl: string | null;
+  url: string | null;
+  width: number | null;
+  height: number | null;
   elapsedMs: number;
-  error?: string;
+  error: string | null;
 }
 
 export interface Monitor {
@@ -519,4 +565,5 @@ export interface Dashboard {
   superResolution: Monitor;
 }
 
-export type CacheAvailability = "enabled" | "paused" | "disabled" | "unavailable";
+export type CacheAvailability =
+  "enabled" | "paused" | "disabled" | "unavailable";

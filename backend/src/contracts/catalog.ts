@@ -3,11 +3,13 @@ export type Legacy<T, Names extends Record<string, keyof T>> = {
   /** @deprecated 新调用方使用对应驼峰字段。 */
   [K in keyof Names]: T[Names[K]];
 };
-export interface ComicFields {
+export interface ComicSummary {
   id: number;
   title: string;
   author: string | null;
   coverPath: string | null;
+}
+export interface ComicFields extends ComicSummary {
   createdAt: string | null;
   chapterCount: number;
   imageCount: number;
@@ -39,11 +41,7 @@ export interface ComicDetail extends Comic {
   progress: ReadingPosition | null;
   chapters: ComicChapter[];
 }
-export interface RecentComicFields extends ReadingPosition {
-  id: number;
-  title: string;
-  author: string | null;
-  coverPath: string | null;
+export interface RecentComicFields extends ComicSummary, ReadingPosition {
   chapterTitle: string;
   updatedAt: string | null;
 }

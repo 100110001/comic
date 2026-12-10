@@ -7,7 +7,8 @@ export type { PrefetchPolicy } from "../contracts/monitor";
 
 /** 只控制前瞻任务数量，不是 GPU 占用上限。指标为整卡负载。 */
 export class SuperResolutionPolicy {
-  private policy: PrefetchPolicy = {
+  private policy: Pick<PrefetchPolicy, "lookahead" | "source" | "reason"> &
+    Partial<PrefetchPolicy> = {
     lookahead: 4,
     source: "fallback",
     reason: "保守预处理",
@@ -35,7 +36,13 @@ export class SuperResolutionPolicy {
   }
 
   snapshot(): PrefetchPolicy {
-    return { ...this.policy, processingMs: this.processingMs };
+    return {
+      ...this.policy,
+      utilization: this.policy.utilization ?? null,
+      memoryUsedMiB: this.policy.memoryUsedMiB ?? null,
+      memoryTotalMiB: this.policy.memoryTotalMiB ?? null,
+      processingMs: this.processingMs ?? null,
+    };
   }
 
   /** 连续采样后才调整，正常压力每次只增加一页。 */

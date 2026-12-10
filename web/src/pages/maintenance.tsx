@@ -458,7 +458,7 @@ function PreviewResult({ job }: { job: Job }) {
     return (
       <div className="mt-4 space-y-3">
         <p>
-          修复漫画：{job.result.comicsFixed}；修复章节：{job.result.chaptersFixed}。
+          修复封面的漫画：{job.result.comicsFixed}；修复章节：{job.result.chaptersFixed}。
         </p>
         <p>数据库已完成；子进程缓存：{job.result.cache}。</p>
       </div>

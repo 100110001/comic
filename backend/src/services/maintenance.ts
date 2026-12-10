@@ -18,10 +18,11 @@ import {
   maintenanceResultSchemas,
   missingPreviewSchema,
 } from "../contracts/maintenance-result";
-type Job = Omit<MaintenanceJob, "operation" | "result"> & {
-  operation: MaintenanceInput["operation"];
-  result?: NonNullable<MaintenanceJob["result"]>;
-};
+type Job = Pick<MaintenanceJob, "id" | "status" | "startedAt"> &
+  Partial<Omit<MaintenanceJob, "operation" | "result">> & {
+    operation: MaintenanceInput["operation"];
+    result?: NonNullable<MaintenanceJob["result"]>;
+  };
 const jobs = new Map<string, Job>();
 let active: ChildProcess | undefined;
 let activeDone: Promise<void> | undefined;
@@ -30,7 +31,8 @@ let stopping = false;
 
 export function listMaintenanceJobs(): MaintenanceSummary[] {
   return [...jobs.values()].reverse().map((job) => {
-    const summary = maintenanceJobSchema.parse(job);
+    const summary: MaintenanceSummary & { result?: MaintenanceJob["result"] } =
+      maintenanceJobSchema.parse(job);
     delete summary.result;
     return summary;
   });

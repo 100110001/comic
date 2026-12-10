@@ -4,7 +4,7 @@ import { Slider } from "@/components/ui/slider";
 import { Choice } from "@/components/workbench";
 import { kindNames, ms, statusNames, type UpscaleRecord } from "@/lib/monitor";
 
-export function safeImageUrl(value?: string) {
+export function safeImageUrl(value: string | null | undefined) {
   if (!value) return null;
   try {
     const url = new URL(value, location.origin);

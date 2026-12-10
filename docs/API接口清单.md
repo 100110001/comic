@@ -35,4 +35,4 @@
 
 ## 文件接口
 
-- `GET /api/super-resolution/files/:key`：路径参数JobKeyParams，查询参数v可选且不作业务校验；成功为WebP文件，失败未发头时为JSON，已发头后可断流；支持HEAD、206和304。
+- `GET /api/super-resolution/files/:key`：路径参数JobKeyParams，查询参数g为缓存代际、v兼容旧调用，均可选且不作业务校验；成功为WebP文件，失败未发头时为JSON，已发头后可断流；支持HEAD、206和304。

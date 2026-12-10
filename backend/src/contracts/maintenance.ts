@@ -31,6 +31,6 @@ export type MaintenanceSummary = MaintenanceJobBase & {
 export type MaintenanceJob = {
   [K in keyof MaintenanceResults]: MaintenanceJobBase & {
     operation: K;
-    result?: MaintenanceResults[K];
+    result: MaintenanceResults[K] | null;
   };
 }[keyof MaintenanceResults];

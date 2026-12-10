@@ -5,7 +5,7 @@
 - [接口清单](API接口清单.md)与`web/types.ts`由`backend/src/contracts/index.ts`公开类型生成，覆盖`routes/index.ts`挂载的26个JSON接口及1个超分文件接口。前端使用`import type`，不加载后端代码。
 - `contracts/inputs.ts`、`utils/image-input.ts`、`utils/route-input.ts`、`utils/maintenance-input.ts`保存实际请求校验规则，公开输入从`z.input`推导，区别于转换后的业务参数。维护结果schema同时校验IPC和生成类型，同步历史复用同一schema。
 - `contracts/api.ts`登记方法、路径、params/query/body/data/顶层附加字段，控制器用`apiOk`受该契约约束。缺少分页等必需字段会编译失败。其他服务以返回注解复用公开类型，数据库原始行通过出口映射，不直接作为公开类型。
-- 从backend运行`npm run types:web`；再从web运行`pnpm exec oxfmt --write types.ts`。backend lint会核对类型与清单是否过期、实际API根挂载/方法/路径以及控制器响应key是否一致。生成物禁止any、unknown和后端import类型，生成不运行服务、不连接数据库或Redis。
+- 从backend运行`npm run types:web`，命令同时完成格式化。backend lint会核对类型与清单是否过期、实际API根挂载/方法/路径以及控制器响应key是否一致。生成物禁止any、unknown和后端import类型，生成不运行服务、不连接数据库或Redis。
 - API路由使用现有顶层字符串路径注册方式。不支持的数组、route链式及all注册会报错，需要先扩展覆盖检查。清单不把Express自动支持的HEAD、CORS OPTIONS重复计为独立业务接口。
 
 ## 统一字段规则
@@ -75,3 +75,14 @@ JSON成功统一`{code:0,message:"success",data}`，维护创建HTTP202，其他
 | 漫画分页与随机结果 | Pagination及其子集 | 随机抽样没有下一页语义，不伪造pageOffset |
 
 主服务缓存、维护任务生命周期和同步数据库提交结果是不同维度，不合并成一个success；实际可能数据库已完成而缓存失败。同步历史中的message仍保留审计语义，页面只展示一次失败提示。历史snake_case兼容别名由同一出口函数派生，没有两套维护逻辑；目前不删除，以免破坏已发布客户端。
+
+
+## 无值与字段合并规则
+
+- 响应模型中已定义但暂无值的字段明确返回 `null`，例如维护任务的 `result`、`completedAt`、`message`、超分的 `url`/`error` 和未采集的指标；前端类型使用 `T | null`。不使用 `undefined` 让 JSON 序列化悄悄删除字段。
+- 可选请求参数仍可省略。列表摘要不包含详情 `result`，属于不同模型的明确投影；不为所有接口塞入无关字段。已知否定状态仍使用 `false`，如 `terminationPending`。
+- 历史同步记录缺少可空字段时读取为 `null`，不要求修改历史文件。内部状态允许暂时未赋值，输出边界负责补齐。
+- 漫画与最近阅读复用 `ComicSummary`；旧客户端字段别名从规范字段同值派生，暂不删除。非法 ID、计数、布尔和时间值会进入错误响应，不伪造成功数据。数据库返回的数字字符串 revision 先验证转为数字，再比较和递增。
+- 章节排序修复的 `comicsFixed` 表示修复封面的漫画数；维护 `stage` 是最后观察到的阶段，不保证就是最初失败阶段。文件接口 `g` 为缓存代际参数，保留历史 `v` 描述。
+
+生成覆盖所有已登记的 27 个 API 方法，并静态核对实际路由；不通过逐个调用业务接口猜测类型。`npm run types:web` 一次完成生成与格式化，Web 的 Oxfmt 排除该生成文件，类型检查与 Oxlint 继续执行。
