@@ -40,3 +40,7 @@ scope: feature
 - 不设置生产通用SPA回退：未知API、static原图、超分文件及不存在的assets仍返回相应错误，源码、配置和仓库目录不公开。管理端index.html缺失时页面返回中文503；业务API不因此停用。
 
 - 全部API公开类型使用后端生成的`web/types.ts`，生成与漂移检查见api-contracts.spec.md。维护与监控页面直接引用生成类型，监控不再维护一份手写响应模型。该文件只含类型，不将后端运行时引入浏览器。
+
+## 生成类型的格式所有权
+
+backend 的 npm run types:web 完成所有登记 API 的类型与清单生成并格式化。web/types.ts 禁止手改，由 Web Oxfmt 排除，但仍参与 Oxlint 和 TypeScript 检查。页面按生成的 T | null 处理暂无结果与指标。

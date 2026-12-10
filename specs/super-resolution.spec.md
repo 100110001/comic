@@ -71,3 +71,7 @@ scope: feature
 阅读器的开关、滚动布局及错误回退见 `specs/reader.spec.md`；来源隔离见 `specs/data-layer.convention.md`；输出解码仍遵循 `specs/image-loading.convention.md`。
 
 - 初始化、任务失败及图片回退的日志不输出原异常或进程路径；使用固定操作及白名单错误码，任务失败可用 taskKey 关联。共享初始化与推理不绑定单个请求 ID，图片解析的单图回退可关联当前请求；原图回退、任务状态与重试语义不变。
+
+## 可空输出
+
+任务 url/error、请求记录可空元数据、未采集的前瞻策略指标在响应中明确为 null；不因内部字段未赋值而省略响应字段。未知任务继续使用 imageId=0、failed 哨兵，已就绪 URL 和现有图片交付语义保持。

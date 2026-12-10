@@ -42,3 +42,7 @@ scope: feature
 - `backend/src/contracts/maintenance.ts`集中公开任务类型，`contracts/api.ts`登记HTTP契约，任务服务直接使用该类型。输入从Zod的maintenanceInput推导，不独立手写前端请求类型。`npm run types:web`从backend执行，生成`web/types.ts`，页面只导入类型，不加载后端模块。
 - 生成器只使用TypeScript编译器分析类型，不启动服务、连接数据库或Redis。backend lint包含`types:web:check`，比较语法结构，允许前后端格式化差异，类型漂移失败。生成文件纳入提交，不手动编辑。
 - 维护result由operation区分完整结果，父进程使用同一schema验证IPC；类型不匹配会请求终止并继续既有缓存收尾。列表返回MaintenanceSummary，详情返回MaintenanceJob；前端直接按operation缩窄，不使用unknown结果断言。全API覆盖与生成规则见api-contracts.spec.md。类型检查不替代HTTP运行时校验。
+
+## 可空结果与计数语义
+
+任务详情和创建结果中的 result、completedAt、message、stage、mainCache 无值时明确为 null；列表摘要不包含 result，terminationPending 默认为 false。同步及整理预览可空字段在 schema 输出补齐为 null，历史记录省略字段仍可读取，无需迁移。comicsFixed 为修复封面的漫画数；stage 为最后观察阶段，不等同于最初失败阶段。

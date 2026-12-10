@@ -19,7 +19,7 @@ scope: feature
 
 ## 生成与检查
 
-- 从backend执行npm run types:web，再从web格式化types.ts。生成文件入库，禁止手改；backend lint中的types:web:check比较类型语法树与接口清单，格式工具差异不误报，字段漂移失败。
+- 从backend执行npm run types:web，一次完成类型、接口清单生成及格式化。生成文件入库，禁止手改；backend lint中的types:web:check比较类型语法树与接口清单，格式工具差异不误报，字段漂移失败。
 - 静态检查当前app API根挂载、routes中的方法/路径及controller响应key。JSON路由必须使用公开响应契约，未登记/重复/错误路径会失败；数组路径、route链式、all等不支持形式明确报错。新增注册写法须先扩展检查，不允许静默漏项。API业务注册集中于routes顶层，app现有正文解析中间件不算独立接口。
 - API清单从同一登记生成，手册只补TypeScript不能表达的范围、词法和兼容语义，不复制一套模型。文件接口允许HEAD、206、304及发头后断流；静态落空可能为HTML，页面缺构建503纯文本。
 
@@ -28,3 +28,11 @@ scope: feature
 旧Flutter读取的snake_case及true/1收藏兼容已核对；新版统一boolean并新增camelCase。无客户端发版或最低版本调整、无数据迁移，本轮未部署。旧分页布局和超分未知任务imageId=0/failed哨兵保持；不把多维维护结果合成单一成功值。
 
 现有后端/Flutter/Web门禁与临时隔离验证覆盖字段映射、输入规则、维护结果、类型错误编译拒绝和路由/生成物漂移。未连接真实业务库、未执行真实维护、无新增测试文件。
+
+## 无值与出口校验
+
+响应模型的可空字段始终存在，以 null 表示暂无值；输入可选字段仍可省略，摘要投影不携带详情 result。已知布尔状态使用 true/false。内部未赋值状态在出口归一化，不将 undefined 暴露为响应契约。
+
+ComicSummary 复用漫画身份、标题、作者、封面。出口验证整数范围、布尔、文本与时间，非法值进入安全错误响应；不把坏值强转为 0、false、NaN 或占位字符串。阅读进度 revision 从数据库读取后先验证并转为数字，再比较及递增；只有不存在进度记录时默认 0。
+
+生成器使用后端已有格式化依赖，Web Oxfmt 排除 types.ts，Oxlint 和 TypeScript 检查仍覆盖它。文件查询契约包含缓存代际 g 与历史 v。
