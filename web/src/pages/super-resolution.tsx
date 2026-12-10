@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { Choice, DataTable, Metric, Panel, PollBar } from "@/components/workbench";
-import { ImagePreview } from "@/components/image-preview";
+import { ImagePreview, type PreviewPreferences } from "@/components/image-preview";
 import {
   clock,
   kindNames,
@@ -44,6 +44,11 @@ function MonitorWorkspace({ data }: { data: Monitor }) {
   const [kind, setKind] = useState(() => queryValue("kind", Object.keys(kindNames), "all"));
   const [selected, setSelected] = useState<number | null | undefined>(undefined);
   const [ratio, setRatio] = useState(0.6);
+  const [previewPreferences, setPreviewPreferences] = useState<PreviewPreferences>({
+    mode: "compare",
+    split: 50,
+    zoom: "fit",
+  });
   const layout = useRef<HTMLDivElement>(null);
   const records = data.requests;
   if (selected === undefined && records.length) {
@@ -231,6 +236,8 @@ function MonitorWorkspace({ data }: { data: Monitor }) {
             <ImagePreview
               key={`${record.id}:${record.status}:${record.originalUrl}:${record.url}`}
               record={record}
+              preferences={previewPreferences}
+              onPreferencesChange={setPreviewPreferences}
             />
           ) : (
             <p className="empty">从请求表格选择一行，查看图片对比。</p>

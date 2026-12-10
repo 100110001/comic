@@ -23,16 +23,27 @@ export function safeImageUrl(value?: string) {
 }
 
 // 由记录及 URL 组成的 key 挂载新实例，旧图事件只能影响已卸载的预览。
-export function ImagePreview({ record }: { record: UpscaleRecord }) {
+export type PreviewPreferences = { mode: string; split: number; zoom: string };
+
+export function ImagePreview({
+  record,
+  preferences,
+  onPreferencesChange,
+}: {
+  record: UpscaleRecord;
+  preferences: PreviewPreferences;
+  onPreferencesChange: (value: PreviewPreferences) => void;
+}) {
   const original = safeImageUrl(record.originalUrl);
   const enhanced = record.status === "ready" ? safeImageUrl(record.url) : null;
   const [natural, setNatural] = useState({ width: 0, height: 0 });
   const [available, setAvailable] = useState(false);
   const [originalError, setOriginalError] = useState(false);
   const [enhancedError, setEnhancedError] = useState(false);
-  const [mode, setMode] = useState("compare");
-  const [split, setSplit] = useState(50);
-  const [zoom, setZoom] = useState("fit");
+  const { mode, split, zoom } = preferences;
+  const setMode = (mode: string) => onPreferencesChange({ ...preferences, mode });
+  const setSplit = (split: number) => onPreferencesChange({ ...preferences, split });
+  const setZoom = (zoom: string) => onPreferencesChange({ ...preferences, zoom });
   const [bounds, setBounds] = useState({ width: 0, height: 0 });
   const canvas = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
