@@ -15,6 +15,7 @@ redis.on("error", () => {}); // 静默，启动时统一打印
 const TTL = 60 * 60 * 24; // 24h
 const CACHE_PREFIX = "comic:";
 const CACHE_GENERATION_KEY = `${CACHE_PREFIX}generation`;
+let projectCacheDisabled = false;
 
 export interface CacheEntry<T> {
   value: T | null;
@@ -26,9 +27,11 @@ function dataKey(generation: string, key: string): string {
 }
 
 export async function cacheGet<T>(key: string): Promise<CacheEntry<T>> {
+  if (projectCacheDisabled) return { value: null, generation: null };
   try {
     const generation = (await redis.get(CACHE_GENERATION_KEY)) ?? "0";
     const val = await redis.get(dataKey(generation, key));
+    if (projectCacheDisabled) return { value: null, generation: null };
     return {
       value: val ? (JSON.parse(val) as T) : null,
       generation,
@@ -44,7 +47,7 @@ export async function cacheSet(
   generation: string | null,
   ttl = TTL,
 ): Promise<void> {
-  if (generation == null) return;
+  if (generation == null || projectCacheDisabled) return;
 
   try {
     await redis.set(dataKey(generation, key), JSON.stringify(value), "EX", ttl);
@@ -54,7 +57,13 @@ export async function cacheSet(
 }
 
 export async function invalidateProjectCache(): Promise<number> {
-  return redis.incr(CACHE_GENERATION_KEY);
+  try {
+    return await redis.incr(CACHE_GENERATION_KEY);
+  } catch (error) {
+    // 连接可读也不能证明整体失效成功；本实例直到重启都不能重用旧数据。
+    projectCacheDisabled = true;
+    throw error;
+  }
 }
 
 let apiCacheDisabled = false;
@@ -64,7 +73,8 @@ export async function apiCacheGet<T>(
   key: string,
   groups: string[],
 ): Promise<CacheEntry<T>> {
-  if (apiCacheDisabled) return { value: null, generation: null };
+  if (projectCacheDisabled || apiCacheDisabled)
+    return { value: null, generation: null };
   try {
     const versions = await redis.mget(
       CACHE_GENERATION_KEY,
@@ -75,7 +85,8 @@ export async function apiCacheGet<T>(
     );
     const value = await redis.get(dataKey(generation, key));
     // 失效失败可能发生在上述读取期间，不能再返回旧缓存。
-    if (apiCacheDisabled) return { value: null, generation: null };
+    if (projectCacheDisabled || apiCacheDisabled)
+      return { value: null, generation: null };
     return { value: value ? (JSON.parse(value) as T) : null, generation };
   } catch {
     return { value: null, generation: null };
