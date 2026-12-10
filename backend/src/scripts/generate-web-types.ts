@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { verifyApiRoutes } from "./verify-api-routes";
+import { verifyResponseTypes } from "./verify-response-types";
 
 async function main() {
   // 只解析类型，不加载业务模块；生成过程不启动服务或连接数据库。
@@ -37,9 +38,9 @@ async function main() {
         exported.flags & ts.SymbolFlags.Alias
           ? checker.getAliasedSymbol(exported)
           : exported;
-      return checker
-        .getPropertiesOfType(checker.getDeclaredTypeOfSymbol(target))
-        .map((item) => item.name);
+      const type = checker.getDeclaredTypeOfSymbol(target);
+      if (name === "ApiEndpoints") verifyResponseTypes(checker, type, source);
+      return checker.getPropertiesOfType(type).map((item) => item.name);
     };
     const fileEndpoints = new Set(endpoints("FileEndpoints"));
     verifyApiRoutes(
