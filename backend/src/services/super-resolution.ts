@@ -86,6 +86,7 @@ export class SuperResolutionService {
   private childDone?: Promise<void>;
   private terminateChild?: (message: string) => void;
   private engineBlocked = false;
+  private cacheBudgetUncertain = false;
   private root = "";
   private cache = "";
 
@@ -328,6 +329,8 @@ export class SuperResolutionService {
       order: ++this.order,
     };
     const cached = await this.locked(async () => {
+      // 回收失败可能留下已发布文件；重试不能靠缓存命中绕过容量检查。
+      if (this.cacheBudgetUncertain) await this.prune();
       const target = path.join(this.cache, `${key}.webp`);
       try {
         const cachedStat = await fs.stat(target);
@@ -608,6 +611,7 @@ export class SuperResolutionService {
   }
 
   private async prune(protectedKey?: string): Promise<void> {
+    this.cacheBudgetUncertain = true;
     const entries = await fs.readdir(this.cache);
     const files = await Promise.all(
       entries
@@ -630,6 +634,7 @@ export class SuperResolutionService {
         task.error = "超分缓存已回收，请重试";
       }
     }
+    this.cacheBudgetUncertain = false;
   }
 
   async file(key: string): Promise<string> {
