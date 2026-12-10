@@ -1,3 +1,6 @@
+import { apiOk } from "../utils/contract-response";
+import { favoriteAuthorResponse } from "../utils/catalog-response";
+import { favoriteAuthorBodySchema } from "../contracts/inputs";
 import { logFailure } from "../utils/failure-log";
 import {
   getFavoriteAuthors,
@@ -5,16 +8,7 @@ import {
   unfavoriteAuthor,
 } from "../services/favorite-authors";
 import type { Request, Response } from "express";
-import { z } from "zod";
-import { ok, fail } from "../utils/response";
-
-const favoriteAuthorBodySchema = z.object({
-  author: z
-    .string()
-    .trim()
-    .min(1)
-    .refine((value) => Array.from(value).length <= 100),
-});
+import { fail } from "../utils/response";
 
 export async function getFavoriteAuthorsController(
   _req: Request,
@@ -22,7 +16,7 @@ export async function getFavoriteAuthorsController(
 ) {
   try {
     const result = await getFavoriteAuthors();
-    ok(res, result);
+    apiOk("GET /api/favorite-authors", res, result.map(favoriteAuthorResponse));
   } catch (err) {
     logFailure("author.list", err, res.locals?.requestId);
     fail(res, "Failed to fetch favorite authors", 1, 500);
@@ -37,7 +31,7 @@ export async function favoriteAuthorController(req: Request, res: Response) {
     const { author } = parsed.data;
 
     const result = await favoriteAuthor(author);
-    ok(res, result);
+    apiOk("POST /api/favorite-authors", res, result);
   } catch (err) {
     logFailure("author.favorite", err, res.locals?.requestId);
     fail(res, "Failed to favorite author", 1, 500);
@@ -52,7 +46,7 @@ export async function unfavoriteAuthorController(req: Request, res: Response) {
     const { author } = parsed.data;
 
     const result = await unfavoriteAuthor(author);
-    ok(res, result);
+    apiOk("DELETE /api/favorite-authors", res, result);
   } catch (err) {
     logFailure("author.unfavorite", err, res.locals?.requestId);
     fail(res, "Failed to unfavorite author", 1, 500);

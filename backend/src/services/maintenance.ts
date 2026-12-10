@@ -9,16 +9,28 @@ import {
 import { ServiceError } from "./service-error";
 import { beginMaintenanceCache, disableProjectCache } from "../db/redis";
 
-import type { MaintenanceJob as Job } from "../contracts/maintenance";
+import type {
+  MaintenanceJob,
+  MaintenanceSummary,
+} from "../contracts/maintenance";
+import {
+  maintenanceJobSchema,
+  maintenanceResultSchemas,
+  missingPreviewSchema,
+} from "../contracts/maintenance-result";
+type Job = Omit<MaintenanceJob, "operation" | "result"> & {
+  operation: MaintenanceInput["operation"];
+  result?: NonNullable<MaintenanceJob["result"]>;
+};
 const jobs = new Map<string, Job>();
 let active: ChildProcess | undefined;
 let activeDone: Promise<void> | undefined;
 let terminateActive: (() => void) | undefined;
 let stopping = false;
 
-export function listMaintenanceJobs() {
+export function listMaintenanceJobs(): MaintenanceSummary[] {
   return [...jobs.values()].reverse().map((job) => {
-    const summary = { ...job };
+    const summary = maintenanceJobSchema.parse(job);
     delete summary.result;
     return summary;
   });
@@ -30,7 +42,7 @@ export function getMaintenanceJob(id: string) {
       "not_found",
       "任务不存在或已随服务重启失效，请重新预览",
     );
-  return structuredClone(job);
+  return maintenanceJobSchema.parse(job);
 }
 export function startMaintenance(input: MaintenanceInput) {
   if (stopping || active)
@@ -50,9 +62,13 @@ export function startMaintenance(input: MaintenanceInput) {
         "conflict",
         "请先完成本服务实例的缺失预览，再确认同步",
       );
-    const guard = preview.result?.missingGuard as
-      { blocked?: boolean } | undefined;
-    const confirmation = preview.result?.confirmation;
+    const parsedPreview = missingPreviewSchema.safeParse(preview.result);
+    const guard = parsedPreview.success
+      ? parsedPreview.data.missingGuard
+      : undefined;
+    const confirmation = parsedPreview.success
+      ? parsedPreview.data.confirmation
+      : undefined;
     if (
       guard?.blocked !== false ||
       typeof confirmation !== "string" ||
@@ -105,7 +121,7 @@ export function startMaintenance(input: MaintenanceInput) {
   activeDone = done;
   jobs.set(job.id, job);
   while (jobs.size > 20) jobs.delete(jobs.keys().next().value!);
-  let result: Record<string, unknown> | undefined;
+  let result: Job["result"];
   let failed = false;
   let interrupted = false;
   let closed = false;
@@ -137,7 +153,11 @@ export function startMaintenance(input: MaintenanceInput) {
       return interrupt();
     if (parsed.data.type === "progress") job.stage = parsed.data.stage;
     else if (parsed.data.type === "result") {
-      result = parsed.data.data;
+      const checkedResult = maintenanceResultSchemas[job.operation].safeParse(
+        parsed.data.data,
+      );
+      if (!checkedResult.success) return interrupt();
+      result = checkedResult.data;
       resultOk = parsed.data.ok;
     } else {
       failed = true;
@@ -176,7 +196,7 @@ export function startMaintenance(input: MaintenanceInput) {
         else {
           job.status = result || failed ? "failed" : "interrupted";
           job.message ??=
-            typeof result?.message === "string"
+            result && "message" in result && typeof result.message === "string"
               ? result.message
               : "维护未成功完成，可能已有部分更新，请核对结果";
         }
@@ -197,7 +217,7 @@ export function startMaintenance(input: MaintenanceInput) {
   } catch {
     interrupt();
   }
-  return structuredClone(job);
+  return maintenanceJobSchema.parse(job);
 }
 
 export function forceStopMaintenance() {

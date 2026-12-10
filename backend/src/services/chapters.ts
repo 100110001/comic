@@ -1,3 +1,4 @@
+import type { ChapterImage as ChapterImageResponse } from "../contracts/catalog";
 import { logFailure } from "../utils/failure-log";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -152,7 +153,7 @@ export async function resolveChapterImages(
     )
     .digest("hex");
   const cacheKey = `chapter:${id}:images:${fingerprint}:${requested ?? "all"}`;
-  const cached = await cacheGet<unknown[]>(cacheKey);
+  const cached = await cacheGet<ChapterImageResponse[]>(cacheKey);
   onCacheOutcome(
     cached.generation === null ? "unavailable" : cached.value ? "hit" : "miss",
   );

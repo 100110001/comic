@@ -30,7 +30,9 @@ export function imageTransferLimit({
     const unavailable = () => {
       res.setHeader("Retry-After", "1");
       res.setHeader("Cache-Control", "no-store");
-      res.status(503).json({ code: 503, message: "图片加载繁忙，请稍后重试" });
+      res
+        .status(503)
+        .json({ code: 503, message: "图片加载繁忙，请稍后重试", data: null });
     };
     if (active >= concurrency && waiting.size >= maxQueued) {
       unavailable();

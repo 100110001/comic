@@ -50,6 +50,6 @@ export function previewOrganize() {
     totalItems,
     items,
     truncated: totalItems > items.length,
-    readOnly: true,
+    readOnly: true as const,
   };
 }

@@ -7,7 +7,8 @@ import { imageSize } from "image-size";
 import { config } from "../config";
 import { superResolutionPolicy } from "./super-resolution-policy";
 
-export const SUPER_RESOLUTION_WINDOW_SIZE = 11;
+import { SUPER_RESOLUTION_WINDOW_SIZE } from "../utils/image-input";
+export { SUPER_RESOLUTION_WINDOW_SIZE };
 
 export class SuperResolutionError extends Error {}
 
@@ -16,29 +17,11 @@ export interface UpscaleSource {
   path: string;
   version: string;
 }
-export interface UpscaleJob {
-  key: string;
-  imageId: number;
-  status: "queued" | "running" | "ready" | "failed";
-  url?: string;
-  error?: string;
-}
-export interface UpscaleRequestRecord {
-  id: number;
-  imageId: number;
-  filename: string;
-  requestedAt: string;
-  priority: number;
-  status: UpscaleJob["status"] | "submitting";
-  kind?: "inference" | "cache" | "shared";
-  key?: string;
-  originalUrl?: string;
-  url?: string;
-  width?: number;
-  height?: number;
+import type { UpscaleJob, UpscaleRecord, Monitor } from "../contracts/monitor";
+export type { UpscaleJob } from "../contracts/monitor";
+export type UpscaleRequestRecord = Omit<UpscaleRecord, "elapsedMs"> & {
   elapsedMs?: number;
-  error?: string;
-}
+};
 interface RequestRecord extends UpscaleRequestRecord {
   epoch: number;
   time: number;
@@ -244,7 +227,7 @@ export class SuperResolutionService {
     }
   }
 
-  monitor() {
+  monitor(): Monitor {
     return {
       enabled: this.options.enabled,
       total: this.requestCount,

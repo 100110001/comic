@@ -1,3 +1,4 @@
+import type { CacheAvailability } from "../contracts/monitor";
 import Redis from "ioredis";
 import { randomUUID } from "node:crypto";
 import { config } from "../config";
@@ -130,7 +131,10 @@ export async function invalidateProjectCache(): Promise<string> {
 
 let apiCacheDisabled = false;
 /** 只反映连接与本进程旁路策略，不主动探测 Redis。 */
-export function cacheAvailability() {
+export function cacheAvailability(): {
+  chapter: CacheAvailability;
+  api: CacheAvailability;
+} {
   const state = (disabled: boolean) =>
     disabled
       ? "disabled"

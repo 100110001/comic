@@ -2,15 +2,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 const execute = promisify(execFile);
-export interface PrefetchPolicy {
-  lookahead: number;
-  source: "nvidia" | "fallback";
-  reason: string;
-  utilization?: number;
-  memoryUsedMiB?: number;
-  memoryTotalMiB?: number;
-  processingMs?: number;
-}
+import type { PrefetchPolicy } from "../contracts/monitor";
+export type { PrefetchPolicy } from "../contracts/monitor";
 
 /** 只控制前瞻任务数量，不是 GPU 占用上限。指标为整卡负载。 */
 export class SuperResolutionPolicy {

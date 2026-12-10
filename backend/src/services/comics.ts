@@ -1,4 +1,5 @@
 import { invalidateApiCache } from "../db/redis";
+import type { ProgressVersion, ProgressResult } from "../contracts/catalog";
 import { ServiceError } from "./service-error";
 import { db } from "../db/knex";
 import { config } from "../config";
@@ -127,14 +128,16 @@ export async function getComics({
   return { rows, total };
 }
 
-export async function getComicProgressVersion(id: number) {
+export async function getComicProgressVersion(
+  id: number,
+): Promise<ProgressVersion> {
   const comic = await db("comics")
     .where({ id })
     .whereNull("deleted_at")
     .first();
   if (!comic) throw new ServiceError("not_found", "Comic not found");
   const progress = await db("reading_progress").where({ comic_id: id }).first();
-  return { comicId: id, revision: progress?.revision ?? 0 };
+  return { comicId: id, revision: Number(progress?.revision ?? 0) };
 }
 
 export async function updateComicProgress(
@@ -142,7 +145,7 @@ export async function updateComicProgress(
   chapterId: number,
   pageNumber: number,
   expectedRevision?: number,
-) {
+): Promise<ProgressResult> {
   const revision = await db.transaction(async (trx) => {
     // 锁已存在的漫画行，首次还没有进度时也能串行化同一本漫画的写入。
     const comic = await trx("comics")
@@ -187,7 +190,7 @@ export async function updateComicProgress(
   });
   // 版本核对和写入已提交；拒绝或事务回滚不会进入缓存失效。
   await invalidateApiCache(["recent", `detail:${id}`]);
-  return { comicId: id, chapterId, pageNumber, revision };
+  return { comicId: id, chapterId, pageNumber, revision: Number(revision) };
 }
 
 export async function favoriteComic(id: number) {

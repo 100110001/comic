@@ -1,10 +1,13 @@
+import type { Dashboard } from "../contracts/monitor";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { config } from "../config";
 import { db } from "../db/knex";
 import { cacheAvailability, redis } from "../db/redis";
 
-async function librarySnapshot() {
+async function librarySnapshot(): Promise<
+  Dashboard["infrastructure"]["library"]
+> {
   try {
     const rows = await db
       .raw(
@@ -27,7 +30,7 @@ async function librarySnapshot() {
     };
   }
 }
-async function cacheSnapshot() {
+async function cacheSnapshot(): Promise<Dashboard["infrastructure"]["cache"]> {
   const maxBytes = config.superResolution.maxBytes;
   try {
     let bytes = 0,
@@ -68,7 +71,7 @@ async function bounded<T>(work: Promise<T>, fallback: T): Promise<T> {
     clearTimeout(timer);
   }
 }
-async function sample() {
+async function sample(): Promise<Dashboard["infrastructure"]> {
   libraryWork ??= librarySnapshot().finally(() => {
     libraryWork = undefined;
   });

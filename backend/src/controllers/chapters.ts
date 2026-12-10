@@ -1,8 +1,9 @@
+import { apiOk } from "../utils/contract-response";
 import { logFailure } from "../utils/failure-log";
 import type { Request, Response } from "express";
 import { dimensionsSchema } from "../utils/image-input";
 import { positiveIdSchema } from "../utils/route-input";
-import { ok, fail } from "../utils/response";
+import { fail } from "../utils/response";
 import { getChapterImages, resolveChapterImages } from "../services/chapters";
 import { ServiceError } from "../services/service-error";
 
@@ -34,7 +35,7 @@ export async function getChapterImagesController(req: Request, res: Response) {
         res.locals.cacheOutcome = outcome;
       },
     );
-    ok(res, result.data);
+    apiOk("GET /api/chapters/:id/images", res, result.data);
     result.complete();
   } catch (error) {
     if (error instanceof ServiceError)

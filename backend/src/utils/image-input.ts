@@ -17,3 +17,5 @@ export const dimensionsSchema = z
   .pipe(z.array(positiveIdSchema).min(1).max(11))
   .refine((ids) => new Set(ids).size === ids.length)
   .transform((ids) => ids.join(","));
+
+export const SUPER_RESOLUTION_WINDOW_SIZE = 11;

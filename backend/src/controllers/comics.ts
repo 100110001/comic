@@ -1,6 +1,12 @@
+import { apiOk } from "../utils/contract-response";
+import { comicResponse, comicDetailResponse } from "../utils/catalog-response";
+import {
+  listFiltersSchema,
+  randomSeedSchema,
+  progressBodySchema,
+} from "../contracts/inputs";
 import { logFailure } from "../utils/failure-log";
 import type { NextFunction, Request, Response } from "express";
-import { z } from "zod";
 import {
   updateComicProgress,
   getComicProgressVersion,
@@ -12,25 +18,8 @@ import {
   openComicSourceDirectory,
 } from "../services/comics";
 import { ServiceError, ComicDirectoryError } from "../services/service-error";
-import { ok, fail } from "../utils/response";
+import { fail } from "../utils/response";
 import { positiveIdSchema } from "../utils/route-input";
-
-const progressBodySchema = z.object({
-  expectedRevision: z.int().min(0).max(4294967295).optional(),
-  chapterId: z.union([z.int().positive(), positiveIdSchema]),
-  // JSON 整数与完整十进制数字字符串均兼容，页码允许从 0 开始。
-  pageNumber: z
-    .union([
-      z.int().nonnegative(),
-      z
-        .string()
-        .min(1)
-        .refine((value) => !/[^0-9]/.test(value))
-        .transform(Number)
-        .pipe(z.int().nonnegative()),
-    ])
-    .pipe(z.int().min(0).max(65535)),
-});
 
 export async function openComicDirectoryController(
   req: Request,
@@ -42,7 +31,7 @@ export async function openComicDirectoryController(
   try {
     const result = await openComicSourceDirectory(id);
     if (!result) return fail(res, "漫画不存在", 1, 404);
-    ok(res, result);
+    apiOk("POST /api/comics/:id/open-directory", res, result);
   } catch (error) {
     logFailure("comic.open-directory", error, res.locals?.requestId);
     fail(
@@ -61,7 +50,7 @@ export async function getComicDetailController(req: Request, res: Response) {
   try {
     const comic = await getComicDetail(Number(req.params.id));
     if (!comic) return fail(res, "Comic not found", 1, 404);
-    ok(res, comic);
+    apiOk("GET /api/comics/:id", res, comicDetailResponse(comic));
   } catch (error) {
     logFailure("comic.detail", error, res.locals?.requestId);
     fail(res, "Failed to fetch comic", 1, 500);
@@ -69,15 +58,6 @@ export async function getComicDetailController(req: Request, res: Response) {
 }
 
 // 种子允许 0 和负数，但不接受指数、空白或部分数字解析。
-const randomSeedSchema = z
-  .string()
-  .refine((value) => {
-    const digits = value.startsWith("-") ? value.slice(1) : value;
-    return digits.length > 0 && !/[^0-9]/.test(digits);
-  })
-  .transform(Number)
-  .pipe(z.int());
-
 export interface ComicListLocals {
   requestId?: string;
   comicList: {
@@ -89,12 +69,6 @@ export interface ComicListLocals {
     recent: boolean;
   };
 }
-
-const listFiltersSchema = z.object({
-  keyword: z.string().trim().default(""),
-  random: z.enum(["0", "1"]).default("0"),
-  sort: z.enum(["title", "recent"]).default("title"),
-});
 
 export function validateComicListQuery(
   req: Request,
@@ -153,7 +127,11 @@ export async function getComicsController(
       recent,
       seed,
     });
-    ok(res, rows, { pageOffset, pageSize, total });
+    apiOk("GET /api/comics", res, rows.map(comicResponse), {
+      pageOffset,
+      pageSize,
+      total,
+    });
   } catch (error) {
     logFailure("comic.list", error, res.locals?.requestId);
     fail(res, "Failed to fetch comics", 1, 500);
@@ -169,7 +147,10 @@ export async function getRandomComicsController(req: Request, res: Response) {
     if (!parsedSize.success) return fail(res, "pageSize 必须为正安全整数");
     const size = Math.min(100, parsedSize.data);
     const rows = await getRandomComics(size);
-    ok(res, rows, { pageSize: size, total: rows.length });
+    apiOk("GET /api/comics/random", res, rows.map(comicResponse), {
+      pageSize: size,
+      total: rows.length,
+    });
   } catch (error) {
     logFailure("comic.random", error, res.locals?.requestId);
     fail(res, "Failed to fetch random comics", 1, 500);
@@ -184,7 +165,11 @@ export async function getComicProgressVersionController(
   const parsedId = positiveIdSchema.safeParse(req.params.id);
   if (!parsedId.success) return fail(res, "漫画 ID 必须为正安全整数");
   try {
-    ok(res, await getComicProgressVersion(parsedId.data));
+    apiOk(
+      "GET /api/comics/:id/progress",
+      res,
+      await getComicProgressVersion(parsedId.data),
+    );
   } catch (err) {
     if (err instanceof ServiceError) return fail(res, err.message, 1, 404);
     logFailure("comic.progress-version", err, res.locals?.requestId);
@@ -215,7 +200,7 @@ export async function updateComicProgressController(
       pageNumber,
       expectedRevision,
     );
-    ok(res, result);
+    apiOk("PUT /api/comics/:id/progress", res, result);
   } catch (err) {
     if (err instanceof ServiceError)
       return fail(res, err.message, 1, err.reason === "conflict" ? 409 : 404);
@@ -231,7 +216,7 @@ export async function favoriteComicController(req: Request, res: Response) {
     const id = parsedId.data;
 
     const result = await favoriteComic(id);
-    ok(res, result);
+    apiOk("POST /api/comics/:id/favorite", res, result);
   } catch (err) {
     if (err instanceof ServiceError) return fail(res, err.message, 1, 404);
     logFailure("comic.favorite", err, res.locals?.requestId);
@@ -246,7 +231,7 @@ export async function unfavoriteComicController(req: Request, res: Response) {
     const id = parsedId.data;
 
     const result = await unfavoriteComic(id);
-    ok(res, result);
+    apiOk("DELETE /api/comics/:id/favorite", res, result);
   } catch (err) {
     if (err instanceof ServiceError) return fail(res, err.message, 1, 404);
     logFailure("comic.unfavorite", err, res.locals?.requestId);

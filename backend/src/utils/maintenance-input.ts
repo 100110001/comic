@@ -1,4 +1,6 @@
 import { z } from "zod";
+export const maintenanceIdSchema = z.uuid();
+export type MaintenanceIdParams = { id: z.input<typeof maintenanceIdSchema> };
 
 const preview = z
   .object({ operation: z.enum(["preview-missing", "preview-organize"]) })
@@ -8,7 +10,7 @@ export const maintenanceInput = z.discriminatedUnion("operation", [
   z
     .object({
       operation: z.literal("sync"),
-      previewId: z.uuid(),
+      previewId: maintenanceIdSchema,
       confirmed: z.literal(true),
     })
     .strict(),

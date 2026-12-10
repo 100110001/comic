@@ -1,51 +1,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { z } from "zod";
 
-const resultSchema = z
-  .object({
-    schemaVersion: z.literal(1),
-    event: z.literal("comic_sync_result"),
-    runId: z.uuid(),
-    completedAt: z.string().refine((value) => {
-      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value))
-        return false;
-      const time = Date.parse(value);
-      return Number.isFinite(time) && new Date(time).toISOString() === value;
-    }),
-    status: z.enum(["success", "failed"]),
-    stage: z.enum([
-      "validate",
-      "connect",
-      "lock",
-      "scan",
-      "missing-check",
-      "import",
-      "mark-missing",
-      "save",
-      "cache",
-      "close",
-    ]),
-    scannedComics: z.int().nonnegative().nullable(),
-    database: z.enum(["not-started", "partial-or-unknown", "completed"]),
-    cache: z.enum(["not-started", "unknown", "cleared", "skipped"]),
-    durationMs: z.int().nonnegative(),
-    message: z.string().max(300).optional(),
-    missingGuard: z
-      .object({
-        missingCount: z.int().nonnegative(),
-        visibleBeforeImport: z.int().nonnegative(),
-        maxCount: z.literal(10),
-        maxPercent: z.literal(20),
-        blocked: z.boolean(),
-      })
-      .strict()
-      .optional(),
-  })
-  .strict();
-
-export type SyncResult = z.infer<typeof resultSchema>;
+import { syncResultSchema as resultSchema } from "../contracts/maintenance-result";
+export type { SyncResult } from "../contracts/maintenance-result";
+import type { SyncResult } from "../contracts/maintenance-result";
 const OUTPUT = path.join(__dirname, "../../data/sync-history");
 const MAX_BYTES = 4096;
 const KEEP = 20;

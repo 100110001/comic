@@ -1,36 +1,28 @@
+import { apiOk } from "../utils/contract-response";
+import { jobKeysSchema, jobsBodySchema } from "../contracts/inputs";
 import { logFailure } from "../utils/failure-log";
 import type { Request, Response } from "express";
-import { z } from "zod";
-import { imageReferenceSchema, jobKeySchema } from "../utils/image-input";
+import { jobKeySchema } from "../utils/image-input";
 import { submitSuperResolutionJobs } from "../services/super-resolution-jobs";
 import { ServiceError } from "../services/service-error";
-import { ok, fail } from "../utils/response";
+import { fail } from "../utils/response";
 import {
   superResolution,
-  SUPER_RESOLUTION_WINDOW_SIZE,
   SuperResolutionError,
 } from "../services/super-resolution";
 
 import { superResolutionPolicy } from "../services/super-resolution-policy";
-
-const jobKeysSchema = z
-  .string()
-  .transform((value) => value.split(","))
-  .pipe(z.array(jobKeySchema).min(1).max(SUPER_RESOLUTION_WINDOW_SIZE));
-
-const jobsBodySchema = z.object({
-  images: z
-    .array(imageReferenceSchema)
-    .min(1)
-    .max(SUPER_RESOLUTION_WINDOW_SIZE),
-});
 
 export async function getSuperResolutionPolicyController(
   _req: Request,
   res: Response,
 ) {
   res.setHeader("Cache-Control", "no-store");
-  ok(res, await superResolutionPolicy.read());
+  apiOk(
+    "GET /api/super-resolution/policy",
+    res,
+    await superResolutionPolicy.read(),
+  );
 }
 
 export async function submitSuperResolutionJobsController(
@@ -42,7 +34,7 @@ export async function submitSuperResolutionJobsController(
   const { images } = parsed.data;
   try {
     const jobs = await submitSuperResolutionJobs(images);
-    ok(res, jobs);
+    apiOk("POST /api/super-resolution/jobs", res, jobs);
   } catch (error) {
     if (error instanceof ServiceError) return fail(res, error.message, 1, 404);
     logFailure("upscale.submit", error, res.locals?.requestId);
@@ -62,7 +54,7 @@ export function getSuperResolutionMonitorController(
   res: Response,
 ) {
   res.setHeader("Cache-Control", "no-store");
-  ok(res, superResolution.monitor());
+  apiOk("GET /api/super-resolution/monitor", res, superResolution.monitor());
 }
 
 export function getSuperResolutionJobsController(req: Request, res: Response) {
@@ -71,7 +63,11 @@ export function getSuperResolutionJobsController(req: Request, res: Response) {
     return fail(res, "无效任务标识");
   }
   res.setHeader("Cache-Control", "no-store");
-  ok(res, superResolution.status(parsed.data));
+  apiOk(
+    "GET /api/super-resolution/jobs",
+    res,
+    superResolution.status(parsed.data),
+  );
 }
 
 export async function getSuperResolutionFileController(
@@ -118,7 +114,7 @@ export async function clearSuperResolutionCacheController(
 ) {
   try {
     await superResolution.clear();
-    ok(res, { cleared: true });
+    apiOk("DELETE /api/super-resolution/cache", res, { cleared: true });
   } catch (error) {
     logFailure("upscale.clear", error, res.locals?.requestId);
     fail(res, "超分缓存清理失败，请检查后端配置", 1, 503);

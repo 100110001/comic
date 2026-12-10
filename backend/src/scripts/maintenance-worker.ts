@@ -3,6 +3,7 @@ import {
   type maintenanceStage,
 } from "../utils/maintenance-input";
 import type { z } from "zod";
+import type { MaintenanceJob } from "../contracts/maintenance";
 import { logFailure } from "../utils/failure-log";
 import { localLog } from "../utils/local-log";
 
@@ -22,7 +23,7 @@ async function run(input: unknown) {
     const report = (stage: z.infer<typeof maintenanceStage>) => {
       process.send?.({ type: "progress", stage }, () => {});
     };
-    let data: Record<string, unknown>;
+    let data: NonNullable<MaintenanceJob["result"]>;
     let ok = true;
     if (operation === "preview-missing") {
       const { previewMissing } = await import("./preview-missing");

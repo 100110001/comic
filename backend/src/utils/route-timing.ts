@@ -1,5 +1,6 @@
+import type { Category } from "../contracts/monitor";
 interface TimingRecord {
-  category: string;
+  category: Category;
   method: string;
   route: string;
   elapsedMs: number;
@@ -12,7 +13,7 @@ export function summarizeRouteTimings(records: readonly TimingRecord[]) {
   const groups = new Map<
     string,
     {
-      category: string;
+      category: Category;
       method: string;
       route: string;
       failed: number;

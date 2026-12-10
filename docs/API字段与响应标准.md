@@ -1,0 +1,77 @@
+# API 字段与响应标准
+
+## 唯一来源与覆盖
+
+- [接口清单](API接口清单.md)与`web/types.ts`由`backend/src/contracts/index.ts`公开类型生成，覆盖`routes/index.ts`挂载的26个JSON接口及1个超分文件接口。前端使用`import type`，不加载后端代码。
+- `contracts/inputs.ts`、`utils/image-input.ts`、`utils/route-input.ts`、`utils/maintenance-input.ts`保存实际请求校验规则，公开输入从`z.input`推导，区别于转换后的业务参数。维护结果schema同时校验IPC和生成类型，同步历史复用同一schema。
+- `contracts/api.ts`登记方法、路径、params/query/body/data/顶层附加字段，控制器用`apiOk`受该契约约束。缺少分页等必需字段会编译失败。其他服务以返回注解复用公开类型，数据库原始行通过出口映射，不直接作为公开类型。
+- 从backend运行`npm run types:web`；再从web运行`pnpm exec oxfmt --write types.ts`。backend lint会核对类型与清单是否过期、实际API根挂载/方法/路径以及控制器响应key是否一致。生成物禁止any、unknown和后端import类型，生成不运行服务、不连接数据库或Redis。
+- API路由使用现有顶层字符串路径注册方式。不支持的数组、route链式及all注册会报错，需要先扩展覆盖检查。清单不把Express自动支持的HEAD、CORS OPTIONS重复计为独立业务接口。
+
+## 统一字段规则
+
+- 新公开字段使用camelCase。ID、计数、页码为JSON数字；收藏状态为boolean；时间为序列化字符串，无法提供的时间明确null，不输出Date对象。可选字段表示未提供；null表示字段存在但值不可用。
+- 漫画规范字段为coverPath、createdAt、chapterCount、imageCount；章节顺序sortOrder；最近阅读chapterId、chapterTitle、pageNumber、updatedAt；作者comicCount、createdAt。精确结构直接查生成类型，不另维护一份手写前端模型。
+- 历史snake_case字段暂保留兼容，由同一规范值派生，标注deprecated；不接受两份不同值。历史客户端读取的字段不删除，时间别名也保留原HTTP兼容。新调用方只使用camelCase。移除别名需要另行评估客户端版本。
+- 列表、随机、收藏与详情的favorited统一boolean；当前Flutter同时识别true和1。计数转成number，原始数据库中未公开的列不通过对象展开泄漏。
+- 分页pageOffset/pageSize/total以及最近阅读deletedComicIds保持响应顶层，不再额外在data内复制；pageOffset是从1开始的页号，不是SQL偏移量。
+- 维护结果按operation区分：preview-missing含候选/保护/确认码；preview-organize含建议事件；sync含数据库与缓存阶段、耗时、历史运行编号；fix-chapter-order含修复计数。无结果尚未完成或异常退出时result可缺省。查询摘要省略result，失败查询仍返回任务信息。
+
+## 输入约束
+
+| 参数 | 规则 |
+| --- | --- |
+| 漫画/章节路径id | 正安全整数的ASCII十进制字符串，可有前导零；不允许指数、符号、空白、小数、重复参数或数组 |
+| 维护任务id、同步previewId | UUID；与数字ID独立schema |
+| pageOffset/pageSize | 查询字符串，规则同正ID；列表默认1/20，普通最多100、随机列表最多500；random端点默认30、最多100；合法超大页大小截断，实际偏移需安全整数 |
+| keyword/random/sort | keyword单字符串trim默认空；random仅0/1默认0；sort仅title/recent默认title，random优先 |
+| seed | random=1时验证十进制安全整数，可负数/零；不允许指数、空白、小数、加号。非random时忽略，不改变旧语义 |
+| progress请求体 | chapterId接受正整数或十进制字符串；pageNumber接受0～65535整数或十进制字符串；expectedRevision可选JSON整数0～4294967295。三个数值字段拒绝JSON指数原文，7.0仍兼容，字符串7.0不接受 |
+| author | 字符串trim后1～100个Unicode码点 |
+| dimensions | 逗号分隔1～11个不重复正安全整数图片ID，必须属于该章节；目前先查询章节，再验证此查询参数 |
+| images/resolve | upscale必需boolean；images为1～11项，每项id正安全JSON整数、version版本字符串、priority可选0～10；ID不重复，显式或默认优先级严格递增 |
+| super-resolution/jobs POST | images为1～11项id/version；保留允许重复ID的历史行为，priority等额外字段被忽略 |
+| version | 大小-修改时间或大小-修改时间-变更时间；时间允许小数，实际读取时还要与原文件版本一致 |
+| keys / 文件key | 每个key为64位小写十六进制；keys是逗号分隔1～11项，允许重复，不trim、不接受数组 |
+| 图片JSON数字 | id、priority拒绝JSON指数原文；TypeScript number不能表达这一词法限制，仍由正文解析器与Zod执行 |
+| 维护创建请求 | 严格对象，operation决定字段；sync必须previewId及confirmed:true；fix-chapter-order必须confirmed:true；预览只有operation；未知字段拒绝 |
+| 维护凭据 | Authorization: Bearer；服务端MAINTENANCE_TOKEN需32～256字符。不得放URL；浏览器Origin存在时要求同源 |
+
+普通历史正文保留Zod strip行为，未知字段忽略；普通查询未使用的字段忽略，不一刀切改为strict。没有业务正文的操作不会读取任意命令或目录。类型中的never表示不要求业务参数，不表示运行时必然拒绝所有额外内容。
+
+## 响应与错误
+
+JSON成功统一`{code:0,message:"success",data}`，维护创建HTTP202，其他成功HTTP200。失败统一`{code:number,message:string,data:null}`且HTTP为4xx/5xx；code!=0，历史业务code=1和就绪/繁忙code=503保留，不把HTTP状态复制成另一套新业务码。X-Request-Id是响应头，不重复进正文。
+
+- 参数/正文格式400，正文过大413；漫画、章节、图片不存在404；进度版本或图片版本冲突409；未预期依赖失败500。图片任务提交/缓存清理不可用503。
+- readiness数据库不可用503，不等于进程存活失败。缺失进度的版本是0，空列表是[]，没有详情404，不把这些状态混成null成功。
+- 维护认证401、跨源403、凭据未配置503；UUID非法400，未知/淘汰任务404，忙/停止/不合格预览409；其他维护故障500。
+- 维护执行失败通过成功查询响应中的任务status/message/result表达，不将查询任务的HTTP200误解为执行成功；部分提交不自动回滚，mainCache单独表达缓存结果。
+- 超分未知任务key保留单项failed及imageId=0的历史哨兵语义，不让一项失效导致整批查询404；error只表达该项失败。未修改为新的批量协议。
+- 已有安全错误信息策略不变，不输出SQL、凭据或原始异常。字段/类型标准化不保证所有服务端异常都已按业务原因细分。
+
+## 非JSON边界
+
+超分files和/static原图成功返回文件，支持HEAD、条件请求304、范围206等HTTP传输语义；超分文件未发头失败为404 JSON，已经发头后失败只能断流。原图繁忙503补齐data:null；原图/static落空和assets错误仍可能由静态服务返回HTML，不能声明它们全部遵守业务JSON包络。
+
+`/`、`/requests.html`、`/super-resolution-monitor.html`、`/api-debug.html`、`/maintenance.html`返回HTML；缺少前端构建时503纯文本。`/assets/*`返回构建资源。这些不是业务JSON接口，不为它们生成虚假的data对象。
+
+## 验证与发布边界
+
+临时隔离验证覆盖公开字段白名单、兼容别名相等、布尔/数字/日期转换、参数范围与strip、维护结果匹配、27路由覆盖、数组路径/根挂载漂移、生成类型错误请求的编译拒绝。使用现有测试和临时替身，不新增测试文件，不连接真实业务库或扫描漫画库。
+
+本轮是兼容的后端响应补充与开发契约规范，无数据库迁移、无Flutter强更或最低版本调整。需要一起构建Web与后端；当前未部署。历史别名、分页顶层字段与批量超分哨兵是明确保留的兼容边界，不代表将来可在不发版时随意移除。
+
+## 返回结构合并结果
+
+| 返回场景 | 共用结构 | 保留区别的原因 |
+| --- | --- | --- |
+| 所有JSON接口 | ApiResponse与JsonEndpoint | data按接口不同，错误data为null |
+| 列表、随机、收藏、详情 | Comic；详情扩展ComicDetail | 详情包含章节/进度，列表不重复传重数据 |
+| 收藏和取消收藏 | FavoriteResult，加漫画/作者身份 | 动作结果仅favorited不同；身份字段不能互换 |
+| 打开目录、阅读版本、保存进度 | ComicIdentity、ProgressVersion、ReadingPosition | 版本查询不伪造未知阅读位置 |
+| 维护列表、创建与详情 | MaintenanceSummary、MaintenanceJobBase、按operation绑定的result | 摘要不重复传完整候选，详情结果按操作准确缩窄 |
+| 看板中的超分统计、独立超分监控 | Monitor | 同一结构，仍保留不同页面所需读取入口 |
+| 漫画分页与随机结果 | Pagination及其子集 | 随机抽样没有下一页语义，不伪造pageOffset |
+
+主服务缓存、维护任务生命周期和同步数据库提交结果是不同维度，不合并成一个success；实际可能数据库已完成而缓存失败。同步历史中的message仍保留审计语义，页面只展示一次失败提示。历史snake_case兼容别名由同一出口函数派生，没有两套维护逻辑；目前不删除，以免破坏已发布客户端。

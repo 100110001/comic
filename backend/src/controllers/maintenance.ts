@@ -1,7 +1,10 @@
+import { apiOk } from "../utils/contract-response";
 import type { Request, Response } from "express";
-import { z } from "zod";
-import { maintenanceInput } from "../utils/maintenance-input";
-import { fail, ok } from "../utils/response";
+import {
+  maintenanceInput,
+  maintenanceIdSchema,
+} from "../utils/maintenance-input";
+import { fail } from "../utils/response";
 import {
   startMaintenance,
   listMaintenanceJobs,
@@ -26,19 +29,23 @@ export function createMaintenanceController(req: Request, res: Response) {
   try {
     const job = startMaintenance(input.data);
     res.status(202);
-    ok(res, job);
+    apiOk("POST /api/admin/maintenance/jobs", res, job);
   } catch (error) {
     failure(res, error);
   }
 }
 export function listMaintenanceController(_req: Request, res: Response) {
-  ok(res, listMaintenanceJobs());
+  apiOk("GET /api/admin/maintenance/jobs", res, listMaintenanceJobs());
 }
 export function getMaintenanceController(req: Request, res: Response) {
-  const id = z.uuid().safeParse(req.params.id);
+  const id = maintenanceIdSchema.safeParse(req.params.id);
   if (!id.success) return fail(res, "无效任务编号");
   try {
-    ok(res, getMaintenanceJob(id.data));
+    apiOk(
+      "GET /api/admin/maintenance/jobs/:id",
+      res,
+      getMaintenanceJob(id.data),
+    );
   } catch (error) {
     failure(res, error);
   }

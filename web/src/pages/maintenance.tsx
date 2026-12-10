@@ -12,7 +12,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import type { MaintenanceInput, MaintenanceJob as Job } from "../../types";
+import type { MaintenanceInput, MaintenanceJob as Job, MaintenanceSummary } from "../../types";
 import {
   Table,
   TableBody,
@@ -89,7 +89,7 @@ async function request(
 export function MaintenancePage() {
   const [input, setInput] = useState("");
   const [token, setToken] = useState("");
-  const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobs, setJobs] = useState<MaintenanceSummary[]>([]);
   const [selected, setSelected] = useState("");
   const [detail, setDetail] = useState<Job | null>(null);
   const [detailError, setDetailError] = useState("");
@@ -383,11 +383,7 @@ export function MaintenancePage() {
               <Button
                 className="mt-4"
                 disabled={
-                  !token ||
-                  submitting ||
-                  active ||
-                  (detail.result?.missingGuard as { blocked?: boolean } | undefined)?.blocked !==
-                    false
+                  !token || submitting || active || detail.result?.missingGuard.blocked !== false
                 }
                 onClick={() =>
                   setConfirmation({ operation: "sync", previewId: detail.id, confirmed: true })
@@ -443,32 +439,31 @@ export function MaintenancePage() {
 }
 
 function PreviewResult({ job }: { job: Job }) {
-  const result = job.result!;
-  if (job.operation === "sync" || job.operation === "fix-chapter-order")
+  if (!job.result) return null;
+  if (job.operation === "sync")
     return (
       <div className="mt-4 space-y-3">
         <p>
-          数据库阶段：{String(result.database ?? "请结合任务状态与日志核对")}；子进程缓存：
-          {String(result.cache ?? "未报告")}。
+          同步状态：{job.result.status === "success" ? "成功" : "失败"}；最后阶段：
+          {stages[job.result.stage]}。
         </p>
-        {job.operation === "fix-chapter-order" ? (
-          <p>
-            修复漫画：{String(result.comicsFixed)}；修复章节：{String(result.chaptersFixed)}。
-          </p>
-        ) : (
-          <p>
-            同步状态：{String(result.status)}；最后阶段：
-            {stages[String(result.stage)] ?? String(result.stage)}。
-          </p>
-        )}
-        <p className="muted">任务失败不代表全部更新已回滚。主服务缓存状态单独显示。</p>
+        <p>
+          数据库：{job.result.database}；子进程缓存：{job.result.cache}；扫描漫画：
+          {job.result.scannedComics ?? "未完成"}；耗时：{job.result.durationMs} ms。
+        </p>
+        <p className="muted">失败时已提交的更新不会自动回滚，主服务缓存状态单独显示。</p>
       </div>
     );
-  const rows = (job.operation === "preview-missing" ? result.candidates : result.items) as
-    | Record<string, unknown>[]
-    | undefined;
-  const guard = result.missingGuard as { blocked?: boolean } | undefined;
-  const actions: Record<string, string> = {
+  if (job.operation === "fix-chapter-order")
+    return (
+      <div className="mt-4 space-y-3">
+        <p>
+          修复漫画：{job.result.comicsFixed}；修复章节：{job.result.chaptersFixed}。
+        </p>
+        <p>数据库已完成；子进程缓存：{job.result.cache}。</p>
+      </div>
+    );
+  const actions = {
     move: "上移",
     "remove-empty-directory": "移除空目录",
     "group-images": "归入章节",
@@ -476,29 +471,38 @@ function PreviewResult({ job }: { job: Job }) {
     skip: "已有章节，跳过",
     error: "目录检查失败",
   };
+  const rows =
+    job.operation === "preview-missing"
+      ? job.result.candidates.map((row) => ({
+          first: row.title,
+          second: `${row.author ?? "未知"} / ${row.id}`,
+        }))
+      : job.result.items.map((row) => ({
+          first: `${actions[row.action]}：${row.source}`,
+          second: `${row.target ?? "—"}${row.count ? `（${row.count}张）` : ""}`,
+        }));
   return (
     <div className="mt-4 space-y-3">
       {job.operation === "preview-missing" ? (
         <>
           <p>
-            扫描漫画：{String(result.scannedComics)}，新增缺失候选：{String(result.candidateCount)}
-            。
+            扫描漫画：{job.result.scannedComics}，新增缺失候选：{job.result.candidateCount}。
           </p>
           <p>
-            {guard?.blocked
+            {job.result.missingGuard.blocked
               ? "数量保护已阻止标记，请先检查漫画库挂载和目录完整性。"
               : "数量未超过保护阈值；这不代表扫描一定完整。"}
           </p>
-          <p className="muted break-all">候选校验码：{String(result.confirmation)}</p>
+          <p className="muted break-all">候选校验码：{job.result.confirmation}</p>
         </>
       ) : (
         <p>
-          检查目录：{String(result.directories)}，冲突或错误：{String(result.issues)}，建议项：
-          {String(result.totalItems)}。
+          检查目录：{job.result.directories}，冲突或错误：{job.result.issues}，建议项：
+          {job.result.totalItems}。
         </p>
       )}
       <p className="muted">
-        {result.truncated ? "结果仅展示前200项，未展示的内容仍计入总数。" : "已展示全部候选项。"}{" "}
+        {job.result.truncated ? "结果仅展示前200项，未展示内容仍计入总数。" : "已展示全部候选项。"}
         名称和路径可能缩短显示。
       </p>
       <Table>
@@ -509,21 +513,13 @@ function PreviewResult({ job }: { job: Job }) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {(rows ?? []).map((row, index) => (
+          {rows.map((row, index) => (
             <TableRow key={index}>
-              <TableCell className="break-all">
-                {job.operation === "preview-missing"
-                  ? String(row.title)
-                  : `${actions[String(row.action)] ?? "检查"}：${String(row.source)}`}
-              </TableCell>
-              <TableCell className="break-all">
-                {job.operation === "preview-missing"
-                  ? `${String(row.author ?? "未知")} / ${String(row.id)}`
-                  : `${String(row.target ?? "—")}${row.count ? `（${String(row.count)}张）` : ""}`}
-              </TableCell>
+              <TableCell className="break-all">{row.first}</TableCell>
+              <TableCell className="break-all">{row.second}</TableCell>
             </TableRow>
           ))}
-          {!rows?.length && (
+          {!rows.length && (
             <TableRow>
               <TableCell colSpan={2}>没有候选项</TableCell>
             </TableRow>

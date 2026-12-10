@@ -1,98 +1,14 @@
-export type Category = "api" | "image" | "upscale";
-export interface Observation {
-  elapsedMs: number;
-  attempts: number;
-  failed: number;
-  pending: number;
-  available?: boolean;
-}
-export interface HttpRecord {
-  id: number;
-  requestId?: string;
-  category: Category;
-  method: string;
-  path: string;
-  route: string;
-  status: number;
-  aborted: boolean;
-  requestedAt: string;
-  elapsedMs: number;
-  bytes: number | null;
-  cache: string;
-  databaseConnection?: Observation;
-  databaseQuery?: Observation;
-}
-export interface Total {
-  requests: number;
-  failed: number;
-  notModified: number;
-  bytes: number;
-  unknownBytes: number;
-  elapsedMs: number;
-  hit: number;
-  miss: number;
-  unavailable: number;
-  unused: number;
-}
-export interface RouteTiming {
-  category: Category;
-  method: string;
-  route: string;
-  requests: number;
-  failed: number;
-  aborted: number;
-  averageMs: number;
-  p95Ms: number;
-  maxMs: number;
-}
-export interface UpscaleRecord {
-  id: number;
-  imageId: number;
-  filename: string;
-  requestedAt: string;
-  priority: number;
-  status: string;
-  kind?: string;
-  key?: string;
-  originalUrl?: string;
-  url?: string;
-  width?: number;
-  height?: number;
-  elapsedMs?: number;
-  error?: string;
-}
-export interface Monitor {
-  enabled: boolean;
-  total: number;
-  limit: number;
-  queued: number;
-  running: number;
-  requests: UpscaleRecord[];
-}
-export interface Dashboard {
-  timestamp: string;
-  infrastructure: {
-    sampledAt: string;
-    library: {
-      status: string;
-      comics: number | null;
-      chapters: number | null;
-      images: number | null;
-    };
-    cache: { status: string; count: number | null; bytes: number | null; maxBytes: number };
-    redis: string;
-    redisCache?: { chapter: string; api: string };
-  };
-  traffic: {
-    startedAt: string;
-    limit: number;
-    total: number;
-    totals: Record<Category, Total>;
-    records: HttpRecord[];
-    routes?: RouteTiming[];
-  };
-  superResolution: Monitor;
-}
+import type { Monitor, Dashboard } from "../../types";
+export type {
+  Category,
+  Observation,
+  HttpRecord,
+  Total,
+  RouteTiming,
+  UpscaleRecord,
+  Monitor,
+  Dashboard,
+} from "../../types";
 export const categories = { all: "全部链路", api: "普通接口", image: "原图", upscale: "超分 HTTP" };
 export const cacheNames: Record<string, string> = {
   hit: "命中",

@@ -1,31 +1,36 @@
 import type { MaintenanceInput } from "../utils/maintenance-input";
 import type { ApiResponse } from "../utils/response";
-
-export type { MaintenanceInput };
-export type { ApiResponse };
-
-export interface MaintenanceJob {
-  id: string;
-  operation: MaintenanceInput["operation"];
-  status: "running" | "finalizing" | "succeeded" | "failed" | "interrupted";
-  startedAt: string;
-  completedAt?: string;
-  result?: Record<string, unknown>;
-  message?: string;
-  terminationPending?: boolean;
-  stage?: string;
-  mainCache?: "paused" | "invalidated" | "disabled";
+import type {
+  MaintenanceJobBase,
+  SyncResult,
+  MissingPreviewResult,
+  OrganizePreviewResult,
+  ChapterOrderResult,
+} from "./maintenance-result";
+export type {
+  MaintenanceInput,
+  ApiResponse,
+  MaintenanceJobBase,
+  SyncResult,
+  MissingPreviewResult,
+  OrganizePreviewResult,
+  ChapterOrderResult,
+};
+export interface MaintenanceResults {
+  "preview-missing": MissingPreviewResult;
+  "preview-organize": OrganizePreviewResult;
+  sync: SyncResult;
+  "fix-chapter-order": ChapterOrderResult;
 }
-
-// 只登记公开 HTTP 契约，不导出 worker IPC 或服务端依赖。
-export interface MaintenanceApi {
-  create: {
-    body: MaintenanceInput;
-    response: ApiResponse<MaintenanceJob | null>;
-  };
-  list: { response: ApiResponse<Omit<MaintenanceJob, "result">[] | null> };
-  detail: {
-    params: { id: string };
-    response: ApiResponse<MaintenanceJob | null>;
-  };
+export interface MaintenanceHeaders {
+  Authorization: `Bearer ${string}`;
 }
+export type MaintenanceSummary = MaintenanceJobBase & {
+  operation: keyof MaintenanceResults;
+};
+export type MaintenanceJob = {
+  [K in keyof MaintenanceResults]: MaintenanceJobBase & {
+    operation: K;
+    result?: MaintenanceResults[K];
+  };
+}[keyof MaintenanceResults];

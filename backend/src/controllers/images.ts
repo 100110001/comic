@@ -1,37 +1,10 @@
+import { apiOk } from "../utils/contract-response";
+import { resolveBodySchema } from "../contracts/inputs";
 import { logFailure } from "../utils/failure-log";
 import type { Request, Response } from "express";
-import { z } from "zod";
-import { imageReferenceSchema } from "../utils/image-input";
-import { ok, fail } from "../utils/response";
+import { fail } from "../utils/response";
 import { resolveImages } from "../services/images";
 import { ServiceError } from "../services/service-error";
-import { SUPER_RESOLUTION_WINDOW_SIZE } from "../services/super-resolution";
-
-const resolveBodySchema = z.object({
-  upscale: z.boolean(),
-  images: z
-    .array(
-      imageReferenceSchema.extend({
-        priority: z
-          .int()
-          .min(0)
-          .max(SUPER_RESOLUTION_WINDOW_SIZE - 1)
-          .optional(),
-      }),
-    )
-    .min(1)
-    .max(SUPER_RESOLUTION_WINDOW_SIZE)
-    .refine(
-      (images) => new Set(images.map((item) => item.id)).size === images.length,
-    )
-    .refine((images) =>
-      images.every(
-        (item, index) =>
-          index === 0 ||
-          (item.priority ?? index) > (images[index - 1]!.priority ?? index - 1),
-      ),
-    ),
-});
 
 export async function resolveImagesController(req: Request, res: Response) {
   const parsed = resolveBodySchema.safeParse(req.body);
@@ -42,7 +15,7 @@ export async function resolveImagesController(req: Request, res: Response) {
   res.setHeader("Cache-Control", "no-store");
   try {
     const result = await resolveImages(images, upscale, res.locals?.requestId);
-    ok(res, result);
+    apiOk("POST /api/images/resolve", res, result);
   } catch (error) {
     if (error instanceof ServiceError)
       return fail(
