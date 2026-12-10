@@ -140,6 +140,7 @@ for (const platform of ["linux", "darwin"]) {
         throw new Error("测试不允许执行系统命令");
       } };
       if (id === "../config") return { config: { port: 8888 } };
+      if (id === "../utils/failure-log") return require("../dist/utils/failure-log");
       throw new Error(`未预期的模块: ${id}`);
     };
     isolatedRequire.main = entry;

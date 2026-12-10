@@ -33,6 +33,7 @@ scope: feature
 - 已捕获的漫画、章节、收藏、图片解析及超分提交/清理失败使用结构化 `backend_failure` 日志：固定 `operation`、有效 `requestId`（缺失为 null）及白名单 `code`（未识别为 UNKNOWN）。不输出原异常 message、stack、cause、SQL、参数或配置；仅检查异常自身 code 数据属性，不执行 getter/序列化方法，日志检查或输出失败不改变原业务流程。
 - 成功加载模块后的 db:init CLI 捕获失败也复用该安全日志，operation 为 db.initialize、requestId 为 null，并尽力输出固定中文排查提示后退出1；日志通道失败不能阻止退出。导出 init() 仍向调用方抛原异常。模块加载、dotenv及第三方自身输出和其他维护入口不因此获得同等保证。
 - 图片解析中的超分回退使用当前请求 ID；后台尺寸补齐、共享超分初始化及推理任务不伪造单一请求关联，requestId 为 null，推理失败可带合法64位十六进制 taskKey。预期 ServiceError 的输入/不存在响应不额外记为系统故障。
+- 独立扫描、章节排序修复和手动端口清理加载后的捕获失败分别使用 maintenance.scan、maintenance.fix-chapter-order、maintenance.stop，requestId 为 null；先设置退出码1，再尽力记录安全日志及固定提示。非法参数保留固定用法且不执行对应维护操作。正常进度、文件路径和外部系统命令自身输出不在错误对象脱敏范围内。
 - Express 转交到最终中间件的5xx或已发头错误使用 `http.unhandled` 操作记录安全日志，并关联已有 requestId；普通4xx不额外产生失败日志，访问日志和原观测规则继续适用。已开始传输后断开仍按中断统计，不补写成功或伪造500正文。CLI、第三方库自行输出、脱离请求错误链的异步故障不属于此请求级保证；进程致命异常继续既有退出策略。
 - 请求在完成或断连时只记录一次；断连标记 `aborted=true`、`status=0`，与HTTP错误一起计入失败数。耗时从进入业务处理前开始，包含原图并发额度等待。
 - 被记录的 HTTP 请求建立独立异步观测上下文；明细附带 databaseConnection：attempts（发起获取次数）、failed（请求结束前已失败次数）、pending（结束时仍未完成次数）、elapsedMs（结束前已完成获取的累计毫秒，取整）。仅包装应用全局 Knex 客户端的连接获取，不记录连接对象、SQL、绑定参数或原异常。

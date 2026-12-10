@@ -1,5 +1,6 @@
 import { execFileSync } from "child_process";
 import { config } from "../config";
+import { logFailure } from "../utils/failure-log";
 
 export function listeningPids(output: string, port: number): number[] {
   const pids = new Set<number>();
@@ -34,10 +35,17 @@ function killPort(port: number) {
 
 if (require.main === module) {
   try {
-    if (process.argv.length > 2) throw new Error("用法: stop（不接受参数）");
-    killPort(config.port);
+    if (process.argv.length > 2) {
+      process.exitCode = 1;
+      console.error("用法: stop（不接受参数）");
+    } else killPort(config.port);
   } catch (err) {
-    console.error("端口清理失败:", err);
     process.exitCode = 1;
+    logFailure("maintenance.stop", err);
+    try {
+      console.error("端口清理失败，请核对系统命令可用性及进程操作权限");
+    } catch {
+      // 日志输出失败不能改变失败退出状态。
+    }
   }
 }
