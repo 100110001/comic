@@ -2,18 +2,20 @@
 
 ## Web 管理端
 
-从 `web/` 执行，当前仅为独立基础工程，旧后台入口保持可用。
+从 `web/` 执行，四个管理页面使用 React Router，保留历史 URL。
 
 | 命令 | 用途 |
 | --- | --- |
 | `pnpm install --frozen-lockfile` | 按锁文件安装依赖 |
 | `pnpm dev` | 127.0.0.1:5173 开发服务，端口占用则失败 |
-| `pnpm run lint` | 格式、ESLint 与类型检查 |
-| `pnpm run fix` | 修复格式及可自动修复的 lint 问题 |
+| `pnpm run lint` | Oxfmt 格式、Oxlint 与 TypeScript 类型检查 |
+| `pnpm run fix` | Oxlint 自动修复后执行 Oxfmt 格式化 |
 | `pnpm run build` | 类型检查并构建到 web/dist |
 | `pnpm preview` | 127.0.0.1:4173 预览已有构建 |
 
-两种服务均不自动换端口或结束占用者；preview 不作为生产部署。分步计划见
+两种服务均不自动换端口或结束占用者；preview 不作为生产部署且没有业务代理。
+开发代理默认指向8888，可通过本机 `ADMIN_PROXY_TARGET` 调整。生产从 `backend/`
+执行 `npm run build:admin` 联合构建，交付后端运行文件和同级 `web/dist/`。验收记录见
 [后台 Web 迁移路线](后台Web迁移路线.md)。
 
 ## Claude Code 聊天命令

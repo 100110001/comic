@@ -13,11 +13,17 @@ scope: convention
 ## Rules
 
 - `web/` 是独立 React 管理端工程，命令从该目录执行，依赖使用独立 pnpm 锁文件。
-  当前提供基础起始页，后台业务页面仍由 `backend/public/` 服务。Web 边界见
-  `web-frontend.spec.md`；待实施迁移计划见 `docs/后台Web迁移路线.md`。
+  提供运行总览、请求缓存、超分监视和 API 调试，React Router 负责页面路由；后端
+  只服务 `web/dist/` 的页面入口与 assets。Web 边界见 `web-frontend.spec.md`。
 - Web 本地门禁为 `pnpm run lint` 与 `pnpm run build`，不替代既有五项门禁。
   CI 新增独立 `web-check`，在现有 push/PR 触发条件下始终执行冻结安装、检查与构建；
-  既有 app/backend 差异判断保持原有逻辑，Web 尚未接入发版与后端部署。
+  并验证构建资源完整、不含源码映射；既有 app/backend 差异判断保持原有逻辑。
+  后端 `build:admin` 先构建 Web 再编译后端；原 build/test 保持后端独立，部署同时交付
+  同级 `web/dist/`。Flutter Release 不负责后端或管理端部署。
+- Web lint 使用 Oxfmt、Oxlint（含 React Hooks、TypeScript 和可访问性规则）与
+  `tsc --noEmit`，fix 先执行 Oxlint 自动修复再格式化。页面放在 pages，公共布局与
+  交互组件放在 components，快照类型、接口目录及轮询逻辑放在 lib；ui 组件保留
+  官方 shadcn 源码并统一使用本地 cn，不引入额外同名依赖。
 
 - `app/` 是完整 Flutter 项目，包含源码、测试、平台工程、依赖清单、Flutter
   工具元数据和 Windows 安装器。Flutter、Dart 与 Inno Setup 命令均从该目录执行。
