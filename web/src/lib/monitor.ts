@@ -81,6 +81,7 @@ export interface Dashboard {
     };
     cache: { status: string; count: number | null; bytes: number | null; maxBytes: number };
     redis: string;
+    redisCache?: { chapter: string; api: string };
   };
   traffic: {
     startedAt: string;

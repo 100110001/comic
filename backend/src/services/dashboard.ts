@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { config } from "../config";
 import { db } from "../db/knex";
-import { redis } from "../db/redis";
+import { cacheAvailability, redis } from "../db/redis";
 
 async function librarySnapshot() {
   try {
@@ -94,6 +94,7 @@ async function sample() {
     library,
     cache,
     redis: redis.status === "ready" ? "ready" : "unavailable",
+    redisCache: cacheAvailability(),
   };
 }
 let pending: ReturnType<typeof sample> | undefined;

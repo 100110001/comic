@@ -23,6 +23,19 @@ import {
 } from "@/lib/monitor";
 import { usePoll } from "@/lib/use-poll";
 
+function cacheAvailabilityLabel(value?: string) {
+  switch (value) {
+    case "enabled":
+      return "可尝试";
+    case "disabled":
+      return "已停用";
+    case "unavailable":
+      return "不可用";
+    default:
+      return "未知（旧版快照）";
+  }
+}
+
 export function DashboardPage({ requests = false }: { requests?: boolean }) {
   const poll = usePoll("/api/admin/dashboard", 5000, validDashboard);
   return (
@@ -103,6 +116,8 @@ function Overview({
             ["后台服务", "在线"],
             ["数据库", i.library.status === "ready" ? "可用" : "不可用"],
             ["Redis 连接", i.redis === "ready" ? "已连接" : "不可用"],
+            ["章节缓存", cacheAvailabilityLabel(i.redisCache?.chapter)],
+            ["接口缓存", cacheAvailabilityLabel(i.redisCache?.api)],
             ["超分配置", sr.enabled ? "已启用" : "已关闭"],
           ].map(([label, value]) => (
             <div key={label} className="flex items-center gap-3">
@@ -113,6 +128,10 @@ function Overview({
             </div>
           ))}
         </div>
+        <p className="muted mt-4">
+          缓存已停用时继续查询数据库；修复 Redis 后重启后端，并确认启动时缓存失效成功。
+          “可尝试”只表示当前策略允许使用，不保证每次缓存操作成功。
+        </p>
       </Panel>
       <div className="metrics">
         <Metric

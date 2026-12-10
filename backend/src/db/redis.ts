@@ -69,6 +69,19 @@ export async function invalidateProjectCache(): Promise<number> {
 }
 
 let apiCacheDisabled = false;
+/** 只反映连接与本进程旁路策略，不主动探测 Redis。 */
+export function cacheAvailability() {
+  const state = (disabled: boolean) =>
+    disabled
+      ? "disabled"
+      : redis.status === "ready"
+        ? "enabled"
+        : "unavailable";
+  return {
+    chapter: state(projectCacheDisabled),
+    api: state(projectCacheDisabled || apiCacheDisabled),
+  };
+}
 const revisionKey = (group: string) => `${CACHE_PREFIX}revision:${group}`;
 
 export async function apiCacheGet<T>(
