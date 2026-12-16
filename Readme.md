@@ -139,7 +139,7 @@ Android 发布前配置[固定签名](docs/android-signing.md)，后续版本始
 
 版本分级、开发兼容性记录与发版要求统一见[版本与更新规范](specs/versioning.convention.md)。
 Windows/Android 正式构建启动自动检查，设置页也可手动检查。
-当前版本低于本平台最低支持版本时必须更新；其余新版本可以稍后更新。
+三端由根目录 `version.json` 统一维护，业务请求会检查双方版本。当前版本低于统一最低支持版本时必须更新；其余新版本可以稍后更新。
 Windows 静默安装、Android 唤起系统安装器；取消安装不会解除强更。
 
 更新源为 `https://github.com/100110001/comic/releases/latest/download/update.json`，
@@ -155,7 +155,7 @@ Windows 静默安装、Android 唤起系统安装器；取消安装不会解除�
 完整用法和 PowerShell 手动流程见 [项目命令速查](docs/commands.md)。
 
 `scripts/release.ps1` 要求变更级别、兼容性说明和更新说明，统一同步版本及递增构建号。
-提高最低版本必须给出原因，默认继承旧门槛。CI 通过草稿发布上传三个资产，核验后才正式发布。
+提高最低版本必须给出原因，默认继承旧门槛。CI 通过草稿发布上传五个资产，核验后才正式发布。
 
 ## 本地漫画超分（可选）
 

@@ -48,13 +48,13 @@
 例如准备下一版本（版本号按实际情况替换）：
 
 ```text
-/release 1.0.6 优化阅读体验，修复搜索问题
+/release 1.2.3 优化阅读体验，修复搜索问题
 ```
 
 合并该命令创建的 PR 后，再运行：
 
 ```text
-/release publish 1.0.6
+/release publish 1.2.3
 ```
 
 单独输入 `/release` 会先询问版本号。新增命令若未显示，重新打开本项目的
@@ -82,7 +82,7 @@ Claude Code 会话后再输入 `/` 查看命令列表。
 | `flutter build apk --release` | 构建 Android APK |
 | `ISCC installer.iss` | 构建 Windows 安装器，需先构建 Windows 应用 |
 | `flutter build web` | 构建 Web 静态资源 |
-| `flutter pub run msix:create` | 构建 MSIX，需先构建 Windows 应用；版本另见 `pubspec.yaml` 的 `msix_config` |
+| `flutter pub run msix:create` | 构建 MSIX，需先构建 Windows 应用；MSIX 版本由发版脚本同步为系统版本加第四段零 |
 
 运行中的 Flutter 终端可按 `r` 热重载、`R` 热重启。
 
@@ -331,7 +331,7 @@ Redis故障可降级，不单独使ready失败；ready也不检查表结构、�
 
 ```powershell
 git fetch origin master
-git switch -c codex/release-1.0.6 origin/master
+git switch -c codex/release-1.2.3 origin/master
 Push-Location app
 dart format --output=none --set-exit-if-changed lib/ test/
 flutter analyze
@@ -341,21 +341,26 @@ Push-Location backend
 npm run lint
 npm run test
 Pop-Location
+Push-Location web
+pnpm run lint
+node --test tests/version.test.mjs
+pnpm run build
+Pop-Location
 # 版本号按实际情况替换，先按版本与更新规范汇总变更
-.\scripts\release.ps1 -Version 1.0.6 -ChangeType patch -CompatibilityNotes "兼容旧客户端，无需提高最低版本" -Notes "本次更新内容"
-git push -u origin codex/release-1.0.6
-gh pr create --base master --title "发布 v1.0.6" --body "更新版本号及发布说明"
+.\scripts\release.ps1 -Version 1.2.3 -ChangeType patch -CompatibilityNotes "兼容旧客户端，无需提高最低版本" -Notes "本次更新内容"
+git push -u origin codex/release-1.2.3
+gh pr create --base master --title "发布 v1.2.3" --body "更新版本号及发布说明"
 ```
 
-检查四个发布文件、提交和本地标签正确，并自行合并 PR 后，再执行：
+检查根版本和三端发布文件、提交和本地标签正确，并自行合并 PR 后，再执行：
 
 ```powershell
-git push origin v1.0.6
+git push origin v1.2.3
 ```
 
-GitHub Actions 的 `Release` 工作流将 `comic-setup.exe`、`app-release.apk` 和 `update.json`
+GitHub Actions 的 `Release` 工作流将 `comic-setup.exe`、`app-release.apk`、`comic-web.zip`、`comic-backend.zip` 和 `update.json`
 上传到草稿 Release，重新下载核验后才发布并设为 latest。推送标签只是触发构建，
-三个资产就绪且正式发布才算完成。失败草稿可重试，正式 Release 禁止覆盖。
+五个资产就绪且正式发布才算完成。失败草稿可重试，正式 Release 禁止覆盖。
 
 现有标签构建失败时，将流程修复合并到 `master` 后手动重试，无需删除或重推标签：
 
@@ -367,12 +372,18 @@ gh workflow run release.yml --ref master -f tag=v1.2.2
 发布工具使用主分支版本，应用及发布文件固定使用原标签提交；上一版本从已正式发布的
 稳定 Release 中按版本数值选择，不依赖标签祖先关系。已公布的目标或有更高正式版本时拒绝重试。
 
-提高最低支持版本时增加对应平台参数及原因，不能自动跟随最新版本：
+版本由根目录 `version.json` 统一管理。提高最低支持版本时指定统一门槛及原因。以下只演示不兼容版本的发版参数。
 
 ```powershell
-.\scripts\release.ps1 -Version 1.0.7 -ChangeType patch -CompatibilityNotes "协议兼容，旧 Android 版本有严重缺陷" -Notes "修复严重缺陷" -AndroidMinimumVersion 1.0.7 -MinimumSupportReason "旧版存在严重缺陷，需要更新"
+.\scripts\release.ps1 -Version 2.0.0 -ChangeType major -CompatibilityNotes "旧协议不兼容" -Notes "升级接口" -MinimumSupportedVersion 2.0.0 -MinimumSupportReason "停止支持旧协议"
 ```
 
+
+部署时先验证五个资产可用。先部署仍兼容旧客户端的后端和管理端，再安排客户端升级。无版本头的旧程序在首次启用非零门槛后会被拦截。
+
+- 解压 `comic-backend.zip`，准备 Node.js 24.11.1、pnpm 10.24.0、环境变量、数据库及书库挂载。在解压目录执行 `pnpm install --prod --frozen-lockfile` 后运行 `npm start`。此包只带编译产物和运行所需文件，配置及超分工具需单独准备。数据库初始化使用 `node dist/db/init.js`，初始化前请备份。
+- 解压 `comic-web.zip` 到站点根目录，配置前端路由回退及 `/api`、`/static` 转发。入口与资源就绪后再公开 `version.json`。
+- 后端默认使用内置版本。如需外部启动检查，将已核验的统一 `update.json` 保存到部署目录，并将 `COMIC_BACKEND_VERSION_FILE` 指向该文件。
 
 ## 参数校验与错误输入
 

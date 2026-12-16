@@ -119,7 +119,7 @@ scope: convention
 - fix 先自动修复 lint，再格式化源码；lint 剩余错误或警告使其失败并停止后续格式化。
   修复后仍须执行 lint 和 test；build 保留为独立构建入口，不保留 check、format、format:check、
   lint:fix 等旧质量入口。
-- 仓库根目录只承载两个项目共享的规范、CI、文档、变更工具、发布协调脚本和发布
+- 仓库根目录只承载三个项目共享的规范、CI、文档、变更工具、发布协调脚本和发布
   元数据，不同时充当某个项目的构建根目录。
 - CI 按本次改动范围独立执行两个项目的完整门禁：`app/` 改动执行 Flutter 检查，
   `backend/` 改动执行后端检查；混合改动检查两边，包括各项目内的文档、资源和依赖。
@@ -138,7 +138,7 @@ scope: convention
   lint 的错误和警告均使检查失败。CI 不执行会修改源码的 fix。
 - lint 与 fix 中的 Prettier 均覆盖 `src/**/*.ts`，ESLint 覆盖 src 并使用 TypeScript
   推荐规则。TypeScript 文件检出时使用 LF，避免 Windows 换行转换造成格式误报。
-- 根级 `scripts/release.ps1` 协调应用版本、安装器版本、根级更新清单、更新日志、
+- 根级 `scripts/release.ps1` 维护根目录 `version.json`，同步三端版本、安装器版本、根级更新清单、更新日志、
   Git 提交与版本标签；Flutter 与安装器构建在 `app/` 内完成。
 - 版本分级、兼容性记录与最低支持版本统一见 `specs/versioning.convention.md`。
   准备脚本要求变更级别和兼容性说明，递增构建号；`scripts/validate-release.ps1`
@@ -149,7 +149,7 @@ scope: convention
   成功或失败均清理临时文件。维护者须独立备份密钥和密码，后续发布复用。
 - GitHub Release 对外提供 `comic-setup.exe` 和 `app-release.apk`；仓库内部目录调整
   不改变资产名称和更新清单中的公开下载地址。
-- 更新清单 `update.json` 作为第三份 Release 资产：CI 在草稿上传后重新下载核验，
+- 另提供 `comic-web.zip`、`comic-backend.zip` 与统一更新清单 `update.json`。CI 在草稿上传后重新下载核验，
   核对清单和安装包哈希后才正式发布并设为 latest；已正式发布的版本禁止覆盖。
 - Flutter 生成文件和构建产物位于 `app/` 的项目边界内并保持忽略；已纳入版本控制
   的 Windows 安装包位于 `app/installer/`。
