@@ -1,3 +1,5 @@
+import type { UpscaleJob, Monitor } from "../contracts/monitor";
+import { UpscaleHistory, type UpscaleSource } from "./upscale-history";
 import { logFailure } from "../utils/failure-log";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -12,23 +14,8 @@ export { SUPER_RESOLUTION_WINDOW_SIZE };
 
 export class SuperResolutionError extends Error {}
 
-export interface UpscaleSource {
-  id: number;
-  path: string;
-  version: string;
-}
-import type { UpscaleJob, UpscaleRecord, Monitor } from "../contracts/monitor";
+export type { UpscaleSource, UpscaleRequestRecord } from "./upscale-history";
 export type { UpscaleJob } from "../contracts/monitor";
-export type UpscaleRequestRecord = Pick<
-  UpscaleRecord,
-  "id" | "imageId" | "filename" | "requestedAt" | "priority" | "status"
-> &
-  Partial<UpscaleRecord>;
-interface RequestRecord extends UpscaleRequestRecord {
-  epoch: number;
-  time: number;
-}
-
 interface Task extends Omit<UpscaleJob, "url" | "error"> {
   url?: string;
   error?: string;
@@ -69,8 +56,7 @@ function fileStamp(stat: {
 /** 单后端进程拥有缓存；发布、文件查找与清理串行；发送期间缓存仍可能被回收。 */
 export class SuperResolutionService {
   private jobs = new Map<string, Task>();
-  private requests: RequestRecord[] = [];
-  private requestCount = 0;
+  private readonly history = new UpscaleHistory();
   private queue: Task[] = [];
   private order = 0;
   private epoch = 0;
@@ -163,35 +149,12 @@ export class SuperResolutionService {
 
   async request(source: UpscaleSource, priority: number): Promise<UpscaleJob> {
     this.checkRunning();
-    const time = Date.now();
-    const relative = path.relative(
-      path.resolve(this.options.comicRoot || "."),
-      path.resolve(source.path),
-    );
-    const safe =
-      this.options.comicRoot &&
-      relative &&
-      relative !== ".." &&
-      !relative.startsWith(`..${path.sep}`) &&
-      !path.isAbsolute(relative) &&
-      /^\d+-\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)?$/.test(source.version);
-    const record: RequestRecord = {
-      id: ++this.requestCount,
-      imageId: source.id,
-      filename: path.basename(source.path),
-      requestedAt: new Date(time).toISOString(),
+    const record = this.history.begin(
+      source,
       priority,
-      status: "submitting",
-      epoch: this.epoch,
-      time,
-      ...(safe
-        ? {
-            originalUrl: `/static/${relative.split(path.sep).map(encodeURIComponent).join("/")}?v=${source.version}`,
-          }
-        : {}),
-    };
-    this.requests.push(record);
-    if (this.requests.length > 500) this.requests.shift();
+      this.epoch,
+      this.options.comicRoot,
+    );
     try {
       const { job, kind } = await this.requestInternal(
         source,
@@ -199,70 +162,29 @@ export class SuperResolutionService {
         record.epoch,
       );
       if (record.epoch !== this.epoch) return job;
-      Object.assign(record, job, { kind, imageId: source.id });
-      const task = this.jobs.get(job.key);
-      if (task) {
-        record.width = task.width;
-        record.height = task.height;
-      }
-      if (job.status === "ready" || job.status === "failed")
-        record.elapsedMs = Date.now() - time;
+      this.history.submitted(record, job, kind, this.jobs.get(job.key));
       return { ...job, imageId: source.id };
     } catch (error) {
       if (record.epoch !== this.epoch) throw error;
-      record.status = "failed";
-      record.error =
+      this.history.failed(
+        record,
         error instanceof SuperResolutionError
           ? error.message
-          : "超分提交失败，请检查后端配置";
-      record.elapsedMs = Date.now() - time;
+          : "超分提交失败，请检查后端配置",
+      );
       throw error;
-    }
-  }
-
-  private updateRequests(task: Task): void {
-    for (const record of this.requests) {
-      if (
-        record.key !== task.key ||
-        record.epoch !== task.epoch ||
-        (record.status !== "queued" && record.status !== "running")
-      )
-        continue;
-      Object.assign(record, this.result(task), { imageId: record.imageId });
-      if (task.status === "ready" || task.status === "failed")
-        record.elapsedMs = Date.now() - record.time;
     }
   }
 
   monitor(): Monitor {
     return {
       enabled: this.options.enabled,
-      total: this.requestCount,
-      limit: 500,
+      ...this.history.snapshot(),
       prefetch: superResolutionPolicy.snapshot(),
       queued: this.queue.length,
       running: [...this.jobs.values()].filter(
         (task) => task.status === "running",
       ).length,
-      requests: this.requests
-        .slice()
-        .reverse()
-        .map((record) => ({
-          id: record.id,
-          imageId: record.imageId,
-          filename: record.filename,
-          requestedAt: record.requestedAt,
-          priority: record.priority,
-          status: record.status,
-          kind: record.kind ?? null,
-          key: record.key ?? null,
-          originalUrl: record.originalUrl ?? null,
-          url: record.url ?? null,
-          width: record.width ?? null,
-          height: record.height ?? null,
-          error: record.error ?? null,
-          elapsedMs: record.elapsedMs ?? Date.now() - record.time,
-        })),
     };
   }
 
@@ -442,7 +364,7 @@ export class SuperResolutionService {
           for (const queued of this.queue) {
             queued.status = "failed";
             queued.error = message;
-            this.updateRequests(queued);
+            this.history.update(this.result(queued), queued.epoch);
           }
           this.queue = [];
           reject(new SuperResolutionError(message));
@@ -504,7 +426,7 @@ export class SuperResolutionService {
         const task = this.queue.shift()!;
         if (task.epoch !== this.epoch) continue;
         task.status = "running";
-        this.updateRequests(task);
+        this.history.update(this.result(task), task.epoch);
         const temporary = path.join(
           this.cache,
           `${task.key}-${randomUUID()}.tmp.webp`,
@@ -548,7 +470,7 @@ export class SuperResolutionService {
             logFailure("upscale.task", error, undefined, task.key);
           }
         } finally {
-          this.updateRequests(task);
+          this.history.update(this.result(task), task.epoch);
           if (!this.child)
             await fs.rm(temporary, { force: true }).catch(() => {});
         }
@@ -583,7 +505,7 @@ export class SuperResolutionService {
     for (const task of this.queue) {
       task.status = "failed";
       task.error = "服务正在停止，排队任务已取消";
-      this.updateRequests(task);
+      this.history.update(this.result(task), task.epoch);
     }
     this.queue = [];
     // 等待已经开始的初始化，不能让 stop 返回后初始化继续安排文件操作。
@@ -603,7 +525,7 @@ export class SuperResolutionService {
       if (task.status === "queued" || task.status === "running") {
         task.status = "failed";
         task.error = "服务停机等待超时，任务已取消";
-        this.updateRequests(task);
+        this.history.update(this.result(task), task.epoch);
       }
     }
     this.queue = [];
@@ -666,13 +588,7 @@ export class SuperResolutionService {
       throw new SuperResolutionError("服务正在停止，请稍后重试");
     if (this.clearing) throw new SuperResolutionError("正在清理缓存");
     this.clearing = true;
-    for (const record of this.requests) {
-      if (["submitting", "queued", "running"].includes(record.status)) {
-        record.status = "failed";
-        record.error = "超分缓存已清理，任务已取消";
-        record.elapsedMs = Date.now() - record.time;
-      }
-    }
+    this.history.cancelPending();
     ++this.epoch;
     this.cacheGeneration = randomUUID();
     this.queue = [];
