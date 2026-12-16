@@ -2,14 +2,14 @@ import type { Response } from "express";
 import type { ApiEndpoints } from "../contracts/api";
 import { ok } from "./response";
 
-// key只参与编译约束，不改变HTTP正文；必需的分页/删除清单不可漏传。
+// 仅根地址显示中文提示，业务接口保持原有成功消息。
 export function apiOk<K extends keyof ApiEndpoints>(
-  _key: K,
+  key: K,
   res: Response,
   data: NoInfer<ApiEndpoints[K]["data"]>,
   ...extra: [ApiEndpoints[K]["extra"]] extends [never]
     ? []
     : [NoInfer<ApiEndpoints[K]["extra"]>]
 ) {
-  ok(res, data, { ...extra[0] });
+  ok(res, data, { ...extra[0] }, key === "GET /" ? "服务运行正常" : undefined);
 }

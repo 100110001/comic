@@ -4,6 +4,7 @@
 
 | 方法与路径 | 路径参数 | 查询参数 | 请求体 | 成功 data | 成功顶层附加字段 |
 | --- | --- | --- | --- | --- | --- |
+| `GET /` | never | never | never | { name: string; version: string } | never |
 | `GET /api/health` | never | never | never | { status: "ok" } | never |
 | `GET /api/ready` | never | never | never | { status: "ready" } | never |
 | `GET /api/admin/dashboard` | never | never | never | Dashboard | never |

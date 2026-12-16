@@ -6,8 +6,13 @@ export interface ApiResponse<T> {
   data: T;
 }
 
-export function ok<T>(res: Response, data: T, extra?: Record<string, unknown>) {
-  const body: ApiResponse<T> = { ...extra, code: 0, message: "success", data };
+export function ok<T>(
+  res: Response,
+  data: T,
+  extra?: Record<string, unknown>,
+  message = "success",
+) {
+  const body: ApiResponse<T> = { ...extra, code: 0, message, data };
   res.json(body);
 }
 

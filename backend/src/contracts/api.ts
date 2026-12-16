@@ -61,6 +61,7 @@ export interface JsonEndpoint<
 }
 // 方法与路径共同标识接口；参数是原始HTTP输入，非schema转换后的内部值。
 export interface ApiEndpoints {
+  "GET /": JsonEndpoint<{ name: string; version: string }>;
   "GET /api/health": JsonEndpoint<{ status: "ok" }>;
   "GET /api/ready": JsonEndpoint<{ status: "ready" }>;
   "GET /api/admin/dashboard": JsonEndpoint<Dashboard>;

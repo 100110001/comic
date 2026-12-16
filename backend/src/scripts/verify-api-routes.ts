@@ -73,7 +73,7 @@ export function verifyApiRoutes(
         )
       )
         continue;
-      const key = `${method.toUpperCase()} ${route}`;
+      const key = `${method.toUpperCase()} ${route || "/"}`;
       if (found.has(key)) throw new Error(`重复路由：${key}`);
       found.add(key);
       let responseKey: string | undefined;
@@ -140,7 +140,10 @@ export function verifyApiRoutes(
     mounts.push(prefix.text);
   }
   if (mounts.length !== 1) throw new Error("必须有且仅有一个公开API根挂载");
-  walk(path.join(root, "src/routes/index.ts"), mounts[0]!);
+  walk(
+    path.join(root, "src/routes/root.ts"),
+    mounts[0] === "/" ? "" : mounts[0]!,
+  );
   const differences = [...found]
     .filter((key) => !declared.has(key))
     .concat([...declared].filter((key) => !found.has(key)));

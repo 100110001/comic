@@ -3,7 +3,7 @@ import type { ErrorRequestHandler } from "express";
 import { fail } from "./utils/response";
 import cors from "cors";
 import morgan from "morgan";
-import { router } from "./routes/index";
+import { router } from "./routes/root";
 import { config } from "./config";
 import { imageTransferLimit } from "./middleware/image-transfer-limit";
 import { requestContext } from "./middleware/request-context";
@@ -69,7 +69,7 @@ app.use(
     maxAge: "1h",
   }),
 );
-app.use("/api", router);
+app.use("/", router);
 app.use("/api", (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
   fail(res, "接口不存在", 1, 404);
