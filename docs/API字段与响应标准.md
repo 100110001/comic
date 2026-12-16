@@ -2,7 +2,7 @@
 
 ## 唯一来源与覆盖
 
-- [接口清单](API接口清单.md)与`web/types.ts`由`backend/src/contracts/index.ts`公开类型生成，覆盖`routes/root.ts`挂载的27个JSON接口及1个超分文件接口。前端使用`import type`，不加载后端代码。
+- [接口清单](API接口清单.md)与`web/types.ts`由`backend/src/contracts/index.ts`公开类型生成，覆盖`routes/root.ts`挂载的JSON 接口与超分文件接口。前端使用`import type`，不加载后端代码。
 - `contracts/inputs.ts`、`utils/image-input.ts`、`utils/route-input.ts`、`utils/maintenance-input.ts`保存实际请求校验规则，公开输入从`z.input`推导，区别于转换后的业务参数。维护结果schema同时校验IPC和生成类型，同步历史复用同一schema。
 - `contracts/api.ts`登记方法、路径、params/query/body/data/顶层附加字段，控制器用`apiOk`受该契约约束。缺少分页等必需字段会编译失败。其他服务以返回注解复用公开类型，数据库原始行通过出口映射，不直接作为公开类型。
 - 从backend运行`npm run types:web`，命令同时完成格式化。backend lint会核对类型与清单是否过期、实际API根挂载/方法/路径以及控制器响应key是否一致。生成物禁止any、unknown和后端import类型，生成不运行服务、不连接数据库或Redis。
@@ -24,21 +24,27 @@
 | --- | --- |
 | 漫画/章节路径id | 正安全整数的ASCII十进制字符串，可有前导零；不允许指数、符号、空白、小数、重复参数或数组 |
 | 维护任务id、同步previewId | UUID；与数字ID独立schema |
-| pageOffset/pageSize | 查询字符串，规则同正ID；列表默认1/20，普通最多100、随机列表最多500；random端点默认30、最多100；合法超大页大小截断，实际偏移需安全整数 |
+| pageOffset/pageSize | 查询字符串，规则同正ID；列表默认1/20，普通最多100、随机列表最多500；random 端点默认 30、最多 100 且不缓存；合法超大页大小截断，实际偏移需安全整数 |
 | keyword/random/sort | keyword单字符串trim默认空；random仅0/1默认0；sort仅title/recent默认title，random优先 |
 | seed | random=1时验证十进制安全整数，可负数/零；不允许指数、空白、小数、加号。非random时忽略，不改变旧语义 |
 | progress请求体 | chapterId接受正整数或十进制字符串；pageNumber接受0～65535整数或十进制字符串；expectedRevision可选JSON整数0～4294967295。三个数值字段拒绝JSON指数原文，7.0仍兼容，字符串7.0不接受 |
-| author | 字符串trim后1～100个Unicode码点 |
+| author | 字符串trim后1～100个Unicode码点，保留内部空白和大小写 |
 | dimensions | 逗号分隔1～11个不重复正安全整数图片ID，必须属于该章节；先校验格式，格式非法返回 400，再读取章节并检查图片归属 |
 | images/resolve | upscale必需boolean；images为1～11项，每项id正安全JSON整数、version版本字符串、priority可选0～10；ID不重复，显式或默认优先级严格递增 |
 | super-resolution/jobs POST | images为1～11项id/version；保留允许重复ID的历史行为，priority等额外字段被忽略 |
 | version | 大小-修改时间或大小-修改时间-变更时间；时间允许小数，实际读取时还要与原文件版本一致 |
-| keys / 文件key | 每个key为64位小写十六进制；keys是逗号分隔1～11项，允许重复，不trim、不接受数组 |
-| 图片JSON数字 | id、priority拒绝JSON指数原文；TypeScript number不能表达这一词法限制，仍由正文解析器与Zod执行 |
+| keys / 文件key | 每个key为64位小写十六进制；keys是逗号分隔1～11项，允许重复，保留顺序，不 trim、不接受数组。非法轮询键返回 400，非法文件键返回 404 且不初始化超分 |
+| 图片JSON数字 | id、priority拒绝JSON指数原文；TypeScript number不能表达这一词法限制，允许整数值的小数写法，不接受字符串 ID |
 | 维护创建请求 | 严格对象，operation决定字段；sync必须previewId及confirmed:true；fix-chapter-order必须confirmed:true；预览只有operation；未知字段拒绝 |
 | 维护凭据 | Authorization: Bearer；服务端MAINTENANCE_TOKEN需32～256字符。不得放URL；浏览器Origin存在时要求同源 |
 
 普通历史正文保留Zod strip行为，未知字段忽略；普通查询未使用的字段忽略，不一刀切改为strict。没有业务正文的操作不会读取任意命令或目录。类型中的never表示不要求业务参数，不表示运行时必然拒绝所有额外内容。
+
+缓存和查询使用同一组规范化参数。Express 的 `simple` 查询解析器保留带括号的参数名。无业务输入的接口不额外要求空对象。普通字段继续保留 LIKE 通配符语义，密码不裁剪空白。
+
+Node.js 24 的 JSON 解析器通过 `reviver` 的原始数值上下文识别指数写法。重复属性取最后一个值。语法校验通过后仍需检查章节和图片归属、文件路径及版本。
+
+进度版本查询与保存使用相同的漫画 ID 规则。`expectedRevision` 不接受字符串或 `null`。版本冲突返回 409，不写入或失效缓存。客户端需核对确认中的漫画、章节、页码和递增后的版本，再清除对应的待同步断点。详见[进度条件写入](../specs/reading-history-and-favorites.spec.md)。
 
 ## 响应与错误
 
@@ -59,13 +65,7 @@
 
 管理页面和 `/assets/` 构建资源由独立 Web 服务提供，不属于后端 API。
 
-## 验证与发布边界
-
-临时隔离验证覆盖公开字段白名单、兼容别名相等、布尔/数字/日期转换、参数范围与strip、维护结果匹配、27路由覆盖、数组路径/根挂载漂移、生成类型错误请求的编译拒绝。使用现有测试和临时替身，不新增测试文件，不连接真实业务库或扫描漫画库。
-
-本轮是兼容的后端响应补充与开发契约规范，无数据库迁移、无Flutter强更或最低版本调整。Web 与后端各自构建。历史别名、分页顶层字段与批量超分哨兵是明确保留的兼容边界，不代表将来可在不发版时随意移除。
-
-## 返回结构合并结果
+## 共用响应结构
 
 | 返回场景 | 共用结构 | 保留区别的原因 |
 | --- | --- | --- |
@@ -77,8 +77,7 @@
 | 看板中的超分统计、独立超分监控 | Monitor | 同一结构，仍保留不同页面所需读取入口 |
 | 漫画分页与随机结果 | Pagination及其子集 | 随机抽样没有下一页语义，不伪造pageOffset |
 
-主服务缓存、维护任务生命周期和同步数据库提交结果是不同维度，不合并成一个success；实际可能数据库已完成而缓存失败。同步历史中的message仍保留审计语义，页面只展示一次失败提示。历史snake_case兼容别名由同一出口函数派生，没有两套维护逻辑；目前不删除，以免破坏已发布客户端。
-
+主服务缓存、维护任务生命周期和同步数据库提交结果是不同维度，不合并成一个success；实际可能数据库已完成而缓存失败。同步历史中的message仍保留审计语义，页面只展示一次失败提示。
 
 ## 无值与字段合并规则
 
@@ -88,6 +87,4 @@
 - 漫画与最近阅读复用 `ComicSummary`；旧客户端字段别名从规范字段同值派生，暂不删除。非法 ID、计数、布尔和时间值会进入错误响应，不伪造成功数据。数据库返回的数字字符串 revision 先验证转为数字，再比较和递增。
 - 章节排序修复的 `comicsFixed` 表示修复封面的漫画数；维护 `stage` 是最后观察到的阶段，不保证就是最初失败阶段。文件接口 `g` 为缓存代际参数，保留历史 `v` 描述。
 
-生成覆盖所有已登记的 28 个 API 方法，并静态核对实际路由；不通过逐个调用业务接口猜测类型。`npm run types:web` 一次完成生成与格式化，Web 的 Oxfmt 排除该生成文件，类型检查与 Oxlint 继续执行。
-
-空值规则由生成命令和 backend lint 自动检查：响应中的 ield?、undefined 或 void 会失败并报告接口及字段位置。应使用必需字段配合 null；请求参数仍允许省略。检查覆盖嵌套对象、数组、字典和联合类型，不代替运行时数据验证。
+Web 的 Oxfmt 排除生成的类型文件，类型检查和 Oxlint 仍会检查它。生成命令及后端 lint 会拒绝响应中的可选字段（`field?`）、`undefined` 和 `void`，并报告接口与字段位置。检查覆盖嵌套对象、数组、字典和联合类型。运行时仍须验证实际数据。
