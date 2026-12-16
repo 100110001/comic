@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:comic/services/update_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/foundation.dart';
@@ -149,6 +151,59 @@ void main() {
     expect(container.read(appUpdateProvider).required, isFalse);
     expect(container.read(appUpdateProvider).startupPending, isFalse);
   });
+
+  for (final cached in [false, true]) {
+    testWidgets('启动等待清单 3 秒后沿用缓存，忽略迟到响应（缓存强更 $cached）', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      SharedPreferences.setMockInitialValues({
+        if (cached) updateCacheKey: jsonEncode(mandatory.toJson()),
+      });
+      final startup = Completer<UpdateInfo>();
+      final manual = Completer<UpdateInfo>();
+      var calls = 0;
+      final container = ProviderContainer(
+        overrides: [
+          appUpdateProvider.overrideWith(
+            () => _StartupNotifier(
+              version: () async => '1.2.1',
+              fetch: () => calls++ == 0 ? startup.future : manual.future,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(appUpdateProvider.notifier);
+      AppUpdateState read() => container.read(appUpdateProvider);
+      final checking = notifier.check();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 2999));
+      expect(read().startupPending, isTrue);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(read().startupPending, isFalse);
+      await checking;
+      expect(read().checking, isFalse);
+      expect(read().required, cached);
+
+      final retry = notifier.check();
+      await tester.pump();
+      startup.complete(
+        cached
+            ? const UpdateInfo(
+                latestVersion: '1.2.1',
+                androidUrl: 'https://example.test/update.apk',
+              )
+            : mandatory,
+      );
+      await tester.pump(const Duration(seconds: 4));
+      expect(read().checking, isTrue);
+      expect(read().required, cached);
+      manual.complete(mandatory);
+      await retry;
+      expect(read().required, isTrue);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
 
   for (final (current, requiredUpdate, optional) in [
     ('1.2.2', true, false),
