@@ -19,6 +19,10 @@ Flutter 阅读器支持 Windows、Android 和浏览器。Node.js 后端提供漫
 - React + TypeScript + React Router + Vite + shadcn/ui（后台管理）
 - Inno Setup（Windows 安装包）
 
+## 本地按需开发
+
+安装 Docker Desktop（Linux 容器）和 PowerShell 7.2+ 后，在仓库根目录执行 `./dev.ps1` 选择服务，或执行 `./dev.ps1 backend web`。Flutter 目标使用本机 SDK。详见[本地开发说明](docs/Docker本地开发.md)。
+
 ## 项目结构
 
 | 目录/文件 | 说明 |

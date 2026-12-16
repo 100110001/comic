@@ -108,7 +108,7 @@ scope: convention
 - fix 先自动修复 lint，再格式化源码；lint 剩余错误或警告使其失败并停止后续格式化。
   修复后仍须执行 lint 和 test；build 保留为独立构建入口，不保留 check、format、format:check、
   lint:fix 等旧质量入口。
-- 仓库根目录只承载三个项目共享的规范、CI、文档、变更工具、发布协调脚本和发布
+- 仓库根目录只承载三个项目共享的规范、CI、文档、变更工具、[本机开发编排](docker-development.spec.md)、发布协调脚本和发布
   元数据，不同时充当某个项目的构建根目录。
 - CI 按本次改动范围独立执行两个项目的完整门禁：`app/` 改动执行 Flutter 检查，
   `backend/` 改动执行后端检查；混合改动检查两边，包括各项目内的文档、资源和依赖。
