@@ -45,6 +45,10 @@ app/ios/Pods/
 # Web
 app/lib/generated_plugin_registrant.dart
 
+# 本机工具配置与依赖缓存
+/.claude/settings.local.json
+.pnpm-store/
+
 # IDE
 .idea/
 .vscode/
