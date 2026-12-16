@@ -16,6 +16,8 @@ React + TypeScript + React Router + Vite + Tailwind CSS + shadcn/ui 的独立管
 
 ## 开发与检查
 
+生产站点须一起部署构建生成的 `version.json`。每次发布更新 `package.json` 的版本。最低支持版本和刷新规则见[三端启动检查](../specs/versioning.convention.md#三端启动检查)。
+
 在本目录执行（pnpm 10.24.0，CI Node.js 24.11.1）：
 
 ```powershell
@@ -23,6 +25,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 pnpm run fix
 pnpm run lint
+node --test tests/version.test.mjs
 pnpm run build
 pnpm preview
 ```
