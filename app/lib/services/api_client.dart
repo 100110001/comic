@@ -284,23 +284,6 @@ class ApiClient {
     });
   }
 
-  Future<List<Comic>> getRandomComics({int pageSize = 30}) async {
-    final data = await _request('GET', '/api/comics/random?pageSize=$pageSize');
-    return _parse(
-      () => (data['data'] as List)
-          .map((item) => Comic.fromJson(item, serverUrl: baseUrl))
-          .toList(),
-    );
-  }
-
-  Future<Comic> getRandomComic() async {
-    final list = await getRandomComics(pageSize: 1);
-    if (list.isEmpty) {
-      throw const UserVisibleException(UserErrorKind.invalidResponse, '书库为空');
-    }
-    return list.first;
-  }
-
   Future<List<ImageItem>> getChapterImages(
     int chapterId, {
     List<int>? dimensions,

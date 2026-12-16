@@ -24,10 +24,10 @@ class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  ConsumerState<HomeScreen> createState() => HomeScreenState();
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _scrollController = ScrollController();
   final _searchSession = Object();
   late final _searchProvider = searchSessionProvider(_searchSession);
@@ -78,11 +78,6 @@ class HomeScreenState extends ConsumerState<HomeScreen> {
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
-  }
-
-  void searchAuthor(String author) {
-    _searchController.text = author;
-    _search(author);
   }
 
   void _chooseKeyword(String keyword) {
