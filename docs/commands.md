@@ -14,7 +14,7 @@
 
 ## Web 管理端
 
-从 `web/` 执行，四个管理页面使用 React Router，保留历史 URL。
+从 `web/` 执行，管理页面使用 React Router，保留历史 URL。
 
 | 命令 | 用途 |
 | --- | --- |

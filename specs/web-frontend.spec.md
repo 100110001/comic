@@ -36,7 +36,7 @@ scope: feature
 - lint依次执行Oxfmt格式检查、Oxlint（含TypeScript、React Hooks、可访问性）和tsc类型检查；警告使检查失败。fix先自动修复再格式化；build先类型检查再输出dist，不发布源码映射。本机配置、依赖和产物不提交。
 - CI独立web-check执行冻结安装、lint、build，并验证入口资源存在且无源码映射；不改变既有Flutter/后端范围实验。
 - 从backend执行build:admin先构建Web再编译后端；后端build/test仍可独立执行。部署保留backend与web同级关系，同时交付web/dist，不需要客户端发版或数据迁移，最低支持版本不变。
-- 后端按模块目录定位web/dist，四个白名单页面入口返回index.html且no-store。只有/assets挂载构建资源，禁止目录索引、隐藏文件及目录跳转，内容哈希资源可长期缓存。
+- 后端按模块目录定位web/dist，白名单内的管理页面入口返回index.html且no-store。只有/assets挂载构建资源，禁止目录索引、隐藏文件及目录跳转，内容哈希资源可长期缓存。
 - 不设置生产通用SPA回退：未知API、static原图、超分文件及不存在的assets仍返回相应错误，源码、配置和仓库目录不公开。管理端index.html缺失时页面返回中文503；业务API不因此停用。
 
 - 全部API公开类型使用后端生成的`web/types.ts`，生成与漂移检查见api-contracts.spec.md。维护与监控页面直接引用生成类型，监控不再维护一份手写响应模型。该文件只含类型，不将后端运行时引入浏览器。

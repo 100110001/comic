@@ -1,0 +1,32 @@
+# 项目文档导航
+
+第一次运行项目，先看[快速开始](../Readme.md#快速开始)。日常开发可直接查[项目命令](commands.md)。
+修改功能前先读对应的设计规范。路线、方案与调查记录保留当时的背景和验证范围，当前设计以规范为准。
+
+## 按任务查找
+
+| 要做的事 | 先看 | 相关资料 |
+| --- | --- | --- |
+| 接入或修改 API | [接口清单](API接口清单.md) | [字段与响应标准](API字段与响应标准.md) · [参数校验](后端参数校验.md) |
+| 配置管理端、维护书库 | [后台维护使用说明](后台维护使用说明.md) | [Web 开发说明](../web/README.md) · [初始化与同步](../Readme.md#书库初始化与同步) |
+| 升级数据库或演练恢复 | [数据库演进与兼容](数据库演进与兼容.md) | [备份与隔离恢复](备份与隔离恢复.md) |
+| 排查异常、测量慢查询 | [本地日志与排错](本地日志与排错.md) | [本地查询测量](本地查询测量.md) |
+| 发布客户端 | [版本与更新规范](../specs/versioning.convention.md) | [Android 签名](android-signing.md) · [变更记录](../CHANGELOG.md) |
+
+## 按模块查设计规范
+
+| 模块 | 规范 |
+| --- | --- |
+| 工程与协作 | [项目目录与协作边界](../specs/project-layout.convention.md) · [仓库工作约定](../AGENTS.md) |
+| Flutter 基础 | [应用框架](../specs/app-shell.spec.md) · [界面风格](../specs/ui-style.convention.md) · [数据层](../specs/data-layer.convention.md) · [设置](../specs/settings.spec.md) |
+| 书库与阅读 | [漫画浏览](../specs/comics-browsing.spec.md) · [阅读器](../specs/reader.spec.md) · [连续阅读](../specs/reading-sequence.spec.md) · [历史与收藏](../specs/reading-history-and-favorites.spec.md) |
+| 图像处理 | [图片加载](../specs/image-loading.convention.md) · [超分辨率](../specs/super-resolution.spec.md) |
+| 后端服务 | [接口契约](../specs/api-contracts.spec.md) · [导入流程](../specs/import-pipeline.spec.md) · [后端观测](../specs/backend-observability.spec.md) |
+| Web 管理端 | [前端工程](../specs/web-frontend.spec.md) · [页面与交互](../specs/backend-pages.spec.md) · [维护任务](../specs/maintenance-tasks.spec.md) |
+
+## 路线、方案与调查记录
+
+- 后端优化 — [整体路线](后端优化路线.md) · [查询性能](查询性能调查.md) · [Redis 故障恢复](Redis故障恢复调查.md)
+- 数据一致性 — [导入并发](导入并发调查.md) · [阅读进度顺序](阅读进度顺序调查.md)
+- 阅读器 — [图片资源释放](图片资源释放调查.md)
+- 管理端演进 — [Web 迁移路线](后台Web迁移路线.md) · [工作台改版](后台工作台改版.md) · [维护接口方案](后台维护接口方案.md)

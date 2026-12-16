@@ -24,61 +24,65 @@
 | --- | --- |
 | `app/` | 完整 Flutter 应用（源码、测试、平台工程和 Windows 安装器） |
 | `backend/` | Node.js 后端 |
-| `web/` | React + shadcn/ui 后台管理端（总览、请求缓存、超分监视、API 调试、维护预览） |
+| `web/` | React + shadcn/ui 后台管理端（总览、请求缓存、超分监视、API 调试、书库维护） |
 | `scripts/` | 发版脚本（`release.ps1`） |
 | `specs/` | 设计规范（spec 是设计的事实源） |
 | `releases/` | 应用更新清单 |
-
-> 版本锁定：Flutter 固定 **3.38.9**（CI 已锁定）；Flutter 依赖锁定见 `app/pubspec.lock`（已提交），后端依赖见 `backend/pnpm-lock.yaml`。
-
-Claude Code 聊天命令、Flutter 和后端终端命令、手动发版流程统一见
-[项目命令速查](docs/commands.md)。
-
-管理端迁移采用 `app/`、`backend/`、`web/` 三个独立工程，Flutter 目录保持不变。
-后台页面由 React Router 管理，保留原页面地址；实施与验收记录见[后台 Web 迁移路线](docs/后台Web迁移路线.md)。新增书库维护页的配置和只读边界见[后台维护使用说明](docs/后台维护使用说明.md)。
-Web 开发从 `web/` 执行 `pnpm install --frozen-lockfile` 和 `pnpm dev`，浏览器访问
-`http://127.0.0.1:5173`，开发代理默认指向 `http://127.0.0.1:8888`。
-构建部署、检查命令与目录职责见 [Web 开发说明](web/README.md)。
+| [docs/](docs/README.md) | 命令、接口、运维指南与调查记录 |
 
 ## 快速开始
 
-### 1. 后端 `backend/`
+以下步骤面向本地开发。每个工程从仓库根目录新开一个终端，先启动后端，再按需启动阅读器或管理端。
+工具版本与 CI 对齐，使用 Flutter 3.38.9、Node.js 24.11.1 和 pnpm 10.24.0。
+
+### 1. 启动后端
+
+先在 `backend/.env` 核对 MySQL 连接、目标库 `DB_NAME` 和漫画目录。首次建库或升级旧库时，
+安装依赖后先看下方的[书库初始化与同步](#书库初始化与同步)，完成初始化再启动服务。
 
 ```bash
 cd backend
-
-# 安装依赖
-pnpm install
-
-# 开发模式（热重载）
-npm run dev                  # http://localhost:8888
-
-# 初始化数据库 + 扫描文件 + 导入数据（首次或重新导入时使用）
-npm run setup
-
-# 已有数据库，日常扫描、导入并清缓存
-npm run comics:sync
-
-# 预览目录整理（去掉 --dry-run 执行）
-npm run comics:organize -- --dry-run
-
-# 自动修复 lint 并格式化代码
-npm run fix
-
-# 只检查代码：格式、ESLint、类型；不构建、不运行测试
-npm run lint
-
-# 独立测试：先构建，测试仅使用临时文件，不扫描真实漫画库
-npm run test
-
-# 构建后端与管理端（先安装 web 依赖）
-npm run build:admin
-npm run start
+pnpm install --frozen-lockfile
+npm run dev
 ```
 
-生产部署同时交付 `backend/` 运行文件与同级 `web/dist/`。页面入口只返回 Web 构建产物，
-不会暴露源码；未构建管理端时四个页面返回 503，业务 API 不受此影响。
-本次管理界面迁移无需 Flutter 发版，兼容旧客户端，最低支持版本不变，无数据迁移。
+后端默认监听 8888 端口。只开发接口时可以跳过管理端构建。
+
+### 2. 运行 Flutter 阅读器
+
+在 `app/lib/config.dart` 中将 API 地址设为运行设备能访问的后端地址。
+
+```bash
+cd app
+flutter pub get
+flutter devices
+```
+
+按目标平台选择一条命令运行。Windows 桌面使用 `flutter run -d windows`，
+浏览器使用 `flutter run -d chrome`，其他设备使用 `flutter run -d <设备 ID>`。
+
+### 3. 运行 Web 管理端
+
+```bash
+cd web
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+打开 [本地管理端](http://127.0.0.1:5173)。开发代理默认连接 `http://127.0.0.1:8888`，
+可用 `ADMIN_PROXY_TARGET` 调整。维护接口默认关闭，启用后同步与章节排序修复需要确认，
+目录整理仅提供预览。详见[后台维护使用说明](docs/后台维护使用说明.md)。
+
+## 书库初始化与同步
+
+以下命令均在 `backend/` 下按需执行。同步会写入数据库，执行前请确认漫画库已完整挂载。
+
+| 场景 | 命令 |
+| --- | --- |
+| 首次建库、初始化表结构并同步 | `npm run setup` |
+| 同步前只读检查可能被标记为缺失的漫画 | `npm run comics:preview-missing` |
+| 已有数据库，日常扫描与增量导入 | `npm run comics:sync` |
+| 仅预览目录整理，不移动文件 | `npm run comics:organize -- --dry-run` |
 
 `setup` 是可重复执行的增量导入：已有漫画、章节和图片会复用原有 ID，收藏与
 阅读进度不会因正常重新扫描而丢失，不需要也不应在重新导入前清空核心表。导入
@@ -103,47 +107,20 @@ npm run cache:clear
 
 手动命令在 Redis 不可用时返回失败，方便脚本和运维发现缓存并未清理。
 
-### 2. Flutter 应用 `app/`
+## 检查与部署
 
-```bash
-cd app
+| 执行目录 | 本地检查（依次执行） |
+| --- | --- |
+| `app/` | `dart format --output=none --set-exit-if-changed lib/ test/`、`flutter analyze`、`flutter test` |
+| `backend/` | `npm run lint`、`npm run test` |
+| `web/` | `pnpm run lint`、`pnpm run build` |
 
-# 安装依赖
-flutter pub get
+后端测试会先构建，再使用临时文件运行，不扫描真实漫画库。依赖升级、自动修复、
+客户端打包与发版步骤见[项目命令速查](docs/commands.md)。
 
-# 升级依赖（pub get 只按 lock 安装，不升级）
-flutter pub upgrade              # 全部升级到 pubspec 约束内最新
-flutter pub upgrade <包名>        # 只升级某个包
-flutter pub outdated             # 查看哪些包有新版
-
-# 运行
-flutter run -d chrome        # Web（开发）
-flutter run -d windows       # Windows 桌面
-flutter run -d <device-id>   # 指定设备（flutter devices 查看）
-
-# 热重载 / 热重启（运行时在终端按）
-# r  → 热重载（保留状态）
-# R  → 热重启（重置状态）
-
-# 格式化代码
-dart format lib/ test/
-
-# 校验格式、lint 和测试（CI 同样执行）
-dart format --output=none --set-exit-if-changed lib/ test/
-flutter analyze
-flutter test
-
-# 构建安装包
-flutter build apk --release                  # Android APK
-flutter build windows --release              # Windows 可执行文件（产物在 build\windows\x64\runner\Release\）
-# 然后用 Inno Setup Compiler 打开 installer.iss 按 F9 编译 → installer\comic-setup.exe
-flutter build web                            # Web 静态文件
-flutter pub run msix:create                  # Windows MSIX 安装包（需先 build windows）
-
-# 查看已连接设备 / 检查环境
-flutter devices
-flutter doctor
-```
+部署管理端时，先安装后端与 Web 依赖，再从 `backend/` 执行 `npm run build:admin`。
+同时交付后端运行文件、依赖、配置与同级 `web/dist/`，从 `backend/` 执行 `npm run start`。
+管理端入口文件缺失时，页面请求返回 503，业务 API 仍可独立工作。详见[Web 开发说明](web/README.md)。
 
 ## 配置
 
