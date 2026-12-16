@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
-import '../widgets/loading_placeholders.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,14 +19,16 @@ import '../platform.dart';
 import '../providers/comics_providers.dart';
 import '../providers/reader_providers.dart';
 import '../providers/settings_provider.dart';
-import '../widgets/reader_settings_controls.dart';
 import '../providers/super_resolution_provider.dart';
 import '../widgets/reader_images.dart';
 import '../theme.dart';
 import '../utils/user_error.dart';
 import '../utils/display_image_provider.dart';
 import '../widgets/chapter_drawer.dart';
+import '../widgets/loading_placeholders.dart';
 import '../widgets/reader_progress_bar.dart';
+import '../widgets/reader_settings_controls.dart';
+import '../widgets/reader_zoom_controls.dart';
 import '../widgets/status_views.dart';
 
 class ReaderScreen extends ConsumerStatefulWidget {
@@ -725,56 +726,45 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     );
   }
 
-  Future<void> _superResolutionAction(String action) async {
+  Future<void> _retrySuperResolution() async {
     final controller = ref.read(superResolutionProvider.notifier);
-    if (action == 'prevComic') {
-      await _prevComic();
-      return;
+    if (_images.isEmpty) return;
+    _dimensionAttempts.clear();
+    await _refreshWindowDimensions(_currentPage);
+    if (!mounted) return;
+    for (final image
+        in _images.skip(_currentPage).take(superResolutionWindowSize)) {
+      await _enhancedProvider(image)?.evict();
     }
-    if (action == 'nextComic') {
-      await _nextComic();
-      return;
-    }
-    if (action == 'sync') {
-      await _saveProgress();
-      return;
-    }
-    if (action == 'retry') {
-      if (_images.isEmpty) return;
-      _dimensionAttempts.clear();
-      await _refreshWindowDimensions(_currentPage);
-      if (!mounted) return;
-      for (final image
-          in _images.skip(_currentPage).take(superResolutionWindowSize)) {
-        await _enhancedProvider(image)?.evict();
+    if (!mounted) return;
+    controller.setWindow(
+      _images
+          .skip(_currentPage)
+          .take(superResolutionWindowSize)
+          .map(_withDimensions)
+          .toList(),
+      retry: true,
+      targetWidths: _superResolutionTargets(_currentPage),
+    );
+  }
+
+  Future<void> _clearSuperResolutionCache() async {
+    final controller = ref.read(superResolutionProvider.notifier);
+    try {
+      await ref
+          .read(superResolutionDefaultProvider.notifier)
+          .setMode(SuperResolutionMode.off);
+      await controller.clearCache();
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('超分缓存已清空，已切回原图')));
       }
-      if (!mounted) return;
-      controller.setWindow(
-        _images
-            .skip(_currentPage)
-            .take(superResolutionWindowSize)
-            .map(_withDimensions)
-            .toList(),
-        retry: true,
-        targetWidths: _superResolutionTargets(_currentPage),
-      );
-    } else {
-      try {
-        await ref
-            .read(superResolutionDefaultProvider.notifier)
-            .setMode(SuperResolutionMode.off);
-        await controller.clearCache();
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('超分缓存已清空，已切回原图')));
-        }
-      } catch (error) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(userMessageFor(error, fallback: '缓存清理失败'))),
-          );
-        }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(userMessageFor(error, fallback: '缓存清理失败'))),
+        );
       }
     }
   }
@@ -803,7 +793,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   }
 
   void _setReaderZoom(double value) {
-    final zoom = value.clamp(0.5, 3.0);
+    final zoom = value.clamp(
+      ReaderZoomControls.minZoom,
+      ReaderZoomControls.maxZoom,
+    );
     if ((zoom - _readerZoom).abs() < 0.001) return;
     _stopAutoReading();
     _captureLayoutAnchor();
@@ -1518,47 +1511,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_scrollReading) ...[
-          Text(
-            '画面缩放：${(_readerZoom * 100).round()}%',
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          Slider(
-            key: const ValueKey('reader-zoom'),
-            value: _readerZoom,
-            min: 0.5,
-            max: 3,
-            divisions: 50,
-            label: '${(_readerZoom * 100).round()}%',
+          ReaderZoomControls(
+            zoom: _readerZoom,
+            mobile: _mobile,
             onChanged: _setReaderZoom,
-          ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                onPressed: _readerZoom > 0.5
-                    ? () => _setReaderZoom(_readerZoom - 0.1)
-                    : null,
-                icon: const Icon(Icons.remove),
-                label: const Text('缩小'),
-              ),
-              OutlinedButton.icon(
-                onPressed: _readerZoom < 3
-                    ? () => _setReaderZoom(_readerZoom + 0.1)
-                    : null,
-                icon: const Icon(Icons.add),
-                label: const Text('放大'),
-              ),
-              TextButton(
-                onPressed: () => _setReaderZoom(1),
-                child: const Text('恢复默认大小'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _mobile ? '双指捏合缩放，放大后可横向拖动' : 'Ctrl + 滚轮缩放，放大后可横向拖动',
-            style: Theme.of(context).textTheme.bodySmall,
           ),
           const Divider(height: 32),
         ],
@@ -1577,12 +1533,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
           children: [
             OutlinedButton(
               onPressed: sr.enabled && image != null
-                  ? () => _superResolutionAction('retry')
+                  ? _retrySuperResolution
                   : null,
               child: const Text('重试超分'),
             ),
             OutlinedButton(
-              onPressed: () => _superResolutionAction('clear'),
+              onPressed: _clearSuperResolutionCache,
               child: const Text('清空超分缓存'),
             ),
           ],
