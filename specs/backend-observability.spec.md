@@ -14,13 +14,13 @@ scope: feature
 
 - `GET /` 返回 HTTP 200、禁止缓存，data 仅含后端 package.json 的 name 和 version。该入口不检查数据库或 Redis，不计入业务接口明细。
 - `GET /api/health` 是存活与漫画服务器身份检查：保持 HTTP 200、标准成功响应及 `data.status = "ok"`，同时返回 `version` 和 `minimumSupportedVersion`，不查询数据库或 Redis。
-- JSON业务响应保留code/message/data；成功code=0、message=success，失败data=null并保留各接口HTTP状态与业务码。分页扩展保持顶层，不能覆盖这三个保留字段。未匹配的/api路径（含不支持方法）返回HTTP404、code=1、固定“接口不存在”和no-store；HEAD保留头无正文。普通页面落空、文件/图片、204及304不强制包装JSON。
+- JSON 响应结构、根接口的成功消息和未匹配路由的处理见[接口契约](api-contracts.spec.md#不变量)。[版本检查](api-contracts.spec.md#接口版本兼容)可在进入路由前返回 400 或 412。观测保留实际响应状态，不将这些请求一律记为 404。
 - `GET /api/ready` 是轻量数据库就绪检查：只执行 `SELECT 1`，成功返回 HTTP 200、标准成功响应及 `data.status = "ready"`；失败或等待超过 1.5 秒返回 HTTP 503、`code=503`、固定中文消息与 `data=null`。health 与 ready 均禁止缓存，不返回底层错误或凭据。
 - 并发就绪请求共享同一次数据库探测；超时后保留底层在途任务，直到其真正结束才允许新查询，期间返回未就绪，不重复占用连接。就绪只证明能取得连接并执行基础查询，不证明表结构、写权限、漫画文件或 GPU 正常；不扫描目录或查询库数量。
 - Redis 是可降级依赖，不作为就绪前提；探测失败不退出进程、不自动重启服务。初始化未完成时尚未监听，停机后新请求沿用服务入口的 503；不新增另一套生命周期状态。
 - Redis 客户端有待回复命令时，连续五秒无入站数据便销毁连接，使未完成命令失败并沿用缓存降级规则；正常无待回复命令的空闲连接不因此断开。任意入站数据会重新计时，因此不是单命令或 HTTP 请求的绝对五秒期限。保持不自动重连与不缓存离线命令，服务恢复响应不会自动恢复本实例缓存连接。
 - `GET /api/admin/dashboard` 返回标准业务响应，数据包含 `timestamp`、`infrastructure`、`traffic`、`superResolution`，响应禁止缓存。
-- 维护预览失败使用maintenance.preview安全日志；任务查询沿用GET /api/admin/排除规则，不挤占500条业务明细，访问日志仍记录请求。任务提交带请求关联ID，worker后台日志不伪造HTTP请求ID；维护状态与观测快照独立，契约见maintenance-tasks.spec.md。
+- 维护任务查询沿用 `GET /api/admin/` 的明细排除规则，访问日志仍记录请求。提交请求带关联 ID，后台工作进程不伪造请求 ID，预览与写任务失败分别记录 `maintenance.preview` 和 `maintenance.write`。任务状态独立于观测快照，见[维护任务](maintenance-tasks.spec.md)。
 - `infrastructure` 包含 `sampledAt`、`library`、`cache`、`redis`。库数量只统计未软删除漫画及其关联的章节和图片；可用状态为 `ready`，读取失败或超时为 `unavailable` 且数量为 `null`。
 - `cache` 返回已发布超分文件的 `count`、`bytes`、配置上限 `maxBytes`；目录可读为 `ready`，不存在为 `missing` 且数量为零，不可读或探测超时为 `unavailable` 且数量为 `null`。只统计规范命名的已发布WebP，不包含临时文件。
 - `redis` 为 `ready` 或 `unavailable`，仅表达已有客户端连接状态；观测不主动重连。基础信息采样合并在途请求，结果复用15秒；等待至多3秒，超时仍保留底层在途探测以免后续刷新重复占用资源。
@@ -30,6 +30,9 @@ scope: feature
 - 汇总沿用HTTP elapsedMs（毫秒取整，包含等待和传输），包含失败及中断；failed为状态≥400或中断，aborted为其中子集。averageMs取一位小数，p95Ms为升序样本的第ceil(0.95×数量)个值，maxMs为最大值。按P95、最大耗时降序，再按模板、方法及类别稳定排序。小样本P95不代表长期性能或服务目标；此汇总不是SQL或GPU执行耗时。
 - HTTP分类 `image` 为 `/static/` 原图，`upscale` 为 `/api/super-resolution/` 专用接口与增强文件，其余 `/api/` 为 `api`；统一图片解析 `/api/images/resolve` 属于普通接口。GET存活检查、就绪检查、后台快照、超分监视、策略及任务状态轮询不计入业务请求。
 - 每条HTTP明细包含 `id`、`requestId`、`category`、`method`、`path`、`status`、`aborted`、`requestedAt`、`elapsedMs`、`bytes`、`cache`；只记录路径，不记录查询参数、正文或请求头，路径最多512字符。`id` 仍为请求完成时的流水号，不替代关联 ID。
+
+### 请求关联与日志
+
 - 进入 Express 应用的每次请求由服务端生成 UUID 关联 ID，忽略来访同名头；`X-Request-Id` 响应头、访问日志和被采集的 HTTP 明细共用该 ID。跨源浏览器可读取该响应头。缓存命中也获得新 ID，响应正文与缓存身份不包含 ID。
 - 访问日志记录时间、服务端关联 ID、方法、状态、耗时及进入应用时捕获的原编码路径；路径最多512字符并 JSON 转义，不解码百分号、不记录查询串或 URL 用户信息。路径本身仍可能含用户数据，此规则不等于全部业务异常日志已脱敏。
 - 访问日志在 CORS 之前注册，预检也带 ID 并记录访问日志，但不记业务明细。被排除的轮询、health 等仍不计入明细；500条保留上限不变。停机入口直接返回的503、Node在进入应用前拒绝的请求不保证有ID或访问记录，不能据此承诺任意ID均可在面板中找到。
@@ -43,6 +46,9 @@ scope: feature
 - 默认服务日志位于 backend/logs；init、scan、organize、sync、preview-missing、clear-cache、fix-chapter-order、kill-port 入口分别使用 logs/maintenance/<入口名>，避免常规维护与服务争用。启动前环境变量 COMIC_LOG_DIR 可覆盖目录（相对路径按工作目录解析）；同一入口的并行进程须使用不同目录，不支持多进程共享轮转。目录不提交Git，不增加日志HTTP下载入口。
 - db:init、独立扫描、排序修复及stop捕获失败后，最多等待1秒文件队列再强制退出1；服务业务收尾完成后只用原5秒期限剩余预算、最多1秒等待日志，超时不改变业务退出状态。不承诺最后记录必达，致命退出及模块加载失败不承诺落盘。目录在首次写入时读取环境，支持入口此前加载的dotenv值。
 - Express 转交到最终中间件的5xx或已发头错误使用 `http.unhandled` 操作记录安全日志，并关联已有 requestId；普通4xx不额外产生失败日志，访问日志和原观测规则继续适用。已开始传输后断开仍按中断统计，不补写成功或伪造500正文。CLI、第三方库自行输出、脱离请求错误链的异步故障不属于此请求级保证；进程致命异常继续既有退出策略。
+
+### 请求完成与耗时
+
 - 请求在完成或断连时只记录一次；断连标记 `aborted=true`、`status=0`，与HTTP错误一起计入失败数。耗时从进入业务处理前开始，包含原图并发额度等待。
 - 被记录的 HTTP 请求建立独立异步观测上下文；明细附带 databaseConnection：attempts（发起获取次数）、failed（请求结束前已失败次数）、pending（结束时仍未完成次数）、elapsedMs（结束前已完成获取的累计毫秒，取整）。仅包装应用全局 Knex 客户端的连接获取，不记录连接对象、SQL、绑定参数或原异常。
 - 获取耗时包含连接池等待以及可能的新连接建立/校验，不是纯排队时间、SQL执行时间或数据库CPU时间。并发获取累计值可能大于HTTP耗时，不能相减推算其他阶段。事务通常仅初次获取计一次，复用事务连接不重复计数；显式指定连接、原生mysql2维护脚本及无观测HTTP上下文的获取不计。零表示没有观察到该范围内获取，不证明未执行SQL。

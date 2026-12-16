@@ -49,11 +49,18 @@ scope: feature
 - 最近阅读、漫画详情、收藏漫画和收藏作者查询可缓存60秒；进度与收藏修改成功后，相应查询必须读取新状态，不能继续命中旧缓存；失效范围与故障降级见 `specs/backend-observability.spec.md`。
 
 - 每本漫画在 `reading_progress` 中至多一条记录。
-- 条件写入只保证版本匹配时才能提交，不提供用户操作时间排序或多设备优先级。Flutter 已读取服务端版本并携 expectedRevision 提交；旧格式请求仍可覆盖，不受客户端本机 revision 确认保护。主动回看较小页码仍有效。历史隔离证据见 [阅读进度顺序调查](../docs/阅读进度顺序调查.md)。
+- 条件写入只保证版本匹配时才能提交，不提供用户操作时间排序或多设备优先级。Flutter 已读取服务端版本并携 expectedRevision 提交；旧格式请求仍可覆盖，不受客户端本机 revision 确认保护。主动回看较小页码仍有效。
 - 收藏不区分章节，`favorites` 中每本漫画至多一条。
 - 阅读进度与收藏以数据库 ID 关联漫画；重新增量导入不会改变既有 ID（见导入流程 spec），因此记录跨重新导入保持有效。
 - 漫画软删除不删除收藏、作者收藏或阅读进度；按原身份恢复后重新显示。已软删除漫画的进度、收藏和取消收藏请求返回 404，不改写保留的历史。
 - 应用内删除漫画的功能已下线：前端详情页无删除入口，后端无对应路由。
+
+## 迟到写入的验证
+
+模拟用户从第 20 页回看第 3 页。让两个请求携带相同的 `expectedRevision`，在旧请求写入数据库前阻塞它，直到客户端超时。仅延迟响应无法复现旧请求晚写入的情况。
+
+- 第 3 页先提交时，放行第 20 页请求应返回 409，服务端仍保留第 3 页。
+- 第 20 页先提交时，第 3 页请求应返回 409。客户端保留第 3 页的待同步断点，下次同步读取新版本后再提交。不能按页码大小判断哪次操作更新。
 
 ## 说明
 
@@ -74,9 +81,9 @@ scope: feature
 
 - reading_progress.revision 为 INT UNSIGNED NOT NULL DEFAULT 0；新库具备，db:init 为旧表幂等补列，保留原位置、ID及历史数据，不重写旧 updated_at。
 - 先备份并停止旧后端，核对实际库并补列，再启动新后端；不自动执行升级。db:init 使用 DB_NAME 指定的库（缺省comic），不会搬迁旧库数据；不以 setup 代替仅补列，因为 setup 还会同步漫画库。
-- 旧客户端可继续调用；客户端接入建议 patch 发版，先升级实际数据库和后端再发布客户端，最低版本保持。新客户端按数据层规范处理409、重试和来源变化，不在同轮刷新版本重放过期快照；新客户端连接旧后端时保留本机断点、无法完成同步，不降级。
+- 先升级数据库和后端，再发布客户端。旧客户端仍可无条件写入，能否访问业务接口取决于[双向兼容检查](versioning.convention.md#双向兼容检查)。新客户端连接缺少版本查询的旧后端时保留本机断点，不降级为无条件写入。冲突重试和来源变化见[数据层规则](data-layer.convention.md#规则)。
 - 不支持混跑旧后端写者或外部 SQL 的顺序保证；旧后端不递增版本。回退可保留新增列，但丢失条件保护；再次启用新协议前必须排除旧写者及旧在途操作，不把结构兼容等同于顺序语义兼容。
 
-事务与锁语义依据 [MySQL locking reads](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html) 和 [Knex transactions](https://knexjs.org/guide/transactions.html)。本步隔离替身验证SQL形状与事务路径，未实测真实MySQL并发锁调度。
+事务与锁语义参见 [MySQL 锁定读取](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html) 和 [Knex 事务](https://knexjs.org/guide/transactions.html)。隔离替身只能验证 SQL 形状与事务路径，不能证明真实 MySQL 的并发锁调度。
 
-- 最近阅读、作者收藏的规范字段采用camelCase，旧snake_case值同步保留兼容。收藏操作共用FavoriteResult，阅读版本与位置共享结构；不改变既有进度冲突或分页语义，详见api-contracts.spec.md。
+- 最近阅读与作者收藏的字段别名、收藏结果和进度版本结构遵循[接口契约](api-contracts.spec.md#客户端兼容)。
