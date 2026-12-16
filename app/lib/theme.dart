@@ -75,7 +75,7 @@ class AppColors extends ThemeExtension<AppColors> {
     borderStrong: Color(0xFFD4D4D8),
     accent: Color(0xFF18181B),
     text1: Color(0xFF18181B),
-    text2: Color(0xFF71717A),
+    text2: Color(0xFF62626B),
     favorite: Color(0xFFE11D48),
     star: Color(0xFFA16207),
     readerBg: Color(0xFFf6f5f2),

@@ -95,6 +95,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final desktop = isDesktopAt(MediaQuery.of(context).size.width);
+    final inset = ComicGrid.horizontalPadding(context);
     final sort = ref.watch(librarySortProvider);
     final isRecent = sort == LibrarySort.recent;
     final randomAsync = ref.watch(currentRandomLibraryProvider);
@@ -136,7 +137,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: desktop ? 76 : 64,
-        titleSpacing: desktop ? 28 : 16,
+        titleSpacing: inset,
         title: desktop
             ? Align(
                 alignment: Alignment.centerRight,
@@ -221,9 +222,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               children: [
                 Padding(
                   padding: EdgeInsets.fromLTRB(
-                    desktop ? AppSpacing.lg : AppSpacing.md,
+                    inset,
                     AppSpacing.md,
-                    desktop ? AppSpacing.lg : AppSpacing.md,
+                    inset,
                     AppSpacing.md,
                   ),
                   child: PageHeading(

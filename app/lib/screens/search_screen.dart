@@ -80,11 +80,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(
-              MediaQuery.sizeOf(context).width < 600 ? 16 : 28,
-              20,
-              MediaQuery.sizeOf(context).width < 600 ? 16 : 28,
-              20,
+            padding: EdgeInsets.symmetric(
+              horizontal: ComicGrid.horizontalPadding(context),
+              vertical: 20,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

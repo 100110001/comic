@@ -128,6 +128,7 @@ class _FavoritesListState extends ConsumerState<FavoritesList> {
     final async = ref.watch(currentFavoritesProvider);
     final mutations = ref.watch(favoriteMutationsProvider);
     final items = async.value ?? const <Comic>[];
+    final inset = ComicGrid.horizontalPadding(context);
     final loading = async.isLoading && !async.hasValue;
 
     return Center(
@@ -152,10 +153,10 @@ class _FavoritesListState extends ConsumerState<FavoritesList> {
               : Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
+                      padding: EdgeInsets.fromLTRB(
+                        inset,
                         AppSpacing.xs,
-                        AppSpacing.lg,
+                        inset,
                         AppSpacing.lg,
                       ),
                       child: _CollectionHeading(

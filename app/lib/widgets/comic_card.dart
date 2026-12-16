@@ -16,11 +16,14 @@ class ComicCard extends StatefulWidget {
     this.removingFavorite = false,
   });
 
+  static const textPadding = EdgeInsets.symmetric(vertical: AppSpacing.xxs);
+  static const lineGap = AppSpacing.xxs;
+
   /// 与网格共享文字区高度，预留单行标题和单行作者。
   static double textAreaHeight(TextScaler scaler) =>
-      AppSpacing.xxs * 2 +
+      textPadding.vertical +
       (scaler.scale(16) * 1.4).ceilToDouble() +
-      AppSpacing.xxs +
+      lineGap +
       (scaler.scale(14) * 1.4).ceilToDouble();
 
   @override
@@ -53,6 +56,7 @@ class _ComicCardState extends State<ComicCard> {
           clipBehavior: Clip.none,
           margin: EdgeInsets.zero,
           child: InkWell(
+            hoverColor: Colors.transparent,
             borderRadius: BorderRadius.circular(kRadiusCard),
             onTap: widget.removingFavorite ? null : widget.onTap,
             child: Column(
@@ -156,9 +160,7 @@ class _ComicCardState extends State<ComicCard> {
                     MediaQuery.textScalerOf(context),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.xxs,
-                    ),
+                    padding: ComicCard.textPadding,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -186,7 +188,7 @@ class _ComicCardState extends State<ComicCard> {
                           ),
                         ),
                         const Spacer(),
-                        const SizedBox(height: AppSpacing.xxs),
+                        const SizedBox(height: ComicCard.lineGap),
                         Text(
                           comic.author ?? '未知作者',
                           maxLines: 1,
