@@ -2,6 +2,7 @@ app/windows/flutter/generated_plugin_registrant.cc text eol=lf
 app/windows/flutter/generated_plugin_registrant.h text eol=lf
 app/windows/flutter/generated_plugins.cmake text eol=lf
 backend/**/*.ts text eol=lf
+web/** text=auto eol=lf
 
 backend/tools/waifu2x/*.exe binary
 backend/tools/waifu2x/*.dll binary
