@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/chapter.dart';
 import '../models/comic.dart';
 import '../models/image_item.dart';
+import '../models/reading_flow.dart';
 import '../models/reading_progress_entry.dart';
 import '../providers/reading_progress_provider.dart';
 import '../providers/server_provider.dart';
@@ -162,18 +163,16 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   double _scrollSpeed = 50;
   int _pageSeconds = 5;
   int _autoTicks = 0;
-  final List<({int chapter, ImageItem image})> _flow = [];
-  final Map<int, List<ImageItem>> _flowChapters = {};
+  var _flow = ReadingFlow();
   int _flowLastChapter = 0;
   int _flowGeneration = 0;
   bool _flowLoading = false;
   Object? _flowError;
   bool get _mobile => !isDesktopAt(MediaQuery.sizeOf(context).width);
-  List<ImageItem> get _scrollImages => _mobile && _flow.isNotEmpty
-      ? _flow.map((entry) => entry.image).toList()
-      : _images;
-  int _flowPage(int page) => _mobile && _flow.isNotEmpty
-      ? _flow.indexWhere((entry) => entry.chapter == _chapterIndex) + page
+  List<ImageItem> get _scrollImages =>
+      _mobile && _flow.images.isNotEmpty ? _flow.images : _images;
+  int _flowPage(int page) => _mobile && _flow.images.isNotEmpty
+      ? _flow.globalPage(_chapterIndex, page)
       : page;
   bool _scrollReading = false;
   ImageProvider<Object>? _imageLayoutSignature;
@@ -547,8 +546,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     _layoutAnchor = null;
     _touches.clear();
     _pinchDistance = null;
-    _flow.clear();
-    _flowChapters.clear();
+    _flow = ReadingFlow();
     _flowLoading = false;
     _flowError = null;
     _flowLastChapter = _chapterIndex;
@@ -575,10 +573,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       if (!mounted || generation != _jumpGeneration) return;
       setState(() {
         _images = images;
-        _flowChapters[_chapterIndex] = images;
-        _flow.addAll(
-          images.map((image) => (chapter: _chapterIndex, image: image)),
-        );
+        _flow.append(_chapterIndex, images);
         _currentPage =
             initialPage != null &&
                 initialPage >= 0 &&
@@ -769,6 +764,21 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     }
   }
 
+  int _pageAtOffset(double offset) {
+    // 页顶偏移有序；滚动时二分定位，避免长章节每帧从第一页扫描。
+    var page = 0;
+    var end = _extents.length;
+    while (page + 1 < end) {
+      final middle = (page + end) ~/ 2;
+      if (_extents[middle] <= offset) {
+        page = middle;
+      } else {
+        end = middle;
+      }
+    }
+    return page;
+  }
+
   void _captureLayoutAnchor() {
     if (_layoutAnchor != null ||
         _initialJumping ||
@@ -779,10 +789,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       return;
     }
     final offset = _scrollController.offset;
-    var page = 0;
-    while (page + 1 < _extents.length && _extents[page + 1] <= offset) {
-      page++;
-    }
+    final page = _pageAtOffset(offset);
     _layoutAnchor = (
       page: page,
       fraction:
@@ -1003,8 +1010,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       if (!mounted || generation != _flowGeneration) return;
       if (images.isEmpty) throw StateError('下一章暂无图片');
       setState(() {
-        _flowChapters[index] = images;
-        _flow.addAll(images.map((image) => (chapter: index, image: image)));
+        _flow.append(index, images);
         _flowLastChapter = index;
         _flowLoading = false;
         if (_extentWidth != null) _buildExtents(_extentWidth!);
@@ -1027,34 +1033,23 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       return;
     }
     final offset = _scrollController.offset;
-    // 页顶偏移有序；滚动时二分定位，避免长章节每帧从第一页扫描。
-    var page = 0;
-    var end = _extents.length;
-    while (page + 1 < end) {
-      final middle = (page + end) ~/ 2;
-      if (_extents[middle] <= offset + 1) {
-        page = middle;
-      } else {
-        end = middle;
-      }
-    }
+    var page = _pageAtOffset(offset + 1);
     final atEnd = offset >= _scrollController.position.maxScrollExtent - 1;
-    if (_mobile && _flow.isNotEmpty) {
-      if (atEnd) page = _flow.length - 1;
-      final entry = _flow[page];
-      final localPage =
-          page - _flow.indexWhere((item) => item.chapter == entry.chapter);
-      final changedChapter = entry.chapter != _chapterIndex;
+    if (_mobile && _flow.images.isNotEmpty) {
+      if (atEnd) page = _flow.images.length - 1;
+      final chapter = _flow.chapterAt(page);
+      final localPage = _flow.localPage(page);
+      final changedChapter = chapter != _chapterIndex;
       if (changedChapter) {
         ref.read(superResolutionProvider.notifier).resetChapter();
       }
       if (changedChapter || localPage != _currentPage) {
         setState(() {
-          _chapterIndex = entry.chapter;
+          _chapterIndex = chapter;
           _chapterId = _chapters.isEmpty
               ? _chapterId
               : _chapters[_chapterIndex].id;
-          _images = _flowChapters[entry.chapter]!;
+          _images = _flow.chapterImages(chapter);
           _currentPage = localPage;
         });
         _precacheAround(localPage);
@@ -1103,10 +1098,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         _flowGeneration++;
         _flowLoading = false;
         _flowError = null;
-        _flowChapters.clear();
-        _flowChapters[idx] = _images;
-        _flow.clear();
-        _flow.addAll(_images.map((image) => (chapter: idx, image: image)));
+        _flow = ReadingFlow()..append(idx, _images);
         _flowLastChapter = idx;
       });
     } catch (_) {
@@ -1771,7 +1763,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                         final image = images[i];
                         return ReaderScrollImage(
                           key: ValueKey((
-                            desktop ? _chapterIndex : _flow[i].chapter,
+                            desktop ? _chapterIndex : _flow.chapterAt(i),
                             image.url,
                           )),
                           provider: _imageProvider(image),
