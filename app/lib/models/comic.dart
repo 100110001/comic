@@ -5,6 +5,7 @@ class Comic {
   final String title;
   final String? author;
   final String? coverPath;
+  final String? coverResource;
   final int chapterCount;
   final int imageCount;
   final bool favorited;
@@ -15,6 +16,7 @@ class Comic {
     required this.title,
     this.author,
     this.coverPath,
+    this.coverResource,
     this.chapterCount = 0,
     this.imageCount = 0,
     this.favorited = false,
@@ -28,7 +30,8 @@ class Comic {
     id: j['id'],
     title: j['title'],
     author: j['author'],
-    coverPath: j['cover_path'],
+    coverPath: j['coverPath'] ?? j['cover_path'],
+    coverResource: j['coverUrl'] is String ? j['coverUrl'] as String : null,
     chapterCount: int.tryParse(j['chapter_count']?.toString() ?? '0') ?? 0,
     imageCount: int.tryParse(j['image_count']?.toString() ?? '0') ?? 0,
     favorited: j['favorited'] == true || j['favorited'] == 1,
@@ -40,6 +43,7 @@ class Comic {
     title: title,
     author: author,
     coverPath: coverPath,
+    coverResource: coverResource,
     chapterCount: chapterCount,
     imageCount: imageCount,
     favorited: value,
@@ -47,6 +51,25 @@ class Comic {
   );
 
   String? get coverUrl {
+    final resource = coverResource;
+    if (resource != null && resource.startsWith('/static/')) {
+      final uri = Uri.tryParse(resource);
+      if (uri != null &&
+          !uri.hasAuthority &&
+          uri.path.startsWith('/static/') &&
+          uri.pathSegments
+              .skip(1)
+              .every(
+                (part) =>
+                    part.isNotEmpty &&
+                    part != '.' &&
+                    part != '..' &&
+                    !part.contains('/') &&
+                    !part.contains('\\'),
+              )) {
+        return Uri.parse('$serverUrl/').resolveUri(uri).toString();
+      }
+    }
     if (coverPath == null) return null;
     final rel = coverPath!
         .replaceAll('\\', '/')

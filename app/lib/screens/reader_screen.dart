@@ -1120,6 +1120,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         title: metadata?.title ?? _title,
         author: metadata?.author,
         coverPath: metadata?.coverPath,
+        coverResource: metadata?.coverResource,
         chapterCount: metadata?.chapterCount ?? 0,
         imageCount: metadata?.imageCount ?? _images.length,
         serverUrl: _progressClient.baseUrl,

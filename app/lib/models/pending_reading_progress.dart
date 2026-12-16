@@ -21,6 +21,8 @@ class PendingReadingProgress {
       'title': entry.comic.title,
       'author': entry.comic.author,
       'cover_path': entry.comic.coverPath,
+      if (entry.comic.coverResource != null)
+        'coverUrl': entry.comic.coverResource,
       'chapter_count': entry.comic.chapterCount,
       'image_count': entry.comic.imageCount,
     },
