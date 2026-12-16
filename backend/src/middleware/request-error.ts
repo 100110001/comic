@@ -1,6 +1,6 @@
 import type { ErrorRequestHandler } from "express";
 import { logFailure } from "../utils/failure-log";
-import { fail } from "../utils/response";
+import { fail, prepareFileErrorResponse } from "../utils/response";
 
 // 不触发 getter；框架状态可沿有限原型链读取，其余字段只读自身数据属性。
 function dataValue(value: unknown, key: string, inherited = false): unknown {
@@ -52,17 +52,7 @@ export const requestError: ErrorRequestHandler = (error, _req, res, _next) => {
     if (!res.destroyed) res.destroy();
     return;
   }
-  for (const header of [
-    "Content-Type",
-    "Content-Length",
-    "Content-Encoding",
-    "Content-Range",
-    "ETag",
-    "Last-Modified",
-    "Accept-Ranges",
-    "Content-Disposition",
-  ])
-    res.removeHeader(header);
+  prepareFileErrorResponse(res);
   // send 的范围错误携带总长度；只保留规范字段，不转发任意 error.headers。
   if (status === 416) {
     const range = dataValue(dataValue(error, "headers"), "Content-Range");
@@ -73,7 +63,6 @@ export const requestError: ErrorRequestHandler = (error, _req, res, _next) => {
     )
       res.setHeader("Content-Range", range);
   }
-  res.setHeader("Cache-Control", "no-store");
   const messages: Record<number, string> = {
     400: "请求格式无效",
     403: "请求资源不可访问",

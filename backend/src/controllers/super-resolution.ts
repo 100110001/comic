@@ -5,7 +5,7 @@ import type { Request, Response } from "express";
 import { jobKeySchema } from "../utils/image-input";
 import { submitSuperResolutionJobs } from "../services/super-resolution-jobs";
 import { ServiceError } from "../services/service-error";
-import { fail } from "../utils/response";
+import { fail, prepareFileErrorResponse } from "../utils/response";
 import {
   superResolution,
   SuperResolutionError,
@@ -82,18 +82,7 @@ export async function getSuperResolutionFileController(
       return;
     }
     // sendFile 可能已经准备好文件头；回退 JSON 不能沿用长度或一天缓存。
-    for (const header of [
-      "Content-Type",
-      "Content-Length",
-      "Content-Encoding",
-      "Content-Range",
-      "ETag",
-      "Last-Modified",
-      "Accept-Ranges",
-      "Content-Disposition",
-    ])
-      res.removeHeader(header);
-    res.setHeader("Cache-Control", "no-store");
+    prepareFileErrorResponse(res);
     fail(res, message, 1, 404);
   };
   try {
