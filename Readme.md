@@ -46,7 +46,7 @@ pnpm install --frozen-lockfile
 npm run dev
 ```
 
-后端默认监听 8888 端口。看漫画只需启动后端和阅读器，无需安装或构建 Web。
+后端默认监听 8888 端口。访问[服务信息](http://localhost:8888/)查看后端名称和版本，`/api/health` 检查进程存活，`/api/ready` 检查数据库就绪状态。看漫画只需启动后端和阅读器，无需安装或构建 Web。
 
 ### 2. 运行 Flutter 阅读器
 

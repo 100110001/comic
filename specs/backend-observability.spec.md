@@ -12,6 +12,7 @@ scope: feature
 
 ## 公开契约
 
+- `GET /` 返回 HTTP 200、禁止缓存，data 仅含后端 package.json 的 name 和 version。该入口不检查数据库或 Redis，不计入业务接口明细。
 - `GET /api/health` 是存活与漫画服务器身份检查：保持 HTTP 200、标准成功响应及 `data.status = "ok"`，不查询数据库或 Redis。
 - JSON业务响应保留code/message/data；成功code=0、message=success，失败data=null并保留各接口HTTP状态与业务码。分页扩展保持顶层，不能覆盖这三个保留字段。未匹配的/api路径（含不支持方法）返回HTTP404、code=1、固定“接口不存在”和no-store；HEAD保留头无正文。普通页面落空、文件/图片、204及304不强制包装JSON。
 - `GET /api/ready` 是轻量数据库就绪检查：只执行 `SELECT 1`，成功返回 HTTP 200、标准成功响应及 `data.status = "ready"`；失败或等待超过 1.5 秒返回 HTTP 503、`code=503`、固定中文消息与 `data=null`。health 与 ready 均禁止缓存，不返回底层错误或凭据。

@@ -7,12 +7,12 @@ scope: feature
 
 ## 职责
 
-公开HTTP类型由backend/src/contracts/index.ts统一导出，生成web/types.ts及docs/API接口清单.md。全量登记routes/index.ts根挂载下26个JSON方法和1个超分文件方法；/static 原图采用文件协议，不能套用业务JSON。详细字段/边界与约束见docs/API字段与响应标准.md。
+公开HTTP类型由backend/src/contracts/index.ts统一导出，生成web/types.ts及docs/API接口清单.md。全量登记routes/root.ts下27个JSON方法（根地址及 /api 下26个）和1个超分文件方法；/static 原图采用文件协议，不能套用业务JSON。详细字段/边界与约束见docs/API字段与响应标准.md。
 
 ## 不变量
 
 - 请求类型从实际Zod规则推导原始输入，保留URL字符串与JSON数值的差异；控制器复用规则。数字ID与任务UUID分别定义，TypeScript字符串类型不替代词法、范围和业务归属验证。普通对象保留strip语义，维护对象严格拒绝额外字段。
-- JSON成功code=0/message=success/data，错误data=null并使用4xx/5xx；维护创建成功202，其余JSON成功200。已有业务code保留，分页和deletedComicIds仍在顶层。原图繁忙503错误也提供data:null。
+- JSON成功code=0/message=success/data，唯独 `GET /` 的 message 为“服务运行正常”，错误data=null并使用4xx/5xx；维护创建成功202，其余JSON成功200。已有业务code保留，分页和deletedComicIds仍在顶层。原图繁忙503错误也提供data:null。
 - 控制器apiOk按方法/路径约束data及必需附加字段。公开结果不含any、unknown或运行时后端依赖。漫画原始行白名单映射成公开模型；布尔、数字与序列化时间明确，原内部列不因对象展开泄漏。
 - 规范字段camelCase，已发布字段兼容别名通过同值派生，不另建重复模型；不在本轮移除别名或改数据结构。Comic、FavoriteResult、ReadingPosition、ProgressVersion、MaintenanceJobBase及Monitor在相应接口复用。维护result按operation关联，IPC也执行同一结果schema验证。
 - Web维护和监控页面使用生成类型。类型生成不执行服务、连接DB/Redis或读取漫画库；无自动请求Hook、无新增运行时前端依赖。
