@@ -6,7 +6,7 @@ import { MaintenancePage } from "@/pages/maintenance";
 
 export const routes = [
   {
-    path: "/maintenance.html",
+    path: "/maintenance",
     title: "书库维护",
     group: "管理",
     description: "缺失预览、同步与章节排序修复",
@@ -22,7 +22,7 @@ export const routes = [
     element: <DashboardPage />,
   },
   {
-    path: "/requests.html",
+    path: "/requests",
     title: "请求与缓存",
     group: "监控",
     description: "观察请求链路、缓存与接口耗时",
@@ -30,7 +30,7 @@ export const routes = [
     element: <DashboardPage requests />,
   },
   {
-    path: "/super-resolution-monitor.html",
+    path: "/super-resolution-monitor",
     title: "超分监视",
     group: "监控",
     description: "只读观察处理队列与图片结果",
@@ -38,7 +38,7 @@ export const routes = [
     element: <SuperResolutionPage />,
   },
   {
-    path: "/api-debug.html",
+    path: "/api-debug",
     title: "API 调试",
     group: "开发工具",
     description: "检查接口请求与响应",

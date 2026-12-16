@@ -87,7 +87,7 @@ function Overview({
         name: r.path,
         result: r.aborted ? "连接中断" : String(r.status),
         at: r.requestedAt,
-        href: `/requests.html?category=${r.category}&status=failed`,
+        href: `/requests?category=${r.category}&status=failed`,
       })),
     ...sr.requests
       .filter((r) => r.status === "failed")
@@ -97,7 +97,7 @@ function Overview({
         name: r.filename,
         result: r.error || "处理失败",
         at: r.requestedAt,
-        href: `/super-resolution-monitor.html?status=failed&request=${r.id}`,
+        href: `/super-resolution-monitor?status=failed&request=${r.id}`,
       })),
   ]
     .sort((a, b) => b.at.localeCompare(a.at))
@@ -107,19 +107,19 @@ function Overview({
       <section className="quick-actions" aria-label="常用操作">
         {[
           {
-            href: "/maintenance.html",
+            href: "/maintenance",
             icon: Wrench,
             title: "管理书库",
             note: "先预览，再确认同步与修复",
           },
           {
-            href: "/requests.html?category=all&status=failed",
+            href: "/requests?category=all&status=failed",
             icon: Activity,
             title: "排查异常",
             note: "查看失败请求与处理耗时",
           },
           {
-            href: "/super-resolution-monitor.html",
+            href: "/super-resolution-monitor",
             icon: ScanLine,
             title: "查看超分",
             note: "跟踪队列，对比图片结果",
@@ -144,19 +144,19 @@ function Overview({
           label="HTTP 请求"
           value={num(httpTotal)}
           note="本进程累计 · 包含接口与图片"
-          href="/requests.html?category=all"
+          href="/requests?category=all"
         />
         <Metric
           label="HTTP 异常"
           value={num(httpFailed)}
           note="失败状态或连接中断"
-          href="/requests.html?category=all&status=failed"
+          href="/requests?category=all&status=failed"
         />
         <Metric
           label="超分提交"
           value={num(sr.total)}
           note={`${sr.queued} 排队 · ${sr.running} 处理中 · 独立于 HTTP`}
-          href="/super-resolution-monitor.html"
+          href="/super-resolution-monitor"
         />
       </div>
       <Panel
@@ -184,7 +184,7 @@ function Overview({
         <p className="muted mt-4">
           超分缓存 {bytes(i.cache.bytes)} / {bytes(i.cache.maxBytes)} · {num(i.cache.count)} 个文件
           {i.cache.status === "unavailable" ? " · 目录不可读" : ""}。
-          <Link className="underline underline-offset-4" to="/super-resolution-monitor.html">
+          <Link className="underline underline-offset-4" to="/super-resolution-monitor">
             查看超分详情
           </Link>
         </p>
@@ -386,7 +386,7 @@ function Requests({ data }: { data: Dashboard }) {
               label="超分磁盘命中"
               value={pct(s.hits, s.known.length)}
               note="最近保留的提交记录；与 HTTP 请求数独立"
-              href="/super-resolution-monitor.html?kind=cache"
+              href="/super-resolution-monitor?kind=cache"
             />
             <DetailRow
               label="新推理 / 共享"

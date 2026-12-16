@@ -1,12 +1,9 @@
 import express from "express";
 import type { ErrorRequestHandler } from "express";
 import { fail } from "./utils/response";
-import path from "path";
 import cors from "cors";
 import morgan from "morgan";
 import { router } from "./routes/index";
-import { pagesRouter } from "./routes/pages";
-import { webRoot } from "./controllers/pages";
 import { config } from "./config";
 import { imageTransferLimit } from "./middleware/image-transfer-limit";
 import { requestContext } from "./middleware/request-context";
@@ -65,19 +62,6 @@ const bodyParseError: ErrorRequestHandler = (error, _req, res, next) => {
 };
 app.use(bodyParseError);
 
-app.use(pagesRouter);
-
-// 只暴露构建资源；未知 API、图片和静态资源不回退为 HTML。
-app.use(
-  "/assets",
-  express.static(path.join(webRoot, "assets"), {
-    index: false,
-    dotfiles: "deny",
-    redirect: false,
-    maxAge: "1y",
-    immutable: true,
-  }),
-);
 app.use(
   "/static",
   imageTransferLimit({ concurrency: config.imageMaxConcurrentReads }),

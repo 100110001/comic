@@ -13,8 +13,10 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       strictPort: true,
-      proxy: { "/api": target, "/static": target },
+      // 按完整路径段匹配，避免把 /api-debug 页面转发给后端。
+      // 维护接口会比对 Origin 与 Host，代理需保留浏览器访问的主机和端口。
+      proxy: { "^/(api|static)(/|[?]|$)": { target, changeOrigin: false } },
     },
-    preview: { port: 4173, strictPort: true },
+    preview: { port: 4173, strictPort: true, proxy: {} },
   };
 });
