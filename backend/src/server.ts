@@ -6,7 +6,6 @@ import { config, validateConfig } from "./config";
 import app from "./app";
 import { db } from "./db/knex";
 import { invalidateProjectCache, redis } from "./db/redis";
-import { superResolution } from "./services/super-resolution";
 import { localLog } from "./utils/local-log";
 import { stopMaintenance, forceStopMaintenance } from "./services/maintenance";
 
@@ -43,7 +42,6 @@ function fatalExit(origin: "uncaughtException" | "unhandledRejection"): never {
   for (const release of [
     () => server.close(),
     () => server.closeAllConnections(),
-    () => superResolution.forceStop(),
     () => forceStopMaintenance(),
     () => redis.disconnect(),
   ]) {
@@ -67,11 +65,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   const httpDone = new Promise<void>((resolve) => {
     server.close(() => resolve());
   });
-  const workDone = Promise.all([
-    httpDone,
-    superResolution.stop(),
-    stopMaintenance(),
-  ]);
+  const workDone = Promise.all([httpDone, stopMaintenance()]);
   let workTimer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
@@ -81,7 +75,6 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
           failed = true;
           console.error("[Shutdown] 在途工作等待超过 10 秒，取消剩余工作。");
           server.closeAllConnections();
-          superResolution.forceStop();
           resolve();
         }, 10_000);
       }),
@@ -90,7 +83,6 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
     failed = true;
     console.error("[Shutdown] 工作收尾失败。");
     server.closeAllConnections();
-    superResolution.forceStop();
   } finally {
     clearTimeout(workTimer);
   }
@@ -100,7 +92,6 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   const deadline = setTimeout(() => {
     console.error("[Shutdown] 连接或任务清理超过 5 秒，退出进程。");
     server.closeAllConnections();
-    superResolution.forceStop();
     process.exit(1);
   }, 5_000);
   try {

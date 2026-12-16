@@ -30,7 +30,7 @@ interface Result {
   failed: boolean;
 }
 const risks =
-  "此请求可能修改数据或触发操作。阅读进度会覆盖原位置；打开目录会在后端电脑打开文件夹；超分推理可能占用 GPU；清空超分缓存会停止任务、清空队列并删除缓存文件。";
+  "此请求可能修改数据或触发操作。阅读进度会覆盖原位置；打开目录会在后端电脑打开文件夹。";
 
 export function ApiDebugPage() {
   const [search, setSearch] = useState("");

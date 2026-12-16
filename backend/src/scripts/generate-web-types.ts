@@ -42,12 +42,7 @@ async function main() {
       if (name === "ApiEndpoints") verifyResponseTypes(checker, type, source);
       return checker.getPropertiesOfType(type).map((item) => item.name);
     };
-    const fileEndpoints = new Set(endpoints("FileEndpoints"));
-    verifyApiRoutes(
-      root,
-      new Set([...endpoints("ApiEndpoints"), ...fileEndpoints]),
-      fileEndpoints,
-    );
+    verifyApiRoutes(root, new Set(endpoints("ApiEndpoints")));
     const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed });
     const declarations = checker.getExportsOfModule(symbol).map((exported) => {
       const target =
@@ -139,14 +134,7 @@ async function main() {
       "# API 接口清单\n\n此文件由 backend 的 `npm run types:web` 生成，请勿手改。参数约束、错误、兼容规则见[API字段与响应标准](API字段与响应标准.md)。类型定义见[web/types.ts](../web/types.ts)。`never`表示没有业务参数或附加字段，不代表历史接口会拒绝所有额外输入。\n\n" +
       "| 方法与路径 | 路径参数 | 查询参数 | 请求体 | 成功 data | 成功顶层附加字段 |\n| --- | --- | --- | --- | --- | --- |\n" +
       rows.join("\n") +
-      "\n\n维护三个接口还需要 `MaintenanceHeaders`。创建任务成功为202，其余JSON成功为200。\n\n## 文件接口\n\n" +
-      [...fileEndpoints]
-        .map(
-          (key) =>
-            `- \`${key}\`：路径参数JobKeyParams，查询参数g为缓存代际、v兼容旧调用，均可选且不作业务校验；成功为WebP文件，失败未发头时为JSON，已发头后可断流；支持HEAD、206和304。`,
-        )
-        .join("\n") +
-      "\n";
+      "\n\n维护三个接口还需要 `MaintenanceHeaders`。创建任务成功为202，其余JSON成功为200。\n";
     const inventoryPath = path.resolve(root, "../docs/API接口清单.md");
     // 比较语法树：忽略格式、联合类型前导竖线及末尾分号差异。
     const tokens = (value: string) => {

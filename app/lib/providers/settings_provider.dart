@@ -134,71 +134,6 @@ Future<void> saveWindowBounds(Rect bounds) async {
   );
 }
 
-enum SuperResolutionMode { on, adaptive, off }
-
-const kSuperResolutionDefaultKey = 'superResolutionDefault';
-const kSuperResolutionModeKey = 'superResolutionMode';
-final superResolutionDefaultProvider =
-    NotifierProvider<SuperResolutionDefaultNotifier, SuperResolutionMode>(
-      SuperResolutionDefaultNotifier.new,
-    );
-
-class SuperResolutionDefaultNotifier extends Notifier<SuperResolutionMode> {
-  SuperResolutionDefaultNotifier({
-    bool? initial,
-    SuperResolutionMode? initialMode,
-  }) : initial =
-           initialMode ??
-           (initial == null
-               ? SuperResolutionMode.adaptive
-               : initial
-               ? SuperResolutionMode.on
-               : SuperResolutionMode.off);
-  final SuperResolutionMode initial;
-  @override
-  SuperResolutionMode build() => initial;
-  Future<void> _pending = Future<void>.value();
-
-  Future<void> setMode(SuperResolutionMode value) {
-    final operation = _pending.then((_) async {
-      if (!ref.mounted) return;
-      final prefs = await SharedPreferences.getInstance();
-      if (!await writePreference(
-        prefs,
-        () => prefs.setString(kSuperResolutionModeKey, value.name),
-      )) {
-        throw StateError('超分设置保存失败');
-      }
-      if (ref.mounted) state = value;
-    });
-    _pending = operation.then<void>(
-      (_) {},
-      onError: (Object error, StackTrace stack) {},
-    );
-    return operation;
-  }
-
-  Future<void> setEnabled(bool value) =>
-      setMode(value ? SuperResolutionMode.on : SuperResolutionMode.off);
-}
-
-Future<SuperResolutionMode> loadSuperResolutionMode() async {
-  final prefs = await SharedPreferences.getInstance();
-  final stored = prefs.get(kSuperResolutionModeKey);
-  for (final mode in SuperResolutionMode.values) {
-    if (stored == mode.name) return mode;
-  }
-  final legacy = prefs.get(kSuperResolutionDefaultKey);
-  if (legacy is bool) {
-    return legacy ? SuperResolutionMode.on : SuperResolutionMode.off;
-  }
-  return SuperResolutionMode.adaptive;
-}
-
-/// 兼容旧版布尔接口；新入口使用三种策略。
-Future<bool> loadSuperResolutionDefault() async =>
-    await loadSuperResolutionMode() != SuperResolutionMode.off;
-
 enum ReaderMode { automatic, single, doublePage, continuous }
 
 enum ReadingDirection { leftToRight, rightToLeft }
@@ -227,11 +162,6 @@ const readerBackgroundLabels = {
   ReaderBackground.dark: '深色',
   ReaderBackground.gray: '灰色',
   ReaderBackground.paper: '护眼米色',
-};
-const superResolutionModeLabels = {
-  SuperResolutionMode.on: '开启',
-  SuperResolutionMode.adaptive: '自适应',
-  SuperResolutionMode.off: '关闭',
 };
 
 class ReaderPreferences {

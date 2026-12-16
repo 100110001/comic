@@ -1,6 +1,5 @@
-import { Activity, FlaskConical, ScanLine, Wrench, ChartNoAxesCombined } from "lucide-react";
+import { Activity, FlaskConical, Wrench, ChartNoAxesCombined } from "lucide-react";
 import { DashboardPage } from "@/pages/dashboard";
-import { SuperResolutionPage } from "@/pages/super-resolution";
 import { ApiDebugPage } from "@/pages/api-debug";
 import { MaintenancePage } from "@/pages/maintenance";
 
@@ -28,14 +27,6 @@ export const routes = [
     description: "观察请求链路、缓存与接口耗时",
     icon: ChartNoAxesCombined,
     element: <DashboardPage requests />,
-  },
-  {
-    path: "/super-resolution-monitor",
-    title: "超分监视",
-    group: "监控",
-    description: "只读观察处理队列与图片结果",
-    icon: ScanLine,
-    element: <SuperResolutionPage />,
   },
   {
     path: "/api-debug",

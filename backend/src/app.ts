@@ -10,10 +10,7 @@ import { imageTransferLimit } from "./middleware/image-transfer-limit";
 import { requestContext } from "./middleware/request-context";
 import { requestError } from "./middleware/request-error";
 import { localLog } from "./utils/local-log";
-import {
-  readingProgressJson,
-  imageReferencesJson,
-} from "./middleware/reading-progress-json";
+import { readingProgressJson } from "./middleware/reading-progress-json";
 
 import { observeRequests } from "./services/request-monitor";
 
@@ -48,8 +45,6 @@ app.use(cors({ exposedHeaders: ["X-Request-Id"] }));
 app.use(observeRequests);
 app.use("/api", versionCheck);
 app.put("/api/comics/:id/progress", readingProgressJson);
-app.post("/api/images/resolve", imageReferencesJson);
-app.post("/api/super-resolution/jobs", imageReferencesJson);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 // 仅统一正文解析错误；不把业务异常或依赖故障伪装为参数错误。

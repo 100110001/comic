@@ -4,7 +4,7 @@ export function Trend({
   timestamp,
   stacked = false,
 }: {
-  records: { requestedAt: string; elapsedMs?: number; category?: Category }[];
+  records: { requestedAt: string; elapsedMs?: number; category: Category }[];
   timestamp: string;
   stacked?: boolean;
 }) {
@@ -13,7 +13,6 @@ export function Trend({
     minute: now - 14 + i,
     api: 0,
     image: 0,
-    upscale: 0,
     count: 0,
     elapsed: 0,
   }));
@@ -22,7 +21,7 @@ export function Trend({
       (b) => b.minute === Math.floor(new Date(r.requestedAt).getTime() / 60000),
     );
     if (bucket) {
-      bucket[r.category ?? "upscale"]++;
+      bucket[r.category]++;
       bucket.count++;
       bucket.elapsed += r.elapsedMs ?? 0;
     }
@@ -33,7 +32,6 @@ export function Trend({
   const colors = {
     api: "var(--chart-api)",
     image: "var(--chart-image)",
-    upscale: "var(--chart-upscale)",
     count: "var(--primary)",
   };
   return (
@@ -63,27 +61,25 @@ export function Trend({
             const x = 46 + i * 41;
             return (
               <g key={b.minute}>
-                {(stacked ? (["api", "image", "upscale"] as const) : (["count"] as const)).map(
-                  (k) => {
-                    const height = (b[k] / max) * 144;
-                    bottom -= height;
-                    return (
-                      <rect
-                        key={k}
-                        x={x}
-                        y={bottom}
-                        width="25"
-                        height={height}
-                        rx="2"
-                        fill={colors[k]}
-                      >
-                        <title>
-                          {clock(b.minute * 60000)} · {b[k]} 次
-                        </title>
-                      </rect>
-                    );
-                  },
-                )}
+                {(stacked ? (["api", "image"] as const) : (["count"] as const)).map((k) => {
+                  const height = (b[k] / max) * 144;
+                  bottom -= height;
+                  return (
+                    <rect
+                      key={k}
+                      x={x}
+                      y={bottom}
+                      width="25"
+                      height={height}
+                      rx="2"
+                      fill={colors[k]}
+                    >
+                      <title>
+                        {clock(b.minute * 60000)} · {b[k]} 次
+                      </title>
+                    </rect>
+                  );
+                })}
                 {!stacked && b.count > 0 && (
                   <>
                     <circle

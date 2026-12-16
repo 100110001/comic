@@ -1,11 +1,6 @@
 import { LibraryPaths } from "./utils/library-paths";
 import dotenv from "dotenv";
-import path from "node:path";
-import {
-  parsePort,
-  parsePositiveInteger,
-  parseEnabled,
-} from "./utils/config-input";
+import { parsePort, parsePositiveInteger } from "./utils/config-input";
 dotenv.config();
 
 function env(key: string): string | undefined {
@@ -28,40 +23,7 @@ export function validateConfig() {
   }
 }
 
-const waifu2xExecutable = path.resolve(
-  env("WAIFU2X_EXECUTABLE") ??
-    path.join(
-      "tools",
-      "waifu2x",
-      process.platform === "win32"
-        ? "waifu2x-ncnn-vulkan.exe"
-        : "waifu2x-ncnn-vulkan",
-    ),
-);
-
 export const config = {
-  superResolution: {
-    enabled: parseEnabled(env("WAIFU2X_ENABLED")),
-    executable: waifu2xExecutable,
-    modelDir: path.resolve(
-      env("WAIFU2X_MODEL_DIR") ??
-        path.join(path.dirname(waifu2xExecutable), "models-cunet"),
-    ),
-    cacheDir: path.resolve(env("WAIFU2X_CACHE_DIR") ?? "data/super-resolution"),
-    maxBytes:
-      parsePositiveInteger(
-        env("WAIFU2X_CACHE_MB"),
-        "WAIFU2X_CACHE_MB",
-        2048,
-        Math.floor(Number.MAX_SAFE_INTEGER / 1048576),
-      ) * 1048576,
-    timeoutMs: parsePositiveInteger(
-      env("WAIFU2X_TIMEOUT_MS"),
-      "WAIFU2X_TIMEOUT_MS",
-      60000,
-      2147483647,
-    ),
-  },
   port: parsePort(env("PORT"), "PORT", 8888),
   comicRoot: env("COMIC_ROOT") ?? "",
   library: new LibraryPaths(

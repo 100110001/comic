@@ -11,7 +11,7 @@ import {
   runWithConnectionObservation,
 } from "../utils/connection-observation";
 
-export type RequestCategory = "api" | "image" | "upscale";
+export type RequestCategory = "api" | "image";
 type CacheOutcome = "hit" | "miss" | "unavailable" | "unused";
 interface RecordEntry {
   id: number;
@@ -35,7 +35,7 @@ const records: RecordEntry[] = [];
 let nextRecordIndex = 0;
 let sequence = 0;
 const totals = Object.fromEntries(
-  (["api", "image", "upscale"] as const).map((category) => [
+  (["api", "image"] as const).map((category) => [
     category,
     {
       requests: 0,
@@ -65,9 +65,7 @@ const totals = Object.fromEntries(
 export const observeRequests: RequestHandler = (req, res, next) => {
   const requestPath = req.path;
   if (
-    /^\/api\/(?:admin(?:\/|$)|health$|ready$|super-resolution\/(?:monitor|policy|jobs)$)/.test(
-      requestPath,
-    ) &&
+    /^\/api\/(?:admin(?:\/|$)|health$|ready$)/.test(requestPath) &&
     req.method === "GET"
   )
     return next();
@@ -75,11 +73,9 @@ export const observeRequests: RequestHandler = (req, res, next) => {
     "/static/",
   )
     ? "image"
-    : requestPath.startsWith("/api/super-resolution/")
-      ? "upscale"
-      : requestPath.startsWith("/api/")
-        ? "api"
-        : undefined;
+    : requestPath.startsWith("/api/")
+      ? "api"
+      : undefined;
   if (!category) return next();
   const connectionObservation = createConnectionObservation();
   const queryObservation = createQueryObservation();

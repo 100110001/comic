@@ -4,7 +4,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../models/image_item.dart';
 import '../theme.dart';
-import 'enhanced_image.dart';
 import 'loading_placeholders.dart';
 
 /// 分页手势、双页槽位与方向按钮；阅读位置由页面持有。
@@ -125,7 +124,7 @@ class ReaderPagedView extends StatelessWidget {
   }
 }
 
-/// 单页图片适配与原图/增强图呈现；重试由页面校验请求代际。
+/// 单页图片适配与原图呈现；重试由页面校验请求代际。
 class ReaderPageImage extends StatelessWidget {
   const ReaderPageImage({
     super.key,
@@ -137,8 +136,6 @@ class ReaderPageImage extends StatelessWidget {
     required this.provider,
     required this.imageKey,
     required this.onRetry,
-    this.enhanced,
-    required this.onEnhancedError,
   });
 
   final ImageItem image;
@@ -149,8 +146,6 @@ class ReaderPageImage extends StatelessWidget {
   final ImageProvider<Object> provider;
   final Key imageKey;
   final VoidCallback onRetry;
-  final ImageProvider<Object>? enhanced;
-  final VoidCallback onEnhancedError;
 
   @override
   Widget build(BuildContext context) {
@@ -166,29 +161,24 @@ class ReaderPageImage extends StatelessWidget {
     final content = SizedBox(
       width: imageWidth,
       height: imageHeight,
-      child: EnhancedImage(
-        enhanced: enhanced,
+      child: Image(
+        image: provider,
+        key: imageKey,
         fit: fit == BoxFit.none ? BoxFit.contain : fit,
-        onError: onEnhancedError,
-        original: Image(
-          image: provider,
-          key: imageKey,
-          fit: fit == BoxFit.none ? BoxFit.contain : fit,
-          frameBuilder: (context, child, frame, synchronous) => imageFrame(
-            context,
-            child,
-            frame,
-            synchronous,
-            placeholder: const ImageLoadingPlaceholder(),
-          ),
-          loadingBuilder: (_, child, progress) => progress == null
-              ? child
-              : ImageLoadingPlaceholder(progress: progress),
-          errorBuilder: (_, _, _) => GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onRetry,
-            child: const _ImageRetryBox(),
-          ),
+        frameBuilder: (context, child, frame, synchronous) => imageFrame(
+          context,
+          child,
+          frame,
+          synchronous,
+          placeholder: const ImageLoadingPlaceholder(),
+        ),
+        loadingBuilder: (_, child, progress) => progress == null
+            ? child
+            : ImageLoadingPlaceholder(progress: progress),
+        errorBuilder: (_, _, _) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onRetry,
+          child: const _ImageRetryBox(),
         ),
       ),
     );
@@ -210,15 +200,11 @@ class ReaderScrollImage extends StatefulWidget {
   final ImageProvider<Object> provider;
   final double height;
   final ValueChanged<double> onDecoded;
-  final ImageProvider<Object>? enhanced;
-  final VoidCallback onEnhancedError;
   const ReaderScrollImage({
     super.key,
     required this.provider,
     required this.height,
     required this.onDecoded,
-    this.enhanced,
-    required this.onEnhancedError,
   });
 
   @override
@@ -280,33 +266,28 @@ class _ReaderScrollImageState extends State<ReaderScrollImage> {
       child: ClipRect(
         child: !_visible
             ? _loadingBox()
-            : EnhancedImage(
-                enhanced: widget.enhanced,
+            : Image(
+                image: widget.provider,
+                key: ValueKey(_retryTick),
+                width: double.infinity,
+                height: widget.height,
                 fit: BoxFit.fitWidth,
-                onError: widget.onEnhancedError,
-                original: Image(
-                  image: widget.provider,
-                  key: ValueKey(_retryTick),
-                  width: double.infinity,
-                  height: widget.height,
-                  fit: BoxFit.fitWidth,
-                  frameBuilder: (context, child, frame, synchronous) =>
-                      imageFrame(
-                        context,
-                        child,
-                        frame,
-                        synchronous,
-                        placeholder: const ImageLoadingPlaceholder(),
-                      ),
-                  loadingBuilder: (_, child, progress) {
-                    if (progress == null) return child;
-                    return _loadingBox(progress: progress);
-                  },
-                  errorBuilder: (_, _, _) => GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _retry,
-                    child: const _ImageRetryBox(),
-                  ),
+                frameBuilder: (context, child, frame, synchronous) =>
+                    imageFrame(
+                      context,
+                      child,
+                      frame,
+                      synchronous,
+                      placeholder: const ImageLoadingPlaceholder(),
+                    ),
+                loadingBuilder: (_, child, progress) {
+                  if (progress == null) return child;
+                  return _loadingBox(progress: progress);
+                },
+                errorBuilder: (_, _, _) => GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _retry,
+                  child: const _ImageRetryBox(),
                 ),
               ),
       ),

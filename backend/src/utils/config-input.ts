@@ -34,9 +34,3 @@ export function parsePositiveInteger(
   if (!parsed.success) throw new Error(`${key} 必须为 1～${max} 的十进制整数`);
   return parsed.data;
 }
-
-export function parseEnabled(value: string | undefined): boolean {
-  const parsed = z.enum(["0", "1"]).safeParse(value ?? "1");
-  if (!parsed.success) throw new Error("WAIFU2X_ENABLED 仅允许 0 或 1");
-  return parsed.data === "1";
-}

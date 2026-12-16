@@ -10,8 +10,6 @@ import { chaptersRouter } from "./chapters";
 import { favoriteAuthorsRouter } from "./favorite-authors";
 import { mineRouter } from "./mine";
 
-import { superResolutionRouter } from "./super-resolution";
-import { imagesRouter } from "./images";
 import { maintenanceRouter } from "./maintenance";
 
 export const router: Router = Router();
@@ -26,7 +24,3 @@ router.use("/comics", comicsRouter);
 router.use("/chapters", chaptersRouter);
 router.use("/favorite-authors", favoriteAuthorsRouter);
 router.use("/mine", mineRouter);
-
-router.use("/super-resolution", superResolutionRouter);
-
-router.use("/images", imagesRouter);

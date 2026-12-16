@@ -20,7 +20,6 @@ import '../platform.dart';
 import '../providers/comics_providers.dart';
 import '../providers/reader_providers.dart';
 import '../providers/settings_provider.dart';
-import '../providers/super_resolution_provider.dart';
 import '../widgets/reader_images.dart';
 import '../theme.dart';
 import '../utils/user_error.dart';
@@ -68,6 +67,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   late int _chapterId;
   List<Chapter> _chapters = [];
   List<ImageItem> _images = [];
+  static const _dimensionWindowSize = 11;
   final Map<String, ImageItem> _dimensionSnapshots = {};
   final Set<String> _dimensionAttempts = {};
 
@@ -80,7 +80,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final serverGeneration = ref.read(serverSessionProvider).generation;
     final missing = _images
         .skip(page)
-        .take(superResolutionWindowSize)
+        .take(_dimensionWindowSize)
         .where(
           (image) =>
               image.width == null &&
@@ -176,7 +176,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       : page;
   bool _scrollReading = false;
   ImageProvider<Object>? _imageLayoutSignature;
-  Object? _superResolutionLayoutSignature;
   int _imageLayoutGeneration = 0;
   bool _chromeVisible = false;
 
@@ -550,7 +549,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     _flowLoading = false;
     _flowError = null;
     _flowLastChapter = _chapterIndex;
-    ref.read(superResolutionProvider.notifier).resetChapter();
     setState(() {
       _chapterId = chapterId;
       _loading = true;
@@ -616,13 +614,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     _imagePixelRatio = ratio;
     _desktopImages = desktop;
     final signature = _imageProvider(_images.first);
-    final srLayout = (size, ratio, desktop, _pageFit);
-    if (signature == _imageLayoutSignature &&
-        srLayout == _superResolutionLayoutSignature) {
+    if (signature == _imageLayoutSignature) {
       return;
     }
     _imageLayoutSignature = signature;
-    _superResolutionLayoutSignature = srLayout;
     final layoutGeneration = ++_imageLayoutGeneration;
     final chapterGeneration = _jumpGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -646,16 +641,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   void _precacheAround(int page) {
     if (_images.isEmpty) return;
     unawaited(_refreshWindowDimensions(page));
-    ref
-        .read(superResolutionProvider.notifier)
-        .setWindow(
-          _images
-              .skip(page)
-              .take(superResolutionWindowSize)
-              .map(_withDimensions)
-              .toList(),
-          targetWidths: _superResolutionTargets(page),
-        );
     if (_imageViewport == null) return;
     for (var i = page - 1; i <= page + 2; i++) {
       if (i < 0 || i >= _images.length) continue;
@@ -666,101 +651,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
           onError: (error, stack) {},
         ),
       );
-    }
-  }
-
-  Map<String, int> _superResolutionTargets(int page) {
-    final viewport = _imageViewport;
-    if (viewport == null) return {};
-    return {
-      for (final image
-          in _images
-              .skip(page)
-              .take(superResolutionWindowSize)
-              .map(_withDimensions))
-        image.url:
-            ((_desktopImages && _pageFit == BoxFit.none && image.width != null
-                        ? image.width! / _imagePixelRatio
-                        : _desktopImages &&
-                              _pageFit == BoxFit.contain &&
-                              image.width != null &&
-                              image.height != null &&
-                              image.height! > 0
-                        ? math.min(
-                            viewport.width,
-                            viewport.height * image.width! / image.height!,
-                          )
-                        : viewport.width) *
-                    _imagePixelRatio)
-                .ceil(),
-    };
-  }
-
-  ImageProvider<Object>? _enhancedProvider(ImageItem image) {
-    final sr = ref.read(superResolutionProvider);
-    final url = sr.enabled && !sr.reasons.containsKey(image.url)
-        ? sr.results[image.url]?.url
-        : null;
-    if (url == null || _imageViewport == null) return null;
-    return displayImageProvider(
-      url,
-      logicalSize: _imageViewport!,
-      devicePixelRatio: _imagePixelRatio,
-      fit: _pageFit,
-    );
-  }
-
-  VoidCallback _enhancedFailure(ImageItem image) {
-    final controller = ref.read(superResolutionProvider.notifier);
-    final generation = controller.generation;
-    final expected = ref.read(superResolutionProvider).results[image.url];
-    return () => controller.imageFailed(
-      image.url,
-      generation: generation,
-      expected: expected,
-    );
-  }
-
-  Future<void> _retrySuperResolution() async {
-    final controller = ref.read(superResolutionProvider.notifier);
-    if (_images.isEmpty) return;
-    _dimensionAttempts.clear();
-    await _refreshWindowDimensions(_currentPage);
-    if (!mounted) return;
-    for (final image
-        in _images.skip(_currentPage).take(superResolutionWindowSize)) {
-      await _enhancedProvider(image)?.evict();
-    }
-    if (!mounted) return;
-    controller.setWindow(
-      _images
-          .skip(_currentPage)
-          .take(superResolutionWindowSize)
-          .map(_withDimensions)
-          .toList(),
-      retry: true,
-      targetWidths: _superResolutionTargets(_currentPage),
-    );
-  }
-
-  Future<void> _clearSuperResolutionCache() async {
-    final controller = ref.read(superResolutionProvider.notifier);
-    try {
-      await ref
-          .read(superResolutionDefaultProvider.notifier)
-          .setMode(SuperResolutionMode.off);
-      await controller.clearCache();
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('超分缓存已清空，已切回原图')));
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(userMessageFor(error, fallback: '缓存清理失败'))),
-        );
-      }
     }
   }
 
@@ -1040,9 +930,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       final chapter = _flow.chapterAt(page);
       final localPage = _flow.localPage(page);
       final changedChapter = chapter != _chapterIndex;
-      if (changedChapter) {
-        ref.read(superResolutionProvider.notifier).resetChapter();
-      }
       if (changedChapter || localPage != _currentPage) {
         setState(() {
           _chapterIndex = chapter;
@@ -1182,7 +1069,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       _initialJumping = continuous;
       _jumpAttempts = 0;
     }
-    ref.watch(superResolutionProvider);
     ref.watch(localReadingProgressProvider(_comicId));
     final c = context.appColors;
     final scaffold = Scaffold(
@@ -1486,20 +1372,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   );
 
   Widget _settingsContents() {
-    final sr = ref.watch(superResolutionProvider);
     final image = _images.isEmpty
         ? null
         : _withDimensions(_images[_currentPage]);
-    final job = sr.results[image?.url];
-    final status = !sr.enabled
-        ? '超分关闭 · 原图'
-        : sr.reasons[image?.url] ??
-              job?.error ??
-              switch (job?.status) {
-                'ready' => '超分 2× 已就绪',
-                'queued' => '排队中 · 原图',
-                _ => '处理中 · 原图',
-              };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1512,30 +1387,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
           const Divider(height: 32),
         ],
         const ReaderSettingsControls(compact: true),
-        const SizedBox(height: 4),
-        Text(status, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 4),
-        Text(
-          'waifu2x · 固定 2× · 预处理后 ${sr.lookahead} 页',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            OutlinedButton(
-              onPressed: sr.enabled && image != null
-                  ? _retrySuperResolution
-                  : null,
-              child: const Text('重试超分'),
-            ),
-            OutlinedButton(
-              onPressed: _clearSuperResolutionCache,
-              child: const Text('清空超分缓存'),
-            ),
-          ],
-        ),
         const Divider(height: 32),
         Text('自动滚动／翻页', style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 12),
@@ -1768,8 +1619,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                             image.url,
                           )),
                           provider: _imageProvider(image),
-                          enhanced: _enhancedProvider(image),
-                          onEnhancedError: _enhancedFailure(image),
                           height: _estimatedHeight(image, width),
                           onDecoded: (ratio) => _imageDecoded(image, ratio),
                         );
@@ -1810,8 +1659,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       provider: _imageProvider(image),
       imageKey: ValueKey('page-img-$page-$_imageRetryTick'),
       onRetry: () => _retryPageImage(page),
-      enhanced: _enhancedProvider(image),
-      onEnhancedError: _enhancedFailure(image),
     );
   }
 

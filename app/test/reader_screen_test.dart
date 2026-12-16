@@ -2,7 +2,6 @@ import 'package:comic/screens/settings_screen.dart';
 import 'package:comic/platform.dart';
 import 'package:comic/models/reading_progress_entry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:comic/models/image_resolution.dart';
 import 'package:comic/providers/settings_provider.dart';
 import 'dart:async';
 import 'dart:io';
@@ -10,9 +9,6 @@ import 'dart:io';
 import 'package:comic/models/chapter.dart';
 import 'package:comic/models/comic.dart';
 import 'package:comic/models/image_item.dart';
-import 'package:comic/models/super_resolution_job.dart';
-import 'package:comic/providers/super_resolution_provider.dart';
-import 'package:comic/widgets/enhanced_image.dart';
 import 'package:comic/widgets/loading_placeholders.dart';
 import 'package:comic/widgets/reader_progress_bar.dart';
 import 'package:comic/providers/comics_providers.dart';
@@ -126,17 +122,15 @@ void main() {
     List<Chapter>? chapters,
     Future<List<ImageItem>> Function(int)? loadImages,
     Future<Comic?> Function()? onNextComic,
-    ApiClient? srClient,
-    bool defaultUpscale = false,
+    ApiClient? apiClient,
     int pageCount = 10,
     double pixelRatio = 1,
     double textScale = 1,
-    SuperResolutionMode? defaultMode,
     MemoryProgressStorage? progressStorage,
     bool routed = false,
     ReaderPreferences preferences = const ReaderPreferences(),
   }) async {
-    final client = srClient ?? _ProgressClient();
+    final client = apiClient ?? _ProgressClient();
     addTearDown(client.close);
     final images = List.generate(
       pageCount,
@@ -168,12 +162,6 @@ void main() {
         overrides: [
           readerPreferencesProvider.overrideWith(
             () => ReaderPreferencesNotifier(initial: preferences),
-          ),
-          superResolutionDefaultProvider.overrideWith(
-            () => SuperResolutionDefaultNotifier(
-              initial: defaultUpscale,
-              initialMode: defaultMode,
-            ),
           ),
           apiClientProvider.overrideWithValue(client),
           progressStorageProvider.overrideWithValue(
@@ -588,7 +576,7 @@ void main() {
         ),
       );
       final image = find.byKey(const ValueKey('page-img-0-0'));
-      final position = tester.getCenter(find.byType(EnhancedImage).first);
+      final position = tester.getCenter(find.byType(Image).first);
       await tester.sendEventToBinding(
         PointerScrollEvent(
           position: Offset(position.dx, 300),
@@ -936,19 +924,10 @@ void main() {
   );
 
   testWidgets(
-    '桌面连续模式超分以阅读宽度判定且隐藏进度条不改变布局',
+    '桌面连续模式隐藏进度条不改变布局',
     (tester) async {
-      final client = _UpscaleProgressClient();
-      await pumpReader(
-        tester,
-        width: 1200,
-        initialPage: 2,
-        srClient: client,
-        defaultMode: SuperResolutionMode.adaptive,
-      );
-      expect(client.requested, isEmpty);
+      await pumpReader(tester, width: 1200, initialPage: 2);
       await selectReadingMode(tester, '连续阅读');
-      expect(client.requested.first.id, 2);
       final list = tester.widget<ListView>(find.byType(ListView));
       final offset = list.controller!.offset;
       await tester.pump(const Duration(seconds: 4));
@@ -959,7 +938,6 @@ void main() {
       await tester.tap(find.byTooltip('关闭阅读设置'));
       await tester.pumpAndSettle();
       expect(list.controller!.offset, offset);
-      client.complete();
       await settleReader(tester);
     },
     variant: const TargetPlatformVariant({TargetPlatform.windows}),
@@ -993,7 +971,7 @@ void main() {
     variant: const TargetPlatformVariant({TargetPlatform.windows}),
   );
 
-  testWidgets('未知尺寸按窗口补齐后自动超分，正文高度和断点保持稳定', (tester) async {
+  testWidgets('未知尺寸按窗口补齐后，正文高度和断点保持稳定', (tester) async {
     final client = _DimensionProgressClient();
     final image = ImageItem(
       id: 20,
@@ -1003,14 +981,12 @@ void main() {
     );
     await pumpReader(
       tester,
-      srClient: client,
-      defaultMode: SuperResolutionMode.adaptive,
+      apiClient: client,
       loadImages: (_) async => [image],
     );
-    final before = tester.getSize(find.byType(EnhancedImage).first);
+    final before = tester.getSize(find.byType(Image).first);
     final position = positionOf(tester);
     expect(client.dimensionIds, [20]);
-    expect(client.requested, isEmpty);
     client.dimensions.complete([
       ImageItem(
         id: 20,
@@ -1022,123 +998,10 @@ void main() {
       ),
     ]);
     await settleReader(tester);
-    expect(client.requested.map((item) => item.id), [20]);
-    expect(tester.getSize(find.byType(EnhancedImage).first), before);
+    expect(tester.getSize(find.byType(Image).first), before);
     expect(positionOf(tester).pageNumber, position.pageNumber);
     await openReaderSettings(tester);
     expect(find.textContaining('200 × 300'), findsOneWidget);
-  });
-
-  testWidgets('自适应随 DPR 改变重判，即使原图解码缓存尺寸没有改变', (tester) async {
-    final client = _UpscaleProgressClient();
-    await pumpReader(
-      tester,
-      initialPage: 2,
-      pixelRatio: 2,
-      srClient: client,
-      defaultMode: SuperResolutionMode.adaptive,
-    );
-    expect(client.requested, isEmpty);
-    expect(
-      ProviderScope.containerOf(
-        tester.element(find.byType(ReaderScreen)),
-      ).read(superResolutionProvider).reasons.values,
-      contains('原图分辨率足够，已跳过'),
-    );
-    tester.view.physicalSize = const Size(1200, 2400);
-    tester.view.devicePixelRatio = 3;
-    await settleReader(tester);
-    expect(
-      client.requested.map((image) => image.id),
-      List.generate(8, (index) => index + 2),
-    );
-  });
-
-  testWidgets(
-    '桌面自适应以 contain 后实际显示宽度判断长图',
-    (tester) async {
-      final client = _UpscaleProgressClient();
-      await pumpReader(
-        tester,
-        width: 1200,
-        srClient: client,
-        defaultMode: SuperResolutionMode.adaptive,
-      );
-      expect(client.requested, isEmpty);
-      expect(
-        ProviderScope.containerOf(
-          tester.element(find.byType(ReaderScreen)),
-        ).read(superResolutionProvider).reasons.values,
-        contains('原图分辨率足够，已跳过'),
-      );
-    },
-    variant: const TargetPlatformVariant({TargetPlatform.windows}),
-  );
-
-  testWidgets('缺失原图不阻断其它页增强，保留原窗口优先级和页码', (tester) async {
-    final client = _UpscaleProgressClient();
-    await pumpReader(
-      tester,
-      srClient: client,
-      defaultUpscale: true,
-      loadImages: (_) async => List.generate(
-        3,
-        (index) => ImageItem(
-          id: index,
-          filename: '$index.jpg',
-          pageNumber: index,
-          url: 'http://example.com/$index.jpg${index == 0 ? '' : '?v=1-1'}',
-          width: 800,
-          height: 1200,
-        ),
-      ),
-    );
-    expect(client.requested.map((image) => image.id), [1, 2]);
-    expect(client.requestedPriorities, {1: 1, 2: 2});
-    final state = ProviderScope.containerOf(
-      tester.element(find.byType(ReaderScreen)),
-    ).read(superResolutionProvider);
-    expect(state.results['http://example.com/0.jpg']?.status, 'failed');
-    expectPage(tester, 1);
-  });
-
-  testWidgets('全局开启后预处理当前及后十页，阅读器关闭同步全局策略', (tester) async {
-    final client = _UpscaleProgressClient();
-    await pumpReader(
-      tester,
-      initialPage: 2,
-      srClient: client,
-      defaultUpscale: true,
-      pageCount: 100,
-    );
-    expect(
-      client.requested.map((image) => image.id),
-      List.generate(11, (index) => index + 2),
-    );
-    expect(
-      ProviderScope.containerOf(
-        tester.element(find.byType(ReaderScreen)),
-      ).read(superResolutionProvider).enabled,
-      isTrue,
-    );
-    expect(find.text('2× 超分'), findsNothing);
-    await selectReaderOption(tester, '关闭');
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(ReaderScreen)),
-    );
-    expect(
-      container.read(superResolutionDefaultProvider),
-      SuperResolutionMode.off,
-    );
-    expect(
-      ProviderScope.containerOf(
-        tester.element(find.byType(ReaderScreen)),
-      ).read(superResolutionProvider).enabled,
-      isFalse,
-    );
-    client.complete();
-    await settleReader(tester);
-    expect(find.text('2× 超分'), findsNothing);
   });
 
   testWidgets(
@@ -1182,7 +1045,7 @@ void main() {
         tester,
         width: 1200,
         progressStorage: storage,
-        srClient: client,
+        apiClient: client,
         routed: true,
       );
       final navigator = tester.state<NavigatorState>(find.byType(Navigator));
@@ -1218,7 +1081,7 @@ void main() {
       await pumpReader(
         tester,
         progressStorage: storage,
-        srClient: client,
+        apiClient: client,
         routed: true,
       );
       await tester.dragFrom(const Offset(100, 300), const Offset(150, 0));
@@ -1316,96 +1179,6 @@ void main() {
     await openReaderMenu(tester);
     expect(find.text('阅读设置'), findsOneWidget);
     expect(find.byType(PopupMenuButton<String>), findsNothing);
-  });
-
-  testWidgets('超分先保留原图，结果就绪和关闭均不改变手机阅读位置', (tester) async {
-    final client = _UpscaleProgressClient();
-    await pumpReader(tester, initialPage: 2, srClient: client);
-    final list = tester.widget<ListView>(find.byType(ListView));
-    final offset = list.controller!.offset;
-    expect(client.requested, isEmpty);
-    expect(
-      ProviderScope.containerOf(
-        tester.element(find.byType(ReaderScreen)),
-      ).read(superResolutionProvider).enabled,
-      isFalse,
-    );
-    expect(find.text('2× 超分'), findsNothing);
-    await selectReaderOption(tester, '开启');
-    expect(
-      client.requested.map((image) => image.id),
-      List.generate(8, (index) => index + 2),
-    );
-    expect(
-      ProviderScope.containerOf(
-        tester.element(find.byType(ReaderScreen)),
-      ).read(superResolutionProvider).enabled,
-      isTrue,
-    );
-    expect(find.text('2× 超分'), findsNothing);
-    expect(
-      tester
-          .widgetList<EnhancedImage>(find.byType(EnhancedImage))
-          .every((image) => image.enhanced == null),
-      isTrue,
-    );
-    client.complete();
-    await settleReader(tester);
-    expect(
-      tester
-          .widgetList<EnhancedImage>(find.byType(EnhancedImage))
-          .any((image) => image.enhanced != null),
-      isTrue,
-    );
-    expect(list.controller!.offset, offset);
-    expectPage(tester, 3);
-    expect(
-      ProviderScope.containerOf(tester.element(find.byType(ReaderScreen)))
-          .read(superResolutionProvider)
-          .results
-          .values
-          .any((job) => job.status == 'ready'),
-      isTrue,
-    );
-    expect(find.text('2× 超分'), findsWidgets);
-    await selectReaderOption(tester, '关闭');
-    expect(
-      tester
-          .widgetList<EnhancedImage>(find.byType(EnhancedImage))
-          .every((image) => image.enhanced == null),
-      isTrue,
-    );
-    expect(list.controller!.offset, offset);
-  });
-
-  testWidgets('增强图下载失败仍显示原图，超分错误可重试', (tester) async {
-    final client = _UpscaleProgressClient();
-    await pumpReader(tester, initialPage: 2, srClient: client);
-    _failedImageUrls.add('http://example.com/enhanced-2.png');
-    await selectReaderOption(tester, '开启');
-    client.complete();
-    await settleReader(tester);
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(ReaderScreen)),
-    );
-    expect(
-      container
-          .read(superResolutionProvider)
-          .results['http://example.com/2.jpg?v=1-1']!
-          .status,
-      'failed',
-    );
-    expect(find.text('点击重试'), findsNothing);
-    expectPage(tester, 3);
-    expect(
-      container
-          .read(superResolutionProvider)
-          .results
-          .values
-          .any((job) => job.status == 'failed'),
-      isTrue,
-    );
-    expect(_imageRequests['http://example.com/2.jpg?v=1-1'], 1);
   });
 
   testWidgets('移动端初始定位到指定页且滚动偏移与页码一致', (tester) async {
@@ -1792,19 +1565,6 @@ void main() {
 }
 
 class _ProgressClient extends ApiClient {
-  @override
-  Future<int> getSuperResolutionLookahead() async => 10;
-  @override
-  Future<List<ImageResolution>> resolveImages(
-    List<ImageItem> images, {
-    required bool upscale,
-    Map<int, int>? priorities,
-  }) async => images
-      .map(
-        (image) => ImageResolution(imageId: image.id, originalUrl: image.url),
-      )
-      .toList();
-
   _ProgressClient() : super(baseUrl: 'http://example.com', generation: 0);
 
   final positions = <({int comicId, int chapterId, int pageNumber})>[];
@@ -2015,58 +1775,7 @@ class _FakeHttpClientResponse implements HttpClientResponse {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-class _UpscaleProgressClient extends _ProgressClient {
-  final response = Completer<List<SuperResolutionJob>>();
-  List<ImageItem> requested = [];
-  Map<int, int>? requestedPriorities;
-  @override
-  Future<List<ImageResolution>> resolveImages(
-    List<ImageItem> images, {
-    required bool upscale,
-    Map<int, int>? priorities,
-  }) {
-    if (!upscale) {
-      return Future.value(
-        images
-            .map(
-              (image) =>
-                  ImageResolution(imageId: image.id, originalUrl: image.url),
-            )
-            .toList(),
-      );
-    }
-    requested = images;
-    requestedPriorities = priorities;
-    return response.future.then(
-      (jobs) => images
-          .map(
-            (image) => ImageResolution(
-              imageId: image.id,
-              originalUrl: image.url,
-              superResolution: jobs.singleWhere(
-                (job) => job.imageId == image.id,
-              ),
-            ),
-          )
-          .toList(),
-    );
-  }
-
-  void complete() => response.complete(
-    requested
-        .map(
-          (image) => SuperResolutionJob(
-            key: '${'a' * 63}${image.id}',
-            imageId: image.id,
-            status: 'ready',
-            url: 'http://example.com/enhanced-${image.id}.png',
-          ),
-        )
-        .toList(),
-  );
-}
-
-class _DimensionProgressClient extends _UpscaleProgressClient {
+class _DimensionProgressClient extends _ProgressClient {
   final dimensions = Completer<List<ImageItem>>();
   List<int>? dimensionIds;
   @override

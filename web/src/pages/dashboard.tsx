@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Wrench, Activity, ScanLine } from "lucide-react";
+import { ArrowUpRight, Wrench, Activity } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,6 @@ import {
   num,
   pct,
   queryValue,
-  summary,
   validDashboard,
   type Category,
   type Dashboard,
@@ -39,28 +38,49 @@ function cacheAvailabilityLabel(value?: string) {
   }
 }
 
+// 分批部署时，旧快照可能包含当前看板未展示的类别。
+function dashboardData(data: Dashboard): Dashboard {
+  const { traffic } = data;
+  const { api, image } = traffic.totals;
+  const visible = (row: { category: Category }) =>
+    row.category === "api" || row.category === "image";
+  return {
+    ...data,
+    traffic: {
+      ...traffic,
+      totals: { api, image },
+      total: api.requests + image.requests,
+      records: traffic.records.filter(visible),
+      routes: traffic.routes?.filter(visible),
+    },
+  };
+}
+
 export function DashboardPage({ requests = false }: { requests?: boolean }) {
   const poll = usePoll("/api/admin/dashboard", 5000, validDashboard);
+  const data = poll.data && dashboardData(poll.data);
   return (
     <>
       <PollBar poll={poll} seconds={5} />
-      {poll.data ? (
+      {data ? (
         <>
           <details className="muted collection-note">
             <summary>统计范围 · 当前进程，重启清空</summary>
             <p className="mt-2">
-              统计始于 {new Date(poll.data.traffic.startedAt).toLocaleString("zh-CN")}
-              。本进程累计与近期明细分别计算，重启清空；HTTP 和超分提交各保留最多{" "}
-              {poll.data.traffic.limit} 条。监视轮询不计入业务请求。
+              统计始于 {new Date(data.traffic.startedAt).toLocaleString("zh-CN")}
+              。本进程累计与近期明细分别计算，重启清空；HTTP 请求明细最多保留 {
+                data.traffic.limit
+              }{" "}
+              条。监视轮询不计入业务请求。
             </p>
           </details>
-          {requests ? <Requests data={poll.data} /> : <Overview data={poll.data} />}
+          {requests ? <Requests data={data} /> : <Overview data={data} />}
         </>
       ) : (
         <div className="metrics">
           {(requests
             ? ["HTTP 请求", "失败 / 中断", "平均响应耗时", "响应数据量"]
-            : ["书库漫画", "HTTP 请求", "HTTP 异常", "超分提交"]
+            : ["书库漫画", "HTTP 请求", "HTTP 异常", "原图请求"]
           ).map((label) => (
             <Metric key={label} label={label} value="—" note="尚未获取数据" />
           ))}
@@ -70,36 +90,20 @@ export function DashboardPage({ requests = false }: { requests?: boolean }) {
   );
 }
 
-function Overview({
-  data: { infrastructure: i, traffic: t, superResolution: sr, timestamp },
-}: {
-  data: Dashboard;
-}) {
+function Overview({ data: { infrastructure: i, traffic: t, timestamp } }: { data: Dashboard }) {
   const totals = t.totals;
   const httpTotal = Object.values(totals).reduce((n, value) => n + value.requests, 0);
   const httpFailed = Object.values(totals).reduce((n, value) => n + value.failed, 0);
-  const errors = [
-    ...t.records
-      .filter((r) => r.aborted || r.status >= 400)
-      .map((r) => ({
-        key: `http-${r.id}`,
-        type: categories[r.category],
-        name: r.path,
-        result: r.aborted ? "连接中断" : String(r.status),
-        at: r.requestedAt,
-        href: `/requests?category=${r.category}&status=failed`,
-      })),
-    ...sr.requests
-      .filter((r) => r.status === "failed")
-      .map((r) => ({
-        key: `sr-${r.id}`,
-        type: "超分处理",
-        name: r.filename,
-        result: r.error || "处理失败",
-        at: r.requestedAt,
-        href: `/super-resolution-monitor?status=failed&request=${r.id}`,
-      })),
-  ]
+  const errors = t.records
+    .filter((r) => r.aborted || r.status >= 400)
+    .map((r) => ({
+      key: `http-${r.id}`,
+      type: categories[r.category],
+      name: r.path,
+      result: r.aborted ? "连接中断" : String(r.status),
+      at: r.requestedAt,
+      href: `/requests?category=${r.category}&status=failed`,
+    }))
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 6);
   return (
@@ -117,12 +121,6 @@ function Overview({
             icon: Activity,
             title: "排查异常",
             note: "查看失败请求与处理耗时",
-          },
-          {
-            href: "/super-resolution-monitor",
-            icon: ScanLine,
-            title: "查看超分",
-            note: "跟踪队列，对比图片结果",
           },
         ].map((item) => (
           <Link key={item.href} to={item.href} className="quick-action" title={item.note}>
@@ -153,16 +151,16 @@ function Overview({
           href="/requests?category=all&status=failed"
         />
         <Metric
-          label="超分提交"
-          value={num(sr.total)}
-          note={`${sr.queued} 排队 · ${sr.running} 处理中 · 独立于 HTTP`}
-          href="/super-resolution-monitor"
+          label="原图请求"
+          value={num(totals.image.requests)}
+          note="到达后端的原图请求，计入 HTTP 总数"
+          href="/requests?category=image"
         />
       </div>
       <Panel
         className="overview-services"
         title="运行状态"
-        note="基础信息每 15 秒更新。配置启用不代表引擎可用；Redis 连接不保证每次缓存操作成功。"
+        note="基础信息每 15 秒更新。Redis 连接不保证每次缓存操作成功。"
       >
         <div className="service-grid">
           {[
@@ -171,7 +169,6 @@ function Overview({
             ["Redis 连接", i.redis === "ready" ? "已连接" : "不可用"],
             ["章节缓存", cacheAvailabilityLabel(i.redisCache?.chapter)],
             ["接口缓存", cacheAvailabilityLabel(i.redisCache?.api)],
-            ["超分配置", sr.enabled ? "已启用" : "已关闭"],
           ].map(([label, value]) => (
             <div key={label} className="service-item">
               <span>{label}</span>
@@ -181,13 +178,6 @@ function Overview({
             </div>
           ))}
         </div>
-        <p className="muted mt-4">
-          超分缓存 {bytes(i.cache.bytes)} / {bytes(i.cache.maxBytes)} · {num(i.cache.count)} 个文件
-          {i.cache.status === "unavailable" ? " · 目录不可读" : ""}。
-          <Link className="underline underline-offset-4" to="/super-resolution-monitor">
-            查看超分详情
-          </Link>
-        </p>
         {(i.redisCache?.chapter === "disabled" || i.redisCache?.api === "disabled") && (
           <p className="muted mt-4">
             缓存已停用，读取绕过缓存。修复 Redis 后重启后端，并确认启动时缓存失效成功。
@@ -197,7 +187,7 @@ function Overview({
       <Panel
         className="overview-trend"
         title="HTTP 请求趋势"
-        note="最近十五分钟 · HTTP 与超分提交是独立维度，不相加"
+        note="最近十五分钟 · 按普通接口和原图分类"
       >
         <Trend records={t.records} timestamp={timestamp} stacked />
       </Panel>
@@ -258,7 +248,7 @@ function Requests({ data }: { data: Dashboard }) {
     queryValue("status", ["failed", "success", "304"], "all"),
   );
   const [cache, setCache] = useState(() => queryValue("cache", Object.keys(cacheNames), "all"));
-  const { traffic: t, superResolution: sr, infrastructure: i } = data;
+  const { traffic: t } = data;
   const total =
     category === "all"
       ? Object.values(t.totals).reduce((a, v) => ({
@@ -287,7 +277,6 @@ function Requests({ data }: { data: Dashboard }) {
         (status === "304" && r.status === 304)) &&
       (category !== "api" || cache === "all" || r.cache === cache),
   );
-  const s = summary(sr);
   return (
     <>
       <Tabs
@@ -335,8 +324,8 @@ function Requests({ data }: { data: Dashboard }) {
           <>
             <DetailRow
               label="按链路观察"
-              value="普通接口 / 原图 / 超分"
-              note="选择分类查看对应缓存；三类缓存不能合成统一命中率"
+              value="普通接口 / 原图"
+              note="选择分类查看对应缓存；两类缓存不能合成统一命中率"
             />
             <DetailRow
               label="监视范围"
@@ -362,7 +351,7 @@ function Requests({ data }: { data: Dashboard }) {
               note="不可用时回退查询；未使用缓存不算未命中"
             />
           </>
-        ) : category === "image" ? (
+        ) : (
           <>
             <DetailRow
               label="304 协商缓存"
@@ -380,47 +369,11 @@ function Requests({ data }: { data: Dashboard }) {
               note="响应体大小依据完成响应的 Content-Length；304 和 HEAD 为零"
             />
           </>
-        ) : (
-          <>
-            <DetailRow
-              label="超分磁盘命中"
-              value={pct(s.hits, s.known.length)}
-              note="最近保留的提交记录；与 HTTP 请求数独立"
-              href="/super-resolution-monitor?kind=cache"
-            />
-            <DetailRow
-              label="新推理 / 共享"
-              value={`${s.known.filter((r) => r.kind === "inference").length} / ${s.shared}`}
-              note="共享的是在途任务，非磁盘缓存命中"
-            />
-            <DetailRow
-              label="已发布文件"
-              value={`${bytes(i.cache.bytes)} / ${bytes(i.cache.maxBytes)}`}
-              note={
-                i.cache.status === "unavailable"
-                  ? "缓存目录不可读"
-                  : `${num(i.cache.count)} 个文件 · 容量每 15 秒更新`
-              }
-            />
-            <DetailRow
-              label="增强图 304"
-              value={`${num(total.notModified)} 次`}
-              note="增强文件 HTTP 缓存 1 天；超分专用接口及文件传输归本类，统一图片解析归普通接口"
-            />
-          </>
         )}
       </Panel>
-      {category === "upscale" && (
-        <Panel
-          title="超分提交总耗时趋势"
-          note="只统计已结束请求，含排队、缓存命中和共享任务，不是纯推理耗时"
-        >
-          <Trend records={s.ended} timestamp={data.timestamp} />
-        </Panel>
-      )}
       <Panel
         title="接口耗时汇总"
-        note="全局最近 500 条已结束请求窗口（非每接口 500 条），包含失败及中断；仅随类别切换。P95 为升序第 ceil(0.95 × 样本数) 项，小样本不代表长期性能。排除监视、策略、任务状态与健康检查轮询；不是 SQL 或 GPU 耗时。"
+        note="全局最近 500 条已结束请求窗口（非每接口 500 条），包含失败及中断；仅随类别切换。P95 为升序第 ceil(0.95 × 样本数) 项，小样本不代表长期性能。排除后台、健康和就绪检查的 GET 请求。"
       >
         <p className="muted mb-3">
           {routes

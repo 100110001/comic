@@ -12,7 +12,7 @@ import type {
   ComicFavoriteResult,
   AuthorFavoriteResult,
 } from "./catalog";
-import type { Dashboard, Monitor, UpscaleJob, PrefetchPolicy } from "./monitor";
+import type { Dashboard } from "./monitor";
 import type {
   MaintenanceInput,
   MaintenanceJob,
@@ -24,11 +24,7 @@ import type {
   RandomComicsQuery,
   ProgressBody,
   FavoriteAuthorBody,
-  ResolveImagesBody,
-  UpscaleJobsBody,
-  UpscaleJobsQuery,
   IdParams,
-  JobKeyParams,
   ChapterImagesQuery,
 } from "./inputs";
 
@@ -36,12 +32,6 @@ export interface Pagination {
   pageOffset: number;
   pageSize: number;
   total: number;
-}
-export interface ResolvedImage {
-  id: number;
-  url: string;
-  superResolution: UpscaleJob | null;
-  error: string | null;
 }
 export interface JsonEndpoint<
   Data,
@@ -123,26 +113,6 @@ export interface ApiEndpoints {
     never,
     FavoriteAuthorBody
   >;
-  "POST /api/images/resolve": JsonEndpoint<
-    ResolvedImage[],
-    never,
-    never,
-    ResolveImagesBody
-  >;
-  "GET /api/super-resolution/policy": JsonEndpoint<PrefetchPolicy>;
-  "POST /api/super-resolution/jobs": JsonEndpoint<
-    UpscaleJob[],
-    never,
-    never,
-    UpscaleJobsBody
-  >;
-  "GET /api/super-resolution/jobs": JsonEndpoint<
-    UpscaleJob[],
-    never,
-    UpscaleJobsQuery
-  >;
-  "GET /api/super-resolution/monitor": JsonEndpoint<Monitor>;
-  "DELETE /api/super-resolution/cache": JsonEndpoint<{ cleared: true }>;
   "POST /api/admin/maintenance/jobs": JsonEndpoint<
     MaintenanceJob,
     never,
@@ -156,12 +126,4 @@ export interface ApiEndpoints {
     MaintenanceJob,
     MaintenanceIdParams
   > & { headers: MaintenanceHeaders };
-}
-export interface FileEndpoints {
-  "GET /api/super-resolution/files/:key": {
-    params: JobKeyParams;
-    query: { g?: string; v?: string };
-    body: never;
-    response: Blob | ApiResponse<null>;
-  };
 }

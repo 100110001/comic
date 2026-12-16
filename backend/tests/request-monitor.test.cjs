@@ -64,7 +64,7 @@ test("接口耗时分组区分类别和方法，P95采用最近秩且失败包�
   const result = summarizeRouteTimings([
     ...records,
     { ...base, method: "HEAD", elapsedMs: 50 },
-    { ...base, category: "upscale", elapsedMs: 100 },
+    { ...base, category: "image", elapsedMs: 100 },
   ]);
   assert.equal(result.length, 3);
   assert.deepEqual(

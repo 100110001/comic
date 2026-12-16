@@ -29,13 +29,7 @@ type Operation =
   | "mine.recent"
   | "mine.favorites"
   | "chapter.images"
-  | "image.resolve"
-  | "image.upscale-submit"
-  | "image.dimensions"
-  | "upscale.submit"
-  | "upscale.clear"
-  | "upscale.initialize"
-  | "upscale.task";
+  | "image.dimensions";
 
 const codes = new Set([
   "ECONNREFUSED",
@@ -60,7 +54,6 @@ export function logFailure(
   operation: Operation,
   error: unknown,
   requestId?: unknown,
-  taskKey?: unknown,
 ): void {
   let code = "UNKNOWN";
   try {
@@ -94,11 +87,6 @@ export function logFailure(
           ? requestId
           : null,
       code,
-      ...(typeof taskKey === "string" &&
-      taskKey.length === 64 &&
-      !/[^a-f0-9]/.test(taskKey)
-        ? { taskKey }
-        : {}),
     });
     localLog.write("error", line);
     console.error(line);
