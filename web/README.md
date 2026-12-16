@@ -33,7 +33,7 @@ pnpm preview
 - `lint`：Oxfmt 只读格式检查 → Oxlint（含 TypeScript、React Hooks、可访问性规则，警告使检查失败）→ `tsc --noEmit`。
 - `fix`：Oxlint 可自动修复项 → Oxfmt 格式化；修复后仍运行 lint。
 - `build`：类型检查后输出 `dist/`，不发布源码映射；构建产物不提交。
-- CI 每次 push/PR 独立执行冻结安装、lint、build，并核对入口引用的脚本与样式存在；保留原有 Flutter/后端范围实验。
+- 推送到 `master` 或创建、更新 PR 时，`web-check` 始终执行冻结安装、lint、版本测试和构建，并核对入口引用的脚本与样式。Flutter 和后端按[项目改动范围](../specs/project-layout.convention.md#规则)执行检查。
 
 开发绑定 `127.0.0.1:5173`，预览绑定 `127.0.0.1:4173`；端口占用时失败，不自动换端口或结束占用者。开发代理仅转发 `/api` 和 `/static`，默认后端 `http://127.0.0.1:8888`。不同端口可在忽略提交的 `.env.local` 配置：
 
