@@ -25,7 +25,3 @@ export const readingProgressJson: express.RequestHandler = integerFieldsJson([
   "pageNumber",
   "expectedRevision",
 ]);
-export const imageReferencesJson: express.RequestHandler = integerFieldsJson([
-  "id",
-  "priority",
-]);

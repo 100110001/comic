@@ -8,7 +8,6 @@ Flutter 阅读器支持 Windows、Android 和浏览器。Node.js 后端提供漫
 
 - **书库浏览与搜索**：首页统一漫画网格，支持随机推荐、最近入库排序、关键字搜索（标题/作者）与收藏角标。
 - **连续阅读**：从首页选书后，阅读器按该列表顺序切换上一本／下一本，读完自动接续，整库末尾停止。
-- **可选超分**：后端 waifu2x 2×，原图先显示、后台增强、失败回退与缓存清理。
 - **阅读器**：桌面滚轮/键盘翻页、沉浸式工具栏、图片失败重试、阅读进度记录、自动续章。
 - **我的**：最近阅读、收藏、收藏作者。
 - **设置**：浅色/深色/跟随系统主题、关闭窗口最小化到托盘（Windows）、检查更新（App 内更新）。
@@ -26,7 +25,7 @@ Flutter 阅读器支持 Windows、Android 和浏览器。Node.js 后端提供漫
 | --- | --- |
 | `app/` | 完整 Flutter 应用（源码、测试、平台工程和 Windows 安装器） |
 | `backend/` | Node.js 后端 |
-| `web/` | React + shadcn/ui 后台管理端（总览、请求缓存、超分监视、API 调试、书库维护） |
+| `web/` | React + shadcn/ui 后台管理端（总览、请求缓存、API 调试、书库维护） |
 | `scripts/` | 发版脚本（`release.ps1`） |
 | `specs/` | 设计规范（spec 是设计的事实源） |
 | `releases/` | 应用更新清单 |
@@ -140,18 +139,3 @@ npm run cache:clear
 三端共用根目录 `version.json`。低于最低支持版本时必须更新，其他更新可推迟。发布前先核对[版本与兼容要求](specs/versioning.convention.md)，Android 需要[固定签名](docs/android-signing.md)。
 
 从[版本检查](docs/commands.md#改完代码后检查版本)开始，按[发版命令](docs/commands.md#powershell-手动发版)准备 PR。用户合并并授权发布后再推送标签。安装包上传并核验后才公布更新清单。
-
-## 本地漫画超分（可选）
-
-Windows 便携引擎及模型位于 `backend/tools/waifu2x/`，需要支持 Vulkan 的显卡与驱动。后端默认启用，客户端无需安装引擎。阅读器与设置页共享并保存同一个超分选项，首次使用默认自适应。原图先显示，增强失败时仍可阅读原图。
-
-| 环境变量 | 默认值 / 用途 |
-| --- | --- |
-| `WAIFU2X_ENABLED` | `1`，设为 `0` 禁用 |
-| `WAIFU2X_EXECUTABLE` | `tools/waifu2x/waifu2x-ncnn-vulkan.exe`，Linux 使用无后缀文件 |
-| `WAIFU2X_MODEL_DIR` | 引擎目录内 `models-cunet` |
-| `WAIFU2X_CACHE_DIR` | `data/super-resolution`，必须在 `COMIC_ROOT` 外 |
-| `WAIFU2X_CACHE_MB` | `2048`，按最近访问清理磁盘缓存 |
-| `WAIFU2X_TIMEOUT_MS` | `60000`，单图推理超时 |
-
-修改配置或更新模型后重启后端。每个缓存目录只供一个后端进程使用。启动管理端后可在[超分监视页](http://127.0.0.1:5173/super-resolution-monitor)查看队列、失败和图片对比。引擎更新见[后端命令](docs/commands.md#后端终端命令)，处理与缓存规则见[超分规范](specs/super-resolution.spec.md)。

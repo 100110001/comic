@@ -3,11 +3,7 @@ import path from "node:path";
 import ts from "typescript";
 
 // 静态核对真实挂载路径，不导入Express或启动后端。
-export function verifyApiRoutes(
-  root: string,
-  declared: Set<string>,
-  files: Set<string>,
-) {
+export function verifyApiRoutes(root: string, declared: Set<string>) {
   const found = new Set<string>();
   const sourceAt = (file: string) =>
     ts.createSourceFile(
@@ -110,8 +106,7 @@ export function verifyApiRoutes(
         };
         inspect(controller);
       }
-      if (!files.has(key) && !responseKey)
-        throw new Error(`JSON路由未使用公开响应契约：${key}`);
+      if (!responseKey) throw new Error(`JSON路由未使用公开响应契约：${key}`);
     }
   };
   const app = sourceAt(path.join(root, "src/app.ts"));

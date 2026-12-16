@@ -22,10 +22,6 @@ export type {
   RandomComicsQuery,
   ProgressBody,
   FavoriteAuthorBody,
-  ResolveImagesBody,
-  UpscaleJobsBody,
-  UpscaleJobsQuery,
   IdParams,
-  JobKeyParams,
   ChapterImagesQuery,
 } from "./inputs";

@@ -34,12 +34,6 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "GET", url: "/api/comics/random", label: "随机漫画", group: "library" },
   { method: "GET", url: "/api/comics/1", label: "漫画详情", group: "library" },
   { method: "GET", url: "/api/chapters/1/images", label: "章节图片", group: "library" },
-  {
-    method: "GET",
-    url: "/api/super-resolution/monitor",
-    label: "超分监视状态",
-    group: "images",
-  },
   { method: "GET", url: "/api/mine/recent", label: "最近阅读", group: "mine" },
   { method: "GET", url: "/api/mine/favorites", label: "收藏漫画", group: "mine" },
   { method: "GET", url: "/api/favorite-authors", label: "收藏作者", group: "mine" },
@@ -88,53 +82,6 @@ export const ENDPOINTS: Endpoint[] = [
     group: "maintenance",
     hint: "会在后端所在电脑打开文件夹，请先替换漫画 ID。",
   },
-  {
-    method: "POST",
-    url: "/api/images/resolve",
-    label: "解析图片地址",
-    group: "images",
-    body: {
-      upscale: false,
-      images: [{ id: 1, version: "替换为原图URL中的v参数", priority: 0 }],
-    },
-    hint: "先查章节图片，复制图片 ID 与 URL 的 v 参数。最多 11 张，priority 为 0–10；upscale 为 true 时可能启动超分。",
-  },
-  {
-    method: "GET",
-    url: "/api/super-resolution/policy",
-    label: "超分策略与可用性",
-    group: "images",
-    hint: "查询当前超分配置与运行可用性，可能探测 GPU。",
-  },
-  {
-    method: "POST",
-    url: "/api/super-resolution/jobs",
-    label: "提交超分任务",
-    group: "images",
-    body: { images: [{ id: 1, version: "替换为原图URL中的v参数" }] },
-    hint: "最多 11 张；需要真实图片 ID 与版本。可能启动推理并占用 GPU。",
-  },
-  {
-    method: "GET",
-    url: "/api/super-resolution/jobs?keys=替换为任务key",
-    label: "查询超分任务",
-    group: "images",
-    hint: "填写提交或解析响应中的 64 位 key；多个 key 用逗号分隔，最多 11 个。",
-  },
-  {
-    method: "GET",
-    url: "/api/super-resolution/files/替换为任务key",
-    label: "获取超分图片",
-    group: "images",
-    hint: "填写已完成任务的 key；图片响应展示类型与大小。",
-  },
-  {
-    method: "DELETE",
-    url: "/api/super-resolution/cache",
-    label: "清空超分缓存",
-    group: "images",
-    hint: "会停止正在运行的超分任务、清空队列，并删除超分缓存文件。",
-  },
 ];
 
 export const endpointGroups = {
@@ -142,6 +89,5 @@ export const endpointGroups = {
   system: "系统与观测",
   library: "书库浏览",
   mine: "收藏与阅读",
-  images: "图片与超分",
   maintenance: "目录操作",
 };

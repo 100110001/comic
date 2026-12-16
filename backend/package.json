@@ -13,7 +13,6 @@
     "fix": "eslint src --fix --max-warnings=0 && prettier --write \"src/**/*.ts\"",
     "test": "npm run build && node --test tests/*.test.cjs",
     "setup": "npm run db:init && npm run comics:sync",
-    "setup:waifu2x": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-waifu2x.ps1",
     "db:init": "ts-node src/db/init.ts",
     "comics:sync": "ts-node src/scripts/sync.ts",
     "comics:preview-missing": "ts-node src/scripts/preview-missing.ts",

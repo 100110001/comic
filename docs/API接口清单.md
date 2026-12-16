@@ -22,18 +22,8 @@
 | `GET /api/favorite-authors` | never | never | never | FavoriteAuthor[] | never |
 | `POST /api/favorite-authors` | never | never | FavoriteAuthorBody | AuthorFavoriteResult | never |
 | `DELETE /api/favorite-authors` | never | never | FavoriteAuthorBody | AuthorFavoriteResult | never |
-| `POST /api/images/resolve` | never | never | ResolveImagesBody | ResolvedImage[] | never |
-| `GET /api/super-resolution/policy` | never | never | never | PrefetchPolicy | never |
-| `POST /api/super-resolution/jobs` | never | never | UpscaleJobsBody | UpscaleJob[] | never |
-| `GET /api/super-resolution/jobs` | never | UpscaleJobsQuery | never | UpscaleJob[] | never |
-| `GET /api/super-resolution/monitor` | never | never | never | Monitor | never |
-| `DELETE /api/super-resolution/cache` | never | never | never | { cleared: true } | never |
 | `POST /api/admin/maintenance/jobs` | never | never | MaintenanceInput | MaintenanceJob | never |
 | `GET /api/admin/maintenance/jobs` | never | never | never | MaintenanceSummary[] | never |
 | `GET /api/admin/maintenance/jobs/:id` | MaintenanceIdParams | never | never | MaintenanceJob | never |
 
 维护三个接口还需要 `MaintenanceHeaders`。创建任务成功为202，其余JSON成功为200。
-
-## 文件接口
-
-- `GET /api/super-resolution/files/:key`：路径参数JobKeyParams，查询参数g为缓存代际、v兼容旧调用，均可选且不作业务校验；成功为WebP文件，失败未发头时为JSON，已发头后可断流；支持HEAD、206和304。

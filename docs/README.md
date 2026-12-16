@@ -23,6 +23,6 @@
 | 工程与协作 | [版本与更新](../specs/versioning.convention.md) · [项目目录与协作边界](../specs/project-layout.convention.md) · [仓库工作约定](../AGENTS.md) |
 | Flutter 基础 | [应用框架](../specs/app-shell.spec.md) · [界面风格](../specs/ui-style.convention.md) · [数据层](../specs/data-layer.convention.md) · [设置](../specs/settings.spec.md) |
 | 书库与阅读 | [漫画浏览](../specs/comics-browsing.spec.md) · [阅读器](../specs/reader.spec.md) · [连续阅读](../specs/reading-sequence.spec.md) · [历史与收藏](../specs/reading-history-and-favorites.spec.md) |
-| 图像处理 | [图片加载](../specs/image-loading.convention.md) · [超分辨率](../specs/super-resolution.spec.md) |
+| 图像处理 | [图片加载](../specs/image-loading.convention.md) |
 | 后端服务 | [接口契约](../specs/api-contracts.spec.md) · [导入流程](../specs/import-pipeline.spec.md) · [后端观测](../specs/backend-observability.spec.md) |
 | Web 管理端 | [前端工程](../specs/web-frontend.spec.md) · [页面与交互](../specs/backend-pages.spec.md) · [维护任务](../specs/maintenance-tasks.spec.md) |

@@ -292,20 +292,6 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.text('跟随系统'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('超分策略'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.widgetWithText(ChoiceChip, '开启'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, '开启'));
-    await tester.pumpAndSettle();
-    expect(
-      (await SharedPreferences.getInstance()).getString('superResolutionMode'),
-      'on',
-    );
   });
 
   testWidgets('小屏和放大字体下单行标题与作者不溢出', (tester) async {

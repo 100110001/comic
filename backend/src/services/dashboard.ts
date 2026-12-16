@@ -1,7 +1,4 @@
 import type { Dashboard } from "../contracts/monitor";
-import fs from "node:fs/promises";
-import path from "node:path";
-import { config } from "../config";
 import { db } from "../db/knex";
 import { cacheAvailability, redis } from "../db/redis";
 
@@ -30,34 +27,8 @@ async function librarySnapshot(): Promise<
     };
   }
 }
-async function cacheSnapshot(): Promise<Dashboard["infrastructure"]["cache"]> {
-  const maxBytes = config.superResolution.maxBytes;
-  try {
-    let bytes = 0,
-      count = 0;
-    const directory = await fs.opendir(config.superResolution.cacheDir);
-    for await (const entry of directory) {
-      if (!entry.isFile() || !/^[a-f0-9]{64}\.webp$/.test(entry.name)) continue;
-      try {
-        const stat = await fs.stat(
-          path.join(config.superResolution.cacheDir, entry.name),
-        );
-        bytes += stat.size;
-        count++;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-      }
-    }
-    return { status: "ready", bytes, count, maxBytes };
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT")
-      return { status: "missing", bytes: 0, count: 0, maxBytes };
-    return { status: "unavailable", bytes: null, count: null, maxBytes };
-  }
-}
-// 单次探测超时后保留底层在途任务，避免故障时反复占用连接或扫描目录。
+// 单次探测超时后保留底层在途任务，避免故障时反复占用连接。
 let libraryWork: ReturnType<typeof librarySnapshot> | undefined;
-let cacheWork: ReturnType<typeof cacheSnapshot> | undefined;
 async function bounded<T>(work: Promise<T>, fallback: T): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -75,27 +46,15 @@ async function sample(): Promise<Dashboard["infrastructure"]> {
   libraryWork ??= librarySnapshot().finally(() => {
     libraryWork = undefined;
   });
-  cacheWork ??= cacheSnapshot().finally(() => {
-    cacheWork = undefined;
+  const library = await bounded(libraryWork, {
+    status: "unavailable",
+    comics: null,
+    chapters: null,
+    images: null,
   });
-  const [library, cache] = await Promise.all([
-    bounded(libraryWork, {
-      status: "unavailable",
-      comics: null,
-      chapters: null,
-      images: null,
-    }),
-    bounded(cacheWork, {
-      status: "unavailable",
-      bytes: null,
-      count: null,
-      maxBytes: config.superResolution.maxBytes,
-    }),
-  ]);
   return {
     sampledAt: new Date().toISOString(),
     library,
-    cache,
     redis: redis.status === "ready" ? "ready" : "unavailable",
     redisCache: cacheAvailability(),
   };

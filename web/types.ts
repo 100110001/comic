@@ -155,18 +155,7 @@ export type ProgressBody = {
 
 export type FavoriteAuthorBody = { author: string };
 
-export type ResolveImagesBody = {
-  upscale: boolean;
-  images: { id: number; version: string; priority?: number | undefined }[];
-};
-
-export type UpscaleJobsBody = { images: { id: number; version: string }[] };
-
-export type UpscaleJobsQuery = { keys: string };
-
 export type IdParams = { id: string };
-
-export type JobKeyParams = { key: string };
 
 export type ChapterImagesQuery = { dimensions?: string | undefined };
 
@@ -174,13 +163,6 @@ export interface Pagination {
   pageOffset: number;
   pageSize: number;
   total: number;
-}
-
-export interface ResolvedImage {
-  id: number;
-  url: string;
-  superResolution: UpscaleJob | null;
-  error: string | null;
 }
 
 export interface JsonEndpoint<
@@ -271,28 +253,6 @@ export interface ApiEndpoints {
     never,
     FavoriteAuthorBody
   >;
-  "POST /api/images/resolve": JsonEndpoint<
-    ResolvedImage[],
-    never,
-    never,
-    ResolveImagesBody
-  >;
-  "GET /api/super-resolution/policy": JsonEndpoint<PrefetchPolicy>;
-  "POST /api/super-resolution/jobs": JsonEndpoint<
-    UpscaleJob[],
-    never,
-    never,
-    UpscaleJobsBody
-  >;
-  "GET /api/super-resolution/jobs": JsonEndpoint<
-    UpscaleJob[],
-    never,
-    UpscaleJobsQuery
-  >;
-  "GET /api/super-resolution/monitor": JsonEndpoint<Monitor>;
-  "DELETE /api/super-resolution/cache": JsonEndpoint<{
-    cleared: true;
-  }>;
   "POST /api/admin/maintenance/jobs": JsonEndpoint<
     MaintenanceJob,
     never,
@@ -309,18 +269,6 @@ export interface ApiEndpoints {
     MaintenanceIdParams
   > & {
     headers: MaintenanceHeaders;
-  };
-}
-
-export interface FileEndpoints {
-  "GET /api/super-resolution/files/:key": {
-    params: JobKeyParams;
-    query: {
-      g?: string;
-      v?: string;
-    };
-    body: never;
-    response: Blob | ApiResponse<null>;
   };
 }
 
@@ -441,25 +389,7 @@ export type AuthorFavoriteResult = FavoriteResult<{
   author: string;
 }>;
 
-export interface UpscaleJob {
-  key: string;
-  imageId: number;
-  status: "queued" | "running" | "ready" | "failed";
-  url: string | null;
-  error: string | null;
-}
-
-export interface PrefetchPolicy {
-  lookahead: number;
-  source: "nvidia" | "fallback";
-  reason: string;
-  utilization: number | null;
-  memoryUsedMiB: number | null;
-  memoryTotalMiB: number | null;
-  processingMs: number | null;
-}
-
-export type Category = "api" | "image" | "upscale";
+export type Category = "api" | "image";
 
 export interface Observation {
   elapsedMs: number;
@@ -512,33 +442,6 @@ export interface RouteTiming {
   maxMs: number;
 }
 
-export interface UpscaleRecord {
-  id: number;
-  imageId: number;
-  filename: string;
-  requestedAt: string;
-  priority: number;
-  status: UpscaleJob["status"] | "submitting";
-  kind: "inference" | "cache" | "shared" | null;
-  key: string | null;
-  originalUrl: string | null;
-  url: string | null;
-  width: number | null;
-  height: number | null;
-  elapsedMs: number;
-  error: string | null;
-}
-
-export interface Monitor {
-  enabled: boolean;
-  total: number;
-  limit: number;
-  queued: number;
-  running: number;
-  requests: UpscaleRecord[];
-  prefetch: PrefetchPolicy;
-}
-
 export interface Dashboard {
   timestamp: string;
   infrastructure: {
@@ -548,12 +451,6 @@ export interface Dashboard {
       comics: number | null;
       chapters: number | null;
       images: number | null;
-    };
-    cache: {
-      status: "ready" | "missing" | "unavailable";
-      count: number | null;
-      bytes: number | null;
-      maxBytes: number;
     };
     redis: "ready" | "unavailable";
     redisCache: {
@@ -569,7 +466,6 @@ export interface Dashboard {
     records: HttpRecord[];
     routes: RouteTiming[];
   };
-  superResolution: Monitor;
 }
 
 export type CacheAvailability =

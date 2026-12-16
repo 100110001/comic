@@ -55,7 +55,7 @@ test("双向最低版本按数值比较，未声明版本的旧客户端仅在�
   assert.throws(() => check("v1", undefined));
 });
 
-test("版本中间件在写入前拒绝不兼容请求，保留探测和文件入口", async (t) => {
+test("版本中间件在写入前拒绝不兼容请求，保留存活和就绪探测入口", async (t) => {
   const app = require("express")();
   const { versionCheck } = require("../dist/middleware/version");
   let writes = 0;
@@ -73,7 +73,7 @@ test("版本中间件在写入前拒绝不兼容请求，保留探测和文件�
     "X-Comic-Version": "999999.0.0",
     "X-Comic-Minimum-Version": "999999.0.0",
   };
-  for (const path of ["health", "ready", "super-resolution/files/abc"])
+  for (const path of ["health", "ready"])
     assert.equal((await fetch(base + path, { headers })).status, 200);
   const result = await fetch(base + "write", { headers, method: "POST" });
   assert.equal(result.status, 412);

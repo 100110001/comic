@@ -1,21 +1,4 @@
-export interface UpscaleJob {
-  key: string;
-  imageId: number;
-  status: "queued" | "running" | "ready" | "failed";
-  url: string | null;
-  error: string | null;
-}
-export interface PrefetchPolicy {
-  lookahead: number;
-  source: "nvidia" | "fallback";
-  reason: string;
-  utilization: number | null;
-  memoryUsedMiB: number | null;
-  memoryTotalMiB: number | null;
-  processingMs: number | null;
-}
-
-export type Category = "api" | "image" | "upscale";
+export type Category = "api" | "image";
 export interface Observation {
   elapsedMs: number;
   attempts: number;
@@ -61,31 +44,6 @@ export interface RouteTiming {
   p95Ms: number;
   maxMs: number;
 }
-export interface UpscaleRecord {
-  id: number;
-  imageId: number;
-  filename: string;
-  requestedAt: string;
-  priority: number;
-  status: UpscaleJob["status"] | "submitting";
-  kind: "inference" | "cache" | "shared" | null;
-  key: string | null;
-  originalUrl: string | null;
-  url: string | null;
-  width: number | null;
-  height: number | null;
-  elapsedMs: number;
-  error: string | null;
-}
-export interface Monitor {
-  enabled: boolean;
-  total: number;
-  limit: number;
-  queued: number;
-  running: number;
-  requests: UpscaleRecord[];
-  prefetch: PrefetchPolicy;
-}
 export interface Dashboard {
   timestamp: string;
   infrastructure: {
@@ -95,12 +53,6 @@ export interface Dashboard {
       comics: number | null;
       chapters: number | null;
       images: number | null;
-    };
-    cache: {
-      status: "ready" | "missing" | "unavailable";
-      count: number | null;
-      bytes: number | null;
-      maxBytes: number;
     };
     redis: "ready" | "unavailable";
     redisCache: { chapter: CacheAvailability; api: CacheAvailability };
@@ -113,7 +65,6 @@ export interface Dashboard {
     records: HttpRecord[];
     routes: RouteTiming[];
   };
-  superResolution: Monitor;
 }
 
 export type CacheAvailability =

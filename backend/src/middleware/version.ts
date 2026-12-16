@@ -4,8 +4,7 @@ import { fail } from "../utils/response";
 
 export const versionCheck: RequestHandler = (req, res, next) => {
   // 健康探测与直接展示的图片不依赖业务请求头。
-  if (/^\/(health|ready|super-resolution\/files\/[^/]+)\/?$/i.test(req.path))
-    return next();
+  if (/^\/(health|ready)\/?$/i.test(req.path)) return next();
   let message;
   try {
     message = clientCompatibility(

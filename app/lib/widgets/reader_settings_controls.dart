@@ -39,7 +39,6 @@ class _ReaderSettingsControlsState
   @override
   Widget build(BuildContext context) {
     final prefs = ref.watch(readerPreferencesProvider);
-    final sr = ref.watch(superResolutionDefaultProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -82,25 +81,6 @@ class _ReaderSettingsControlsState
             readerBackgroundLabels,
             prefs.background,
             (value) => _update((p) => p.copyWith(background: value)),
-          ),
-        ),
-        if (!widget.compact) const Divider(height: 1),
-        if (widget.compact) const Divider(height: 32),
-        _row(
-          '超分策略',
-          switch (sr) {
-            SuperResolutionMode.on => '始终使用 2× 增强',
-            SuperResolutionMode.adaptive => '原图清晰度不足时自动增强',
-            SuperResolutionMode.off => '保持原图显示',
-          },
-          _choices(
-            superResolutionModeLabels,
-            sr,
-            (value) => _save(
-              () => ref
-                  .read(superResolutionDefaultProvider.notifier)
-                  .setMode(value),
-            ),
           ),
         ),
       ],
