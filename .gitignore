@@ -46,6 +46,9 @@ app/ios/Pods/
 app/lib/generated_plugin_registrant.dart
 
 # 本机工具配置与依赖缓存
+/.env
+/docker/sample-library/*
+!/docker/sample-library/.gitkeep
 /.claude/settings.local.json
 .pnpm-store/
 

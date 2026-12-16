@@ -1,0 +1,100 @@
+name: comic-dev
+
+x-node: &node
+  build:
+    context: ./docker/node
+  init: true
+  stop_grace_period: 25s
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: comic_dev
+      MYSQL_USER: comic
+      MYSQL_PASSWORD: ${DEV_DB_PASSWORD:-comic_dev_only}
+    volumes:
+      - mysql:/var/lib/mysql
+      - ./backend/src/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u $$MYSQL_USER $$MYSQL_DATABASE -e 'SELECT 1 FROM comics LIMIT 1'"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 15
+
+  backend:
+    <<: *node
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    command: ["sh", "-ec", "pnpm install --frozen-lockfile && exec ./node_modules/.bin/nodemon -L --watch src --ext ts,json --exec ts-node src/server.ts"]
+    environment:
+      PORT: "8888"
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: comic_dev
+      DB_USER: comic
+      DB_PASSWORD: ${DEV_DB_PASSWORD:-comic_dev_only}
+      REDIS_HOST: redis
+      COMIC_ROOT: /comics
+      COMIC_LIBRARY_ID: dev
+      MAINTENANCE_TOKEN: ${DEV_MAINTENANCE_TOKEN:-}
+    ports:
+      - "127.0.0.1:${DEV_API_PORT:-8888}:8888"
+    volumes:
+      - ./backend/src:/app/src:ro
+      - ./backend/package.json:/app/package.json:ro
+      - ./backend/pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
+      - ./backend/tsconfig.json:/app/tsconfig.json:ro
+      - backend_modules:/app/node_modules
+      - backend_data:/app/data
+      - backend_logs:/app/logs
+      - type: bind
+        source: ${DEV_COMIC_SOURCE:-./docker/sample-library}
+        target: /comics
+        read_only: true
+        bind: { create_host_path: false }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8888/api/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 36
+
+  web:
+    <<: *node
+    command: ["sh", "-ec", "pnpm install --frozen-lockfile && exec ./node_modules/.bin/vite --host 0.0.0.0"]
+    environment:
+      ADMIN_PROXY_TARGET: ${ADMIN_PROXY_TARGET:-http://backend:8888}
+      COMIC_WATCH_POLL: "1"
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./web/src:/app/src:ro
+      - ./web/index.html:/app/index.html:ro
+      - ./web/package.json:/app/package.json:ro
+      - ./web/pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
+      - ./web/tsconfig.json:/app/tsconfig.json:ro
+      - ./web/types.ts:/app/types.ts:ro
+      - ./web/vite.config.ts:/app/vite.config.ts:ro
+      - web_modules:/app/node_modules
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 36
+
+volumes:
+  mysql:
+  backend_modules:
+  web_modules:
+  backend_data:
+  backend_logs:

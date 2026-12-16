@@ -32,6 +32,7 @@ export default defineConfig(({ mode }) => {
     ],
     resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
     server: {
+      watch: process.env.COMIC_WATCH_POLL === "1" ? { usePolling: true, interval: 350 } : undefined,
       port: 5173,
       strictPort: true,
       // 按完整路径段匹配，避免把 /api-debug 页面转发给后端。

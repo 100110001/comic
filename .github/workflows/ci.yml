@@ -103,6 +103,29 @@ jobs:
         if: steps.scope.outputs.backend == 'true'
         run: pnpm run test
 
+  docker-dev-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: 验证开发服务按需启动和代理
+        run: |
+          docker compose config --quiet
+          docker compose up -d --wait --wait-timeout 240 web
+          test "$(docker compose ps --services --status running)" = web
+          curl -fsS http://127.0.0.1:5173/api-debug | grep -F '/src/main.tsx'
+          docker compose up -d --wait --wait-timeout 300 backend
+          curl -fsS http://127.0.0.1:8888/api/ready | jq -e '.data.status == "ready"'
+          curl -fsS http://127.0.0.1:5173/api/health | jq -e '.data.status == "ok"'
+          docker compose exec -T backend test ! -e /app/.env
+          test ! -d backend/node_modules && test ! -d web/node_modules
+      - if: failure()
+        run: docker compose logs --tail 60 web backend
+      - if: always()
+        run: docker compose down --volumes
+
   web-check:
     runs-on: windows-latest
     defaults:

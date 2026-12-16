@@ -24,7 +24,10 @@ Future<void> main() async {
   final readerPreferences = await loadReaderPreferences();
   final themeMode = await loadThemeMode();
   final closeToTray = await loadCloseToTray();
-  final serverUrl = await loadServerUrl();
+  const debugServer = String.fromEnvironment('COMIC_DEV_SERVER');
+  final serverUrl = kDebugMode && debugServer.isNotEmpty
+      ? normalizeServerUrl(debugServer)
+      : await loadServerUrl();
   runApp(
     ProviderScope(
       overrides: [
