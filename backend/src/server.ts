@@ -1,3 +1,4 @@
+import "./check-version";
 import "./telemetry";
 import { createServer } from "node:http";
 import { writeSync } from "node:fs";

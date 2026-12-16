@@ -1,0 +1,43 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { mkdtempSync, rmSync, writeFileSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
+const { spawnSync } = require("node:child_process");
+const { checkBackendVersion } = require("../dist/utils/backend-version");
+const { version } = require("../package.json");
+
+test("后端启动按本地清单区分升级建议、最低版本与配置故障", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "comic-version-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "version.json");
+  const next = Number(version.split(".")[0]) + 1 + ".0.0";
+  function set(latestVersion, minimumSupportedVersion) {
+    writeFileSync(
+      file,
+      JSON.stringify({ latestVersion, minimumSupportedVersion }),
+    );
+  }
+  assert.throws(() => checkBackendVersion(file), /无法读取/);
+  set(version, version);
+  assert.equal(checkBackendVersion(file), null);
+  set(next, version);
+  assert.match(checkBackendVersion(file), /继续启动/);
+  set(version, next);
+  assert.throws(() => checkBackendVersion(file), /超过/);
+  set("01.0.0", "0.0.0");
+  assert.throws(() => checkBackendVersion(file), /稳定版本/);
+  set(next, next);
+  const result = spawnSync(
+    process.execPath,
+    [require.resolve("../dist/check-version")],
+    {
+      cwd: dir,
+      env: { ...process.env, COMIC_BACKEND_VERSION_FILE: file },
+      encoding: "utf8",
+      timeout: 5000,
+    },
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /升级后再启动/);
+});
