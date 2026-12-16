@@ -8,7 +8,7 @@ import '../models/reading_progress_entry.dart';
 import '../platform.dart';
 import '../providers/comics_providers.dart';
 import '../providers/reading_progress_provider.dart';
-import '../providers/search_history_provider.dart';
+import 'comic_search_state.dart';
 import '../providers/server_provider.dart';
 import '../widgets/search_history_view.dart';
 import '../theme.dart';
@@ -27,12 +27,8 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
-  final _scrollController = ScrollController();
-  final _searchSession = Object();
-  late final _searchProvider = searchSessionProvider(_searchSession);
-  final _searchController = TextEditingController();
-  String _keyword = '';
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with ComicSearchState<HomeScreen> {
   Timer? _continueTimer;
   (int, int, int)? _continuePosition;
   bool _continueVisible = false;
@@ -40,10 +36,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    ref.listenManual(serverSessionProvider, (_, _) {
-      _searchController.clear();
-      setState(() => _keyword = '');
-    });
     ref.listenManual(currentRecentReadingWithLocalProvider, (_, next) {
       final entries = next.value;
       final entry = entries != null && entries.isNotEmpty
@@ -64,82 +56,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         });
       }
     }, fireImmediately: true);
-    _scrollController.addListener(() {
-      if (_scrollController.position.pixels >=
-          _scrollController.position.maxScrollExtent - 200) {
-        _loadMore();
-      }
-    });
   }
 
   @override
   void dispose() {
     _continueTimer?.cancel();
-    _scrollController.dispose();
-    _searchController.dispose();
     super.dispose();
   }
 
-  void _chooseKeyword(String keyword) {
-    if (!mounted) return;
-    _searchController.text = keyword;
-    _searchController.selection = TextSelection.collapsed(
-      offset: keyword.length,
-    );
-    _search(keyword);
-  }
+  @override
+  String get searchFailureMessage => '搜索失败';
 
-  Future<void> _search(String keyword, {bool remember = true}) async {
-    final nextKeyword = keyword.trim();
-    if (nextKeyword != _keyword && _scrollController.hasClients) {
-      _scrollController.jumpTo(0);
-    }
-    _keyword = nextKeyword;
-    setState(() {});
-    if (remember && _keyword.isNotEmpty) {
-      final source = ref.read(serverSessionProvider).url;
-      unawaited(
-        ref
-            .read(searchHistoryStoreProvider.notifier)
-            .remember(source, _keyword)
-            .catchError((Object error) {
-              if (mounted) _showRequestError(error, '搜索历史保存失败，搜索仍可继续');
-            }),
-      );
-    }
-    try {
-      await ref.read(_searchProvider.notifier).search(_keyword);
-    } catch (error) {
-      if (mounted) _showRequestError(error, '搜索失败');
-    }
-  }
-
-  Future<void> _loadMore() async {
-    try {
-      if (_keyword.isEmpty) {
-        await ref.read(randomLibraryProvider.notifier).loadMore();
-      } else {
-        await ref.read(_searchProvider.notifier).loadMore();
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(userMessageFor(error, fallback: '加载更多失败，请重试')),
-            action: SnackBarAction(label: '重试', onPressed: _loadMore),
-          ),
-        );
-      }
-    }
-  }
+  @override
+  Future<void> loadNextPage() => submittedKeyword.isEmpty
+      ? ref.read(randomLibraryProvider.notifier).loadMore()
+      : super.loadNextPage();
 
   Future<void> _refresh() async {
     final generation = ref.read(serverSessionProvider).generation;
     try {
-      if (_keyword.isEmpty) {
+      if (submittedKeyword.isEmpty) {
         await ref.read(randomLibraryProvider.notifier).reshuffle();
       } else {
-        await ref.read(_searchProvider.notifier).search(_keyword);
+        await ref.read(searchResults.notifier).search(submittedKeyword);
       }
       if (!mounted ||
           ref.read(serverSessionProvider).generation != generation) {
@@ -148,15 +87,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ref.invalidate(recentReadingProvider);
     } catch (error) {
       if (mounted && ref.read(serverSessionProvider).generation == generation) {
-        _showRequestError(error, '刷新失败');
+        showRequestError(error, '刷新失败');
       }
     }
-  }
-
-  void _showRequestError(Object error, String fallback) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(userMessageFor(error, fallback: fallback))),
-    );
   }
 
   @override
@@ -165,7 +98,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final sort = ref.watch(librarySortProvider);
     final isRecent = sort == LibrarySort.recent;
     final randomAsync = ref.watch(currentRandomLibraryProvider);
-    final searchAsync = ref.watch(_searchProvider);
+    final searchAsync = ref.watch(searchResults);
     final recentAsync = ref.watch(currentRecentReadingWithLocalProvider);
 
     final random = randomAsync.value?.sort == sort ? randomAsync.value : null;
@@ -182,16 +115,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               .clamp(112.0, double.infinity)
               .toDouble();
 
-    final comics = _keyword.isEmpty
+    final comics = submittedKeyword.isEmpty
         ? (random?.comics ?? const <Comic>[])
         : (search?.comics ?? const <Comic>[]);
-    final hasError = _keyword.isEmpty
+    final hasError = submittedKeyword.isEmpty
         ? randomAsync.hasError || random?.error != null
         : searchAsync.hasError || search?.error != null;
-    final currentError = _keyword.isEmpty
+    final currentError = submittedKeyword.isEmpty
         ? randomAsync.error ?? random?.error
         : searchAsync.error ?? search?.error;
-    final loading = _keyword.isEmpty
+    final loading = submittedKeyword.isEmpty
         ? randomAsync.isLoading ||
               (random?.isLoadingMore ?? false) ||
               (random?.isRefreshing ?? false)
@@ -215,7 +148,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     border: Border.all(color: c.border),
                   ),
                   child: TextField(
-                    controller: _searchController,
+                    controller: searchController,
                     style: TextStyle(color: c.text1, fontSize: 16),
                     decoration: InputDecoration(
                       hintText: '搜索漫画、作者…',
@@ -235,16 +168,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             icon: Icon(Icons.history, color: c.text2, size: 20),
                             onPressed: () => showSearchHistory(
                               context,
-                              onSelected: _chooseKeyword,
+                              onSelected: chooseKeyword,
                             ),
                           ),
-                          if (_keyword.isNotEmpty)
+                          if (submittedKeyword.isNotEmpty)
                             IconButton(
                               tooltip: '清空搜索',
                               icon: Icon(Icons.close, color: c.text2, size: 18),
                               onPressed: () {
-                                _searchController.clear();
-                                _search('');
+                                searchController.clear();
+                                submitSearch('');
                               },
                             ),
                           IconButton(
@@ -254,12 +187,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               color: c.accent,
                               size: 20,
                             ),
-                            onPressed: () => _search(_searchController.text),
+                            onPressed: () =>
+                                submitSearch(searchController.text),
                           ),
                         ],
                       ),
                     ),
-                    onSubmitted: _search,
+                    onSubmitted: submitSearch,
                   ),
                 ),
               )
@@ -291,27 +225,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     16,
                   ),
                   child: PageHeading(
-                    title: _keyword.isEmpty
+                    title: submittedKeyword.isEmpty
                         ? (isRecent ? '最近入库' : '随便看看')
                         : '搜索结果',
-                    subtitle: _keyword.isEmpty
+                    subtitle: submittedKeyword.isEmpty
                         ? random == null
                               ? '发现下一本想读的漫画'
                               : '${random.total} 部漫画 · ${isRecent ? '最新入库的漫画排在前面' : '发现下一本想读的故事'}'
-                        : '“$_keyword” · ${search?.total ?? 0} 部漫画',
+                        : '“$submittedKeyword” · ${search?.total ?? 0} 部漫画',
                     action: Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (_keyword.isEmpty)
+                        if (submittedKeyword.isEmpty)
                           PopupMenuButton<LibrarySort>(
                             tooltip: '漫画排序',
                             initialValue: sort,
                             onSelected: (value) {
                               if (value == sort) return;
-                              if (_scrollController.hasClients) {
-                                _scrollController.jumpTo(0);
+                              if (resultsScroll.hasClients) {
+                                resultsScroll.jumpTo(0);
                               }
                               ref
                                   .read(librarySortProvider.notifier)
@@ -351,13 +285,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         OutlinedButton.icon(
                           onPressed: loading ? null : _refresh,
                           icon: Icon(
-                            _keyword.isEmpty && !isRecent
+                            submittedKeyword.isEmpty && !isRecent
                                 ? Icons.shuffle_rounded
                                 : Icons.refresh,
                             size: 18,
                           ),
                           label: Text(
-                            _keyword.isEmpty && !isRecent ? '换一批' : '刷新结果',
+                            submittedKeyword.isEmpty && !isRecent
+                                ? '换一批'
+                                : '刷新结果',
                           ),
                         ),
                       ],
@@ -373,23 +309,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             fallback: '加载失败',
                           ),
                           actionLabel: '重试',
-                          onAction: _keyword.isEmpty
+                          onAction: submittedKeyword.isEmpty
                               ? () => ref.invalidate(randomLibraryProvider)
-                              : () => _search(_keyword, remember: false),
+                              : () => submitSearch(
+                                  submittedKeyword,
+                                  remember: false,
+                                ),
                         )
                       : ComicGrid(
-                          controller: _scrollController,
+                          controller: resultsScroll,
                           comics: comics,
                           loading: loading,
                           bottomPadding: continueBottomPadding,
-                          emptyMessage: _keyword.isEmpty
+                          emptyMessage: submittedKeyword.isEmpty
                               ? '书库里还没有漫画'
                               : '没有找到相关漫画',
                           onColumnsChanged: (columns) => ref
                               .read(randomLibraryProvider.notifier)
                               .setPageSize(columns * 6),
                           onTap: (comic) {
-                            final session = _keyword.isEmpty
+                            final session = submittedKeyword.isEmpty
                                 ? ref
                                       .read(randomLibraryProvider.notifier)
                                       .readingSession()
