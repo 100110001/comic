@@ -19,8 +19,7 @@ export default defineConfig(({ mode }) => {
         generateBundle() {
           const policy = {
             latestVersion: pkg.version,
-            minimumSupportedVersion:
-              loadEnv(mode, process.cwd(), "COMIC_WEB_").COMIC_WEB_MINIMUM_VERSION ?? "0.0.0",
+            minimumSupportedVersion: pkg.minimumSupportedVersion,
           };
           checkWebVersion(pkg.version, policy);
           this.emitFile({

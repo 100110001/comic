@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { version } from "../../package.json";
+import { version, minimumSupportedVersion } from "../../package.json";
 
 function parts(value: unknown) {
   if (
@@ -17,16 +16,16 @@ function below(a: bigint[], b: bigint[]) {
 }
 
 export function checkBackendVersion(
-  file = process.env.COMIC_BACKEND_VERSION_FILE ??
-    resolve(__dirname, "../../version.json"),
+  file = process.env.COMIC_BACKEND_VERSION_FILE,
 ) {
   let policy;
   try {
-    policy = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+    policy =
+      file === undefined
+        ? { latestVersion: version, minimumSupportedVersion }
+        : JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
   } catch {
-    throw new Error(
-      "无法读取后端版本清单，请检查 version.json 或 COMIC_BACKEND_VERSION_FILE",
-    );
+    throw new Error("无法读取后端版本清单，请检查 COMIC_BACKEND_VERSION_FILE");
   }
   const current = parts(version);
   const latest = parts(policy?.latestVersion);
@@ -38,5 +37,24 @@ export function checkBackendVersion(
     );
   if (below(current, latest))
     return `后端 v${version} 可升级至 v${policy.latestVersion}，本次继续启动`;
+  return null;
+}
+
+export function clientCompatibility(
+  client: string | undefined,
+  required: string | undefined,
+  floor = minimumSupportedVersion,
+) {
+  if (client === undefined && required === undefined)
+    return floor === "0.0.0"
+      ? null
+      : "客户端未声明版本，请升级客户端至 v" + floor + " 或更高版本";
+  const current = parts(client);
+  const minimum = parts(required);
+  if (below(current, minimum)) throw new Error("客户端最低版本越界");
+  if (below(current, parts(floor)))
+    return "请升级客户端至 v" + floor + " 或更高版本";
+  if (below(parts(version), minimum))
+    return "请升级后端至 v" + required + " 或更高版本";
   return null;
 }

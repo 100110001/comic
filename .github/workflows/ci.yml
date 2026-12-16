@@ -101,6 +101,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: Validate unified version
+        working-directory: .
+        shell: pwsh
+        run: ./scripts/validate-release.ps1 -Workspace -Version (Get-Content version.json -Raw | ConvertFrom-Json).version
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v5
         with:
@@ -118,6 +123,9 @@ jobs:
 
       - name: Web lint and types
         run: pnpm run lint
+
+      - name: Web version tests
+        run: node --test tests/version.test.mjs
 
       - name: Web build
         run: pnpm run build

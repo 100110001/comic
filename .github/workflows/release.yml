@@ -66,6 +66,27 @@ jobs:
           & ../../release-tools/scripts/test-release.ps1
           & ../../release-tools/scripts/validate-release.ps1 -Root .. -Version $env:RELEASE_TAG.Substring(1) -PreviousRef $env:PREVIOUS_COMMIT
 
+      - uses: pnpm/action-setup@v5
+        with:
+          version: 10.24.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.11.1
+
+      - name: Verify and build backend
+        working-directory: release-source/backend
+        shell: pwsh
+        run: pnpm install --frozen-lockfile && npm run lint && npm run test
+
+      - name: Verify and build web
+        working-directory: release-source/web
+        shell: pwsh
+        run: pnpm install --frozen-lockfile && pnpm run lint && node --test tests/version.test.mjs && pnpm run build
+
+      - name: Package services
+        shell: pwsh
+        run: ../../release-tools/scripts/package-services.ps1 -Root .. -OutputDirectory ..
+
       - name: Restore Android signing key
         shell: pwsh
         env:
@@ -93,6 +114,10 @@ jobs:
 
       - name: Flutter pub get
         run: flutter pub get
+
+      - name: Verify Flutter
+        shell: pwsh
+        run: dart format --output=none --set-exit-if-changed lib/ test/ && flutter analyze && flutter test
 
       - name: Build Windows
         run: flutter build windows --release
@@ -141,15 +166,15 @@ jobs:
             gh release create $tag --draft --verify-tag --title $tag --notes $notes
             if ($LASTEXITCODE -ne 0) { throw '创建草稿 Release 失败' }
           }
-          gh release upload $tag installer/comic-setup.exe build/app/outputs/flutter-apk/app-release.apk ../releases/update.json --clobber
+          gh release upload $tag installer/comic-setup.exe build/app/outputs/flutter-apk/app-release.apk ../comic-web.zip ../comic-backend.zip ../releases/update.json --clobber
           if ($LASTEXITCODE -ne 0) { throw '上传草稿资产失败' }
           $verified = Join-Path $env:RUNNER_TEMP 'comic-release-verification'
           New-Item -ItemType Directory -Force -Path $verified | Out-Null
-          gh release download $tag --dir $verified --pattern comic-setup.exe --pattern app-release.apk --pattern update.json --clobber
+          gh release download $tag --dir $verified --pattern comic-setup.exe --pattern app-release.apk --pattern comic-web.zip --pattern comic-backend.zip --pattern update.json --clobber
           if ($LASTEXITCODE -ne 0) { throw '下载核验发布资产失败' }
           & ../../release-tools/scripts/validate-release.ps1 -Root .. -Version $version -AssetDirectory $verified
           # 对比远端实际资产与本次构建，避免复用其他构建遗留资产。
-          foreach ($pair in @(@('installer/comic-setup.exe', 'comic-setup.exe'), @('build/app/outputs/flutter-apk/app-release.apk', 'app-release.apk'))) {
+          foreach ($pair in @(@('installer/comic-setup.exe', 'comic-setup.exe'), @('build/app/outputs/flutter-apk/app-release.apk', 'app-release.apk'), @('../comic-web.zip','comic-web.zip'), @('../comic-backend.zip','comic-backend.zip'))) {
             if ((Get-FileHash $pair[0]).Hash -ne (Get-FileHash (Join-Path $verified $pair[1])).Hash) {
               throw "远端资产与构建不一致：$($pair[1])"
             }

@@ -2,7 +2,8 @@ param(
   [Parameter(Mandatory = $true)][string]$Version,
   [string]$Root = (Split-Path -Parent $PSScriptRoot),
   [string]$AssetDirectory = '',
-  [string]$PreviousRef = ''
+  [string]$PreviousRef = '',
+  [switch]$Workspace
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,7 +17,24 @@ if ($pubspec -notmatch '(?m)^version: ([^+\s]+)\+(\d+)\s*$' -or $Matches[1] -cne
 }
 if ([long]$Matches[2] -le 0 -or [long]$Matches[2] -gt 2100000000) { throw 'Android 构建号越界' }
 $buildNumber = [long]$Matches[2]
+if ($pubspec -notmatch '(?m)^  msix_version: ([^\s]+)\s*$' -or $Matches[1] -cne "$Version.0") { throw 'MSIX 版本不一致' }
 if ($manifest.buildNumber -ne $buildNumber) { throw '清单与应用构建号不一致' }
+function Read-ReleaseJson([string]$path) {
+  Get-Content -LiteralPath (Join-Path $Root $path) -Raw -Encoding UTF8 | ConvertFrom-Json
+}
+$source = Read-ReleaseJson 'version.json'
+$minimum = $source.minimumSupportedVersion
+if ($source.version -cne $Version -or $source.buildNumber -is [string] -or $source.buildNumber -ne $buildNumber -or
+    $minimum -notmatch $versionPattern -or [version]$minimum -gt [version]$Version) { throw '根版本、构建号或最低版本不一致' }
+foreach ($project in @('backend','web')) {
+  $package = Read-ReleaseJson "$project/package.json"
+  if ($package.version -cne $Version -or $package.minimumSupportedVersion -cne $minimum) { throw "$project 与根版本不一致" }
+}
+$dart = Get-Content -LiteralPath (Join-Path $Root 'app/lib/system_version.dart') -Raw -Encoding UTF8
+if (!$dart.Contains("const systemVersion = '$Version';") -or !$dart.Contains("const minimumSupportedVersion = '$minimum';")) { throw 'Flutter 兼容版本与根版本不一致' }
+# 已发布的 1.2.2 没有 Web 和后端资产，保留原始清单，不补造下载地址。
+$legacy = $Workspace -and $Version -ceq '1.2.2' -and $null -eq $manifest.minimumSupportedVersion
+if (!$legacy -and $manifest.minimumSupportedVersion -cne $minimum) { throw '清单最低版本与根版本不一致' }
 $previous = $null
 if ($PreviousRef) {
   $previousJson = git -C $Root show "${PreviousRef}:releases/update.json"
@@ -49,9 +67,13 @@ if ($manifest.changeType -notin @('patch', 'minor', 'major') -or
 $changelog = Get-Content -LiteralPath (Join-Path $Root 'CHANGELOG.md') -Raw -Encoding UTF8
 if (!$changelog.Contains("## [$Version]")) { throw '更新日志缺少发布版本' }
 $assets = @{ windows = 'comic-setup.exe'; android = 'app-release.apk' }
-foreach ($platform in @('windows', 'android')) {
+if (!$legacy) {
+  $assets.web = 'comic-web.zip'
+  $assets.backend = 'comic-backend.zip'
+}
+foreach ($platform in $assets.Keys) {
   $entry = $manifest.platforms.$platform
-  if ($null -eq $entry -or $entry.minimumSupportedVersion -notmatch $versionPattern -or
+  if ($null -eq $entry -or $entry.minimumSupportedVersion -cne $minimum -or $entry.minimumSupportedVersion -notmatch $versionPattern -or
       [version]$entry.minimumSupportedVersion -gt [version]$Version) {
     throw "$platform 最低支持版本无效"
   }
@@ -67,7 +89,7 @@ foreach ($platform in @('windows', 'android')) {
   }
 }
 if ($AssetDirectory) {
-  foreach ($name in @('comic-setup.exe', 'app-release.apk', 'update.json')) {
+  foreach ($name in (@($assets.Values) + 'update.json')) {
     $asset = Get-Item -LiteralPath (Join-Path $AssetDirectory $name) -ErrorAction Stop
     if ($asset.Length -le 0) { throw "发布资产为空：$name" }
   }

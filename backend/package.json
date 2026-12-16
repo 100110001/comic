@@ -1,6 +1,7 @@
 {
   "name": "comic-backend",
-  "version": "1.0.0",
+  "version": "1.2.2",
+  "minimumSupportedVersion": "0.0.0",
   "description": "Comic app backend API",
   "main": "dist/server.js",
   "scripts": {

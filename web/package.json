@@ -1,6 +1,6 @@
 {
   "name": "comic-web",
-  "version": "0.1.0",
+  "version": "1.2.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -33,5 +33,6 @@
     "typescript": "5.9.3",
     "vite": "8.4.2"
   },
-  "packageManager": "pnpm@10.24.0"
+  "packageManager": "pnpm@10.24.0",
+  "minimumSupportedVersion": "0.0.0"
 }

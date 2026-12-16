@@ -3,8 +3,7 @@ param(
   [Parameter(Mandatory = $true)][ValidateSet('patch', 'minor', 'major')][string]$ChangeType,
   [Parameter(Mandatory = $true)][string]$CompatibilityNotes,
   [Parameter(Mandatory = $true)][string]$Notes,
-  [string]$WindowsMinimumVersion = '',
-  [string]$AndroidMinimumVersion = '',
+  [string]$MinimumSupportedVersion = '',
   [string]$MinimumSupportReason = ''
 )
 
@@ -28,8 +27,13 @@ if ($LASTEXITCODE -ne 0 -or $tags) { throw '标签已存在或无法检查标签
 $pubspecPath = Join-Path $RepoRoot 'app/pubspec.yaml'
 $pubspec = [IO.File]::ReadAllText($pubspecPath, [Text.Encoding]::UTF8)
 if ($pubspec -notmatch '(?m)^version: ([^+\s]+)\+(\d+)\s*$') { throw '无法读取当前版本及构建号' }
-$oldVersion = [version]$Matches[1]
-$buildNumber = [long]$Matches[2] + 1
+$source = Get-Content version.json -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($Matches[1] -cne $source.version -or [long]$Matches[2] -ne $source.buildNumber) { throw '应用与根版本不一致' }
+$oldVersion = [version]$source.version
+$buildNumber = [long]$source.buildNumber + 1
+if (!$MinimumSupportedVersion) { $MinimumSupportedVersion = $source.minimumSupportedVersion }
+if ($MinimumSupportedVersion -notmatch $versionPattern -or [version]$MinimumSupportedVersion -gt [version]$Version) { throw '最低版本无效或越界' }
+if ([version]$MinimumSupportedVersion -gt [version]$source.minimumSupportedVersion -and [string]::IsNullOrWhiteSpace($MinimumSupportReason)) { throw '提高最低版本必须提供原因' }
 $nextVersion = [version]$Version
 if ($nextVersion -le $oldVersion -or $buildNumber -gt 2100000000) { throw '版本必须递增且构建号不能越界' }
 $actualChange = if ($nextVersion.Major -gt $oldVersion.Major) { 'major' }
@@ -50,11 +54,11 @@ if ($installer -notmatch '(?m)^AppVersion=([^\r\n]+)' -or $Matches[1] -cne $oldV
 $changelogPath = Join-Path $RepoRoot 'CHANGELOG.md'
 $changelog = [IO.File]::ReadAllText($changelogPath, [Text.Encoding]::UTF8)
 $platforms = [ordered]@{}
-foreach ($platform in @('windows', 'android')) {
+$assets = [ordered]@{ windows = 'comic-setup.exe'; android = 'app-release.apk'; web = 'comic-web.zip'; backend = 'comic-backend.zip' }
+foreach ($platform in $assets.Keys) {
   $oldMinimum = $previous.platforms.$platform.minimumSupportedVersion
   if (!$oldMinimum) { $oldMinimum = '0.0.0' }
-  $minimum = if ($platform -eq 'windows') { $WindowsMinimumVersion } else { $AndroidMinimumVersion }
-  if (!$minimum) { $minimum = $oldMinimum }
+  $minimum = $MinimumSupportedVersion
   if ($minimum -notmatch $versionPattern -or [version]$minimum -gt $nextVersion) {
     throw "$platform 最低支持版本无效或高于最新版本"
   }
@@ -65,7 +69,7 @@ foreach ($platform in @('windows', 'android')) {
   $reason = if ($MinimumSupportReason) { $MinimumSupportReason } else {
     $previous.platforms.$platform.minimumSupportReason
   }
-  $asset = if ($platform -eq 'windows') { 'comic-setup.exe' } else { 'app-release.apk' }
+  $asset = $assets[$platform]
   $platforms[$platform] = [ordered]@{
     downloadUrl = "https://github.com/100110001/comic/releases/download/v$Version/$asset"
     minimumSupportedVersion = $minimum
@@ -75,12 +79,27 @@ foreach ($platform in @('windows', 'android')) {
 
 # 所有参数校验完成后才写发布文件；只准备提交与本地标签，不发布线上更新。
 $utf8 = [Text.UTF8Encoding]::new($false)
+& (Join-Path $PSScriptRoot 'validate-release.ps1') -Version $source.version -Workspace
+$rootVersion = [ordered]@{ version = $Version; buildNumber = $buildNumber; minimumSupportedVersion = $MinimumSupportedVersion }
+[IO.File]::WriteAllText((Join-Path $RepoRoot 'version.json'), ($rootVersion | ConvertTo-Json) + "`n", $utf8)
+foreach ($project in @('backend','web')) {
+  $file = Join-Path $RepoRoot "$project/package.json"
+  $text = [IO.File]::ReadAllText($file)
+  foreach ($field in @('version','minimumSupportedVersion')) {
+    $text = $text -replace ('(?m)^  "' + $field + '": "[^"]+"'), ('  "' + $field + '": "' + $rootVersion[$field] + '"')
+  }
+  [IO.File]::WriteAllText($file, $text, $utf8)
+}
+$dart = "// 由 scripts/release.ps1 根据根版本生成。`nconst systemVersion = '$Version';`nconst minimumSupportedVersion = '$MinimumSupportedVersion';`n"
+[IO.File]::WriteAllText((Join-Path $RepoRoot 'app/lib/system_version.dart'), $dart, $utf8)
 $pubspec = $pubspec -replace '(?m)^version: .*$', "version: $Version+$buildNumber"
+$pubspec = $pubspec -replace '(?m)^  msix_version: .*$', "  msix_version: $Version.0"
 [IO.File]::WriteAllText($pubspecPath, $pubspec, $utf8)
 $installer = $installer -replace '(?m)^AppVersion=.*$', "AppVersion=$Version"
 [IO.File]::WriteAllText($installerPath, $installer, $utf8)
 $update = [ordered]@{
   latestVersion = $Version
+  minimumSupportedVersion = $MinimumSupportedVersion
   buildNumber = $buildNumber
   platforms = $platforms
   releaseNotes = $Notes
@@ -92,7 +111,7 @@ $entry = "`n## [$Version] - $(Get-Date -Format 'yyyy-MM-dd')`n`n$Notes`n`n兼容
 if ($MinimumSupportReason) { $entry += "`n最低支持版本调整原因：$MinimumSupportReason`n" }
 [IO.File]::WriteAllText($changelogPath, $changelog + $entry, $utf8)
 & (Join-Path $PSScriptRoot 'validate-release.ps1') -Version $Version
-git add app/pubspec.yaml app/installer.iss releases/update.json CHANGELOG.md
+git add version.json backend/package.json web/package.json app/lib/system_version.dart app/pubspec.yaml app/installer.iss releases/update.json CHANGELOG.md
 if ($LASTEXITCODE -ne 0) { throw '暂存发布文件失败' }
 git commit -m "chore(release): v$Version"
 if ($LASTEXITCODE -ne 0) { throw '提交发布文件失败' }

@@ -32,7 +32,7 @@ msix_config:
   publisher_display_name: comic
   identity_name: com.example.comic
   publisher: CN=comic
-  msix_version: 1.0.0.0
+  msix_version: 1.2.2.0
   languages: zh-CN, en-US
   capabilities: runFullTrust
 
