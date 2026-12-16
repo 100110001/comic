@@ -71,6 +71,7 @@ $appOutput = $appChanged.ToString().ToLowerInvariant()
 $backendOutput = $backendChanged.ToString().ToLowerInvariant()
 Write-Host "CI 范围：app=$appOutput，backend=$backendOutput"
 if ($env:GITHUB_OUTPUT) {
+    Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "base=$BaseSha"
     Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "app=$appOutput"
     Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "backend=$backendOutput"
 }

@@ -51,6 +51,22 @@ try {
   if ($LASTEXITCODE -ne 0) { throw '测试初始提交失败' }
   git tag v1.2.1
 
+  # 在临时仓库验证工作区、提交差异和新文件，不向真实 CI 摘要写测试结果。
+  Copy-Item -LiteralPath (Join-Path $sourceRoot 'scripts/check-version.ps1') -Destination scripts/check-version.ps1
+  $report = & ./scripts/check-version.ps1 6>&1
+  Assert-True ("$report" -match '无需升级') '仅开发工具不应触发发版'
+  $sample = Join-Path $fixtureRoot 'web/sample.ts'
+  [IO.File]::WriteAllText($sample, 'export const value = 1;', $utf8)
+  $report = & ./scripts/check-version.ps1 6>&1
+  Assert-True ("$report" -match '需评估发版') '新增未跟踪产品文件不能漏掉'
+  git add web/sample.ts
+  $report = & ./scripts/check-version.ps1 -Impact minor 6>&1
+  Assert-True ("$report" -match '1\.3\.0') '已暂存功能变更应建议次版本'
+  git commit -qm '测试产品变更'
+  if ($LASTEXITCODE) { throw '模拟产品提交失败' }
+  $report = & ./scripts/check-version.ps1 -Committed -BaseRef v1.2.1 6>&1
+  Assert-True ("$report" -match 'web/sample.ts') '已提交产品变更不能漏掉'
+
   $baseline = (Get-FileHash app/pubspec.yaml).Hash
   Expect-Failure { & ./scripts/release.ps1 -Version 1.2.2 -ChangeType major -CompatibilityNotes '兼容' -Notes '测试' } '错误版本级别应拒绝'
   Expect-Failure { & ./scripts/release.ps1 -Version 1.2.2 -ChangeType patch -CompatibilityNotes '兼容' -Notes '测试' -MinimumSupportedVersion 1.2.2 } '提高门槛未给原因应拒绝'
@@ -63,6 +79,13 @@ try {
   Assert-True ($manifest.platforms.windows.minimumSupportedVersion -eq '0.0.0') '旧清单缺少最低版本时不应自动停用历史版本'
   Assert-True ($manifest.platforms.android.minimumSupportedVersion -eq '0.0.0') 'Android 最低版本应继承'
   & ./scripts/validate-release.ps1 -Version 1.2.2 -PreviousRef v1.2.1
+  $report = & ./scripts/check-version.ps1 -Committed -BaseRef v1.2.1 6>&1
+  Assert-True ("$report" -match '已从 1\.2\.1 更新至 1\.2\.2') '已升级时不应重复建议发版'
+  $versionPath = Join-Path $fixtureRoot 'version.json'
+  $originalVersion = [IO.File]::ReadAllText($versionPath)
+  [IO.File]::WriteAllText($versionPath, '{"version":"1.0.0"}', $utf8)
+  Expect-Failure { & ./scripts/check-version.ps1 } '版本倒退必须拒绝'
+  [IO.File]::WriteAllText($versionPath, $originalVersion, $utf8)
 
   & ./scripts/release.ps1 -Version 1.3.0 -ChangeType minor -CompatibilityNotes '兼容协议，修复严重缺陷' -Notes '测试功能' -MinimumSupportedVersion 1.2.2 -MinimumSupportReason '修复旧版严重缺陷'
   Assert-True ((Get-Content app/pubspec.yaml -First 1) -eq 'version: 1.3.0+9') '跨次版本仍应递增构建号'

@@ -25,6 +25,18 @@ jobs:
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: ./.github/scripts/ci-scope.ps1 -BaseSha $env:BASE_SHA -PullRequest:($env:CI_EVENT -eq 'pull_request')
 
+      - name: Review version impact
+        shell: pwsh
+        working-directory: .
+        env:
+          VERSION_BASE: ${{ steps.scope.outputs.base }}
+        run: |
+          if ($env:VERSION_BASE -eq ('0' * 40)) {
+            Write-Host '::warning::首次推送没有历史基准，请人工评估版本。'
+          } else {
+            ./scripts/check-version.ps1 -BaseRef $env:VERSION_BASE -Committed -ReportToCI
+          }
+
       - name: Setup Flutter
         if: steps.scope.outputs.app == 'true' || env.VALIDATE_FLUTTER_CI == 'true'
         uses: subosito/flutter-action@v2

@@ -324,6 +324,20 @@ Redis故障可降级，不单独使ready失败；ready也不检查表结构、�
 修复后仍须分别运行 lint 和 test。
 `.gitattributes` 将 TypeScript 文件的检出换行固定为 LF，与 Prettier 保持一致。
 
+## 改完代码后检查版本
+
+在仓库根目录执行。默认检查本地改动，提交后可指定比较范围。检查不会修改版本号。
+
+```powershell
+./scripts/check-version.ps1
+# 检查最近一次提交
+./scripts/check-version.ps1 -BaseRef HEAD~1 -Committed
+# 已评估为兼容新功能时，核算自上个正式标签以来的候选次版本
+./scripts/check-version.ps1 -BaseRef v1.2.2 -Committed -Impact minor
+```
+
+将示例标签替换为实际上一正式版本。兼容修复使用 `patch`，兼容新功能使用 `minor`，破坏性变更使用 `major`，无需发布使用 `none`。不指定时列出候选方案，具体判断见[版本规范](../specs/versioning.convention.md#变更后的版本检查)。
+
 ## PowerShell 手动发版
 
 从仓库根目录执行。脚本入口仍为 `scripts/release.ps1`；它会写发布文件、自动提交
