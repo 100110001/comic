@@ -95,7 +95,11 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
         startupPending: state.startupPending,
         dismissed: state.dismissed,
       );
-      final fetched = await _fetch();
+      // 启动只短暂等待清单，超过时限的响应不再参与本次更新判断。
+      final request = _fetch();
+      final fetched = await (state.startupPending
+          ? request.timeout(const Duration(seconds: 3))
+          : request);
       if (fetched == null || updateUrlFor(fetched) == null) {
         throw const FormatException('当前平台暂无更新信息');
       }
