@@ -81,9 +81,9 @@ scope: feature
 
 - reading_progress.revision 为 INT UNSIGNED NOT NULL DEFAULT 0；新库具备，db:init 为旧表幂等补列，保留原位置、ID及历史数据，不重写旧 updated_at。
 - 先备份并停止旧后端，核对实际库并补列，再启动新后端；不自动执行升级。db:init 使用 DB_NAME 指定的库（缺省comic），不会搬迁旧库数据；不以 setup 代替仅补列，因为 setup 还会同步漫画库。
-- 旧客户端可继续调用；客户端接入建议 patch 发版，先升级实际数据库和后端再发布客户端，最低版本保持。新客户端按数据层规范处理409、重试和来源变化，不在同轮刷新版本重放过期快照；新客户端连接旧后端时保留本机断点、无法完成同步，不降级。
+- 先升级数据库和后端，再发布客户端。旧客户端仍可无条件写入，能否访问业务接口取决于[双向兼容检查](versioning.convention.md#双向兼容检查)。新客户端连接缺少版本查询的旧后端时保留本机断点，不降级为无条件写入。冲突重试和来源变化见[数据层规则](data-layer.convention.md#规则)。
 - 不支持混跑旧后端写者或外部 SQL 的顺序保证；旧后端不递增版本。回退可保留新增列，但丢失条件保护；再次启用新协议前必须排除旧写者及旧在途操作，不把结构兼容等同于顺序语义兼容。
 
-事务与锁语义依据 [MySQL locking reads](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html) 和 [Knex transactions](https://knexjs.org/guide/transactions.html)。本步隔离替身验证SQL形状与事务路径，未实测真实MySQL并发锁调度。
+事务与锁语义参见 [MySQL 锁定读取](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html) 和 [Knex 事务](https://knexjs.org/guide/transactions.html)。隔离替身只能验证 SQL 形状与事务路径，不能证明真实 MySQL 的并发锁调度。
 
-- 最近阅读、作者收藏的规范字段采用camelCase，旧snake_case值同步保留兼容。收藏操作共用FavoriteResult，阅读版本与位置共享结构；不改变既有进度冲突或分页语义，详见api-contracts.spec.md。
+- 最近阅读与作者收藏的字段别名、收藏结果和进度版本结构遵循[接口契约](api-contracts.spec.md#客户端兼容)。

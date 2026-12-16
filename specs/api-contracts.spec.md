@@ -7,14 +7,15 @@ scope: feature
 
 ## 职责
 
-公开HTTP类型由backend/src/contracts/index.ts统一导出，生成web/types.ts及docs/API接口清单.md。全量登记routes/root.ts下27个JSON方法（根地址及 /api 下26个）和1个超分文件方法；/static 原图采用文件协议，不能套用业务JSON。详细字段/边界与约束见docs/API字段与响应标准.md。
+`backend/src/contracts/index.ts` 统一导出 `routes/root.ts` 下的公开 HTTP 类型，生成 `web/types.ts` 和[接口清单](../docs/API接口清单.md)。`/static` 原图遵循文件协议。各字段的词法、范围与兼容约束见[字段与响应标准](../docs/API字段与响应标准.md)。
 
 ## 不变量
 
 - 请求类型从实际Zod规则推导原始输入，保留URL字符串与JSON数值的差异；控制器复用规则。数字ID与任务UUID分别定义，TypeScript字符串类型不替代词法、范围和业务归属验证。普通对象保留strip语义，维护对象严格拒绝额外字段。
-- JSON成功code=0/message=success/data，唯独 `GET /` 的 message 为“服务运行正常”，错误data=null并使用4xx/5xx；维护创建成功202，其余JSON成功200。已有业务code保留，分页和deletedComicIds仍在顶层。原图繁忙503错误也提供data:null。
+- JSON 成功响应包含 `code=0`、`message` 和 `data`。`message` 默认为 `success`，仅 `GET /` 使用“服务运行正常”。创建维护任务成功返回 HTTP 202，其余 JSON 成功响应返回 200。分页字段和 `deletedComicIds` 位于顶层，不得覆盖保留字段。
+- JSON 错误保留各接口的 HTTP 4xx/5xx 状态和业务码，`data=null`，包括原图繁忙时的 503。通过前置中间件后仍未匹配的 `/api` 路径或方法返回 404、`code=1` 和“接口不存在”，禁止缓存。HEAD 仅返回响应头。文件、204 和 304 响应不强制包装 JSON。
 - 控制器apiOk按方法/路径约束data及必需附加字段。公开结果不含any、unknown或运行时后端依赖。漫画原始行白名单映射成公开模型；布尔、数字与序列化时间明确，原内部列不因对象展开泄漏。
-- 规范字段camelCase，已发布字段兼容别名通过同值派生，不另建重复模型；不在本轮移除别名或改数据结构。Comic、FavoriteResult、ReadingPosition、ProgressVersion、MaintenanceJobBase及Monitor在相应接口复用。维护result按operation关联，IPC也执行同一结果schema验证。
+- 规范字段使用 `camelCase`，已发布的兼容别名从同一值派生。各接口复用 `Comic`、`FavoriteResult`、`ReadingPosition`、`ProgressVersion`、`MaintenanceJobBase` 和 `Monitor`。维护结果按 `operation` 区分，进程间通信复用同一结果校验规则。
 - Web维护和监控页面使用生成类型。类型生成不执行服务、连接DB/Redis或读取漫画库；无自动请求Hook、无新增运行时前端依赖。
 - 漫画列表、详情、收藏和最近阅读共用封面契约。`coverUrl` 是按路径段编码的站内 `/static/` 地址，`coverPath` 与 `cover_path` 是同值的未编码虚拟路径，均不返回宿主机路径。无法确定归属或没有封面时三者均为 null。API 缓存按路径配置隔离。
 
@@ -24,11 +25,11 @@ scope: feature
 - 静态检查当前app API根挂载、routes中的方法/路径及controller响应key。JSON路由必须使用公开响应契约，未登记/重复/错误路径会失败；数组路径、route链式、all等不支持形式明确报错。新增注册写法须先扩展检查，不允许静默漏项。API业务注册集中于routes顶层，app现有正文解析中间件不算独立接口。
 - API清单从同一登记生成，手册只补TypeScript不能表达的范围、词法和兼容语义，不复制一套模型。文件接口允许HEAD、206、304及发头后断流；静态落空可能为HTML，管理页面和构建资源由独立 Web 服务负责。
 
-## 兼容与验证
+## 客户端兼容
 
-旧Flutter读取的snake_case及true/1收藏兼容已核对；新版统一boolean并新增camelCase。无客户端发版或最低版本调整、无数据迁移，本轮未部署。旧分页布局和超分未知任务imageId=0/failed哨兵保持；不把多维维护结果合成单一成功值。
-
-现有后端/Flutter/Web门禁与临时隔离验证覆盖字段映射、输入规则、维护结果、类型错误编译拒绝和路由/生成物漂移。未连接真实业务库、未执行真实维护、无新增测试文件。
+- 保留旧 Flutter 读取的 `snake_case` 别名。收藏状态统一输出布尔值，保留旧分页布局。
+- 查询未知超分任务时，对应项使用 `imageId=0` 和 `failed`，不影响同批其他结果。
+- 维护任务状态、数据库提交和主服务缓存结果分别表达，详见[执行与结果](maintenance-tasks.spec.md#执行与结果)。
 
 ## 无值与出口校验
 
@@ -40,8 +41,10 @@ ComicSummary 复用漫画身份、标题、作者、封面。出口验证整数�
 
 生成与漂移检查递归验证 ApiEndpoints 的 JSON response 类型：禁止可选响应属性及 undefined/void，包括嵌套、数组、元组、字典和联合分支；错误定位接口与字段。循环引用有界处理，联合分支可拥有不同字段。输入可选参数与文件协议不受此规则约束。此检查验证类型声明，不代替运行时出口校验。
 
-章节图片dimensions在业务读取前校验；非法输入返回400且不因数据库故障变成500，带dimensions的响应继续no-store。
+## 章节图片参数
+
+先校验章节 ID。ID 合法且请求带 `dimensions` 时，在读取业务数据前设置 `Cache-Control: no-store` 并检查参数格式。格式错误直接返回 400，图片归属仍需结合章节数据判断。
 
 ## 接口版本兼容
 
-健康检查追加系统版本与统一最低版本。业务请求版本头、历史服务过渡期、HTTP 400 和 412 的处理遵循[双向兼容检查](versioning.convention.md#双向兼容检查)。先于响应缓存执行，拒绝响应禁止缓存。
+`GET /api/health` 返回 `version` 与 `minimumSupportedVersion`。健康、就绪和直接图片请求豁免版本头。其他 `/api` 请求先执行[双向兼容检查](versioning.convention.md#双向兼容检查)，再解析正文、匹配业务路由和读取缓存。版本声明无效返回 400，版本不兼容返回 412，两者均禁止缓存。即使路径不存在，也可能先收到版本错误。
