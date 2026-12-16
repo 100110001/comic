@@ -30,7 +30,7 @@ Flutter 阅读器支持 Windows、Android 和浏览器。Node.js 后端提供漫
 | `scripts/` | 发版脚本（`release.ps1`） |
 | `specs/` | 设计规范（spec 是设计的事实源） |
 | `releases/` | 应用更新清单 |
-| [docs/](docs/README.md) | 命令、接口、运维指南与调查记录 |
+| [docs/](docs/README.md) | 命令、接口、运维与排错指南 |
 
 ## 快速开始
 

@@ -1,7 +1,7 @@
 # 项目文档导航
 
 第一次运行项目，先看[快速开始](../Readme.md#快速开始)。日常开发可直接查[项目命令](commands.md)。
-修改功能前先读对应的设计规范。调查记录只描述当时的环境和验证范围，当前设计以规范为准。
+修改功能前先查下方的设计规范，当前行为和约束以规范为准。
 
 ## 按任务查找
 
@@ -11,9 +11,9 @@
 | 同步失败或出现大量缺失 | [缺失预览与同步](commands.md#缺失预览与同步) | [同步结果与历史](commands.md#同步结果与历史) · [维护锁](commands.md#本地维护互斥) |
 | 接入或修改 API | [接口清单](API接口清单.md) | [字段与响应标准](API字段与响应标准.md) · [参数校验](后端参数校验.md) |
 | 配置管理端、维护书库 | [后台维护使用说明](后台维护使用说明.md) | [Web 开发说明](../web/README.md) · [初始化与同步](../Readme.md#书库初始化与同步) |
-| 升级数据库或演练恢复 | [数据库演进与兼容](数据库演进与兼容.md) | [备份与隔离恢复](备份与隔离恢复.md) |
+| 升级数据库或演练恢复 | [数据库演进与兼容](数据库演进与兼容.md) | [备份与隔离恢复](备份与隔离恢复.md) · [Redis 恢复](备份与隔离恢复.md#redis-恢复) |
 | 更换盘符、漫画目录或挂载点 | [书库路径迁移](书库路径迁移.md) | [导入与缺失保护](../specs/import-pipeline.spec.md) |
-| 排查异常、测量慢查询 | [本地日志与排错](本地日志与排错.md) | [本地查询测量](本地查询测量.md) |
+| 排查异常、测量慢查询 | [本地日志与排错](本地日志与排错.md) | [慢查询定位](本地日志与排错.md#慢查询定位) · [原图传输](../specs/image-loading.convention.md#后端原图传输) |
 | 发布客户端 | [版本与更新规范](../specs/versioning.convention.md) | [Android 签名](android-signing.md) · [变更记录](../CHANGELOG.md) |
 
 ## 按模块查设计规范
@@ -26,9 +26,3 @@
 | 图像处理 | [图片加载](../specs/image-loading.convention.md) · [超分辨率](../specs/super-resolution.spec.md) |
 | 后端服务 | [接口契约](../specs/api-contracts.spec.md) · [导入流程](../specs/import-pipeline.spec.md) · [后端观测](../specs/backend-observability.spec.md) |
 | Web 管理端 | [前端工程](../specs/web-frontend.spec.md) · [页面与交互](../specs/backend-pages.spec.md) · [维护任务](../specs/maintenance-tasks.spec.md) |
-
-## 调查与复现记录
-
-- 后端优化 — [查询性能](查询性能调查.md) · [Redis 故障恢复](Redis故障恢复调查.md)
-- 数据一致性 — [导入并发](导入并发调查.md) · [阅读进度顺序](阅读进度顺序调查.md)
-- 阅读器 — [图片资源释放](图片资源释放调查.md)
