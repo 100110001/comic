@@ -2,7 +2,7 @@ name: comic
 description: "Comic 漫画阅读客户端。"
 publish_to: 'none'
 
-version: 2.0.0+4
+version: 2.0.1+5
 
 environment:
   sdk: ^3.10.8
@@ -32,7 +32,7 @@ msix_config:
   publisher_display_name: comic
   identity_name: com.example.comic
   publisher: CN=comic
-  msix_version: 2.0.0.0
+  msix_version: 2.0.1.0
   languages: zh-CN, en-US
   capabilities: runFullTrust
 
