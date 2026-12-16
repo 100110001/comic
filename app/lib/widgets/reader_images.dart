@@ -319,7 +319,7 @@ class _ImageRetryBox extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.broken_image, color: context.appColors.text2, size: 48),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xxs),
             Text(
               '点击重试',
               style: TextStyle(color: context.appColors.text2, fontSize: 12),

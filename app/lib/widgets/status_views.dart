@@ -22,7 +22,7 @@ class StatusView extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -35,14 +35,14 @@ class StatusView extends StatelessWidget {
                 ),
                 child: Icon(icon, color: c.accent, size: 32),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.md),
               Text(
                 message,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: c.text2, fontSize: 14),
               ),
               if (actionLabel != null && onAction != null) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.md),
                 FilledButton.tonal(
                   onPressed: onAction,
                   child: Text(actionLabel!),
@@ -67,7 +67,7 @@ class EmptyListView extends StatelessWidget {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
-        const SizedBox(height: 64),
+        const SizedBox(height: AppSpacing.xxl + AppSpacing.md),
         StatusView(icon: Icons.inbox_outlined, message: message),
       ],
     );

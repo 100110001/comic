@@ -1,3 +1,4 @@
+import '../theme.dart';
 import 'package:flutter/material.dart';
 import '../models/comic.dart';
 import 'comic_card.dart';
@@ -99,13 +100,15 @@ class ComicGrid extends StatelessWidget {
                               SizedBox(
                                 height: textHeight,
                                 child: const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 12),
+                                  padding: EdgeInsets.symmetric(
+                                    vertical: AppSpacing.sm,
+                                  ),
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
                                       SkeletonBlock(height: 14),
-                                      SizedBox(height: 8),
+                                      SizedBox(height: AppSpacing.xs),
                                       SkeletonBlock(height: 10, width: 80),
                                     ],
                                   ),

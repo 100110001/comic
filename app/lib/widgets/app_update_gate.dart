@@ -1,3 +1,4 @@
+import '../theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -74,7 +75,7 @@ class AppUpdatePage extends ConsumerWidget {
       child: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
               child: Column(
@@ -82,35 +83,35 @@ class AppUpdatePage extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Icon(Icons.system_update, size: 48),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: AppSpacing.lg),
                   Text(
                     state.required ? '需要更新后继续使用' : '发现新版本',
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.sm),
                   Text(
                     '当前版本 v${state.currentVersion} · 最新版本 v${info.latestVersion}',
                   ),
                   if (state.required) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.xs),
                     Text('最低支持版本 v${minimumVersionFor(info)}'),
                     if (reason != null && reason.isNotEmpty) Text(reason),
                   ],
                   if (info.releaseNotes?.isNotEmpty == true) ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.md),
                     Text(info.releaseNotes!),
                   ],
                   if (state.message != null) ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.md),
                     Text(state.message!, semanticsLabel: state.message),
                   ],
                   if (busy) ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.md),
                     Text(state.installing ? '正在下载并准备安装…' : '正在检查更新…'),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.xs),
                     const LinearProgressIndicator(),
                   ],
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppSpacing.lg),
                   Wrap(
                     spacing: 12,
                     runSpacing: 12,

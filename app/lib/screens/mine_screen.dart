@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/comics_providers.dart';
+import '../theme.dart';
 import '../widgets/reading_lists.dart';
 import 'settings_screen.dart';
 
@@ -64,7 +65,7 @@ class _MineScreenState extends ConsumerState<MineScreen>
           controller: _controller,
           isScrollable: true,
           tabAlignment: TabAlignment.start,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
           tabs: const [
             Tab(text: '最近阅读'),
             Tab(text: '收藏'),

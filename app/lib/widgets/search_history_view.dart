@@ -67,7 +67,12 @@ class _SearchHistoryViewState extends ConsumerState<SearchHistoryView> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 12, 16, 12),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.sm,
+          ),
           child: Row(
             children: [
               Expanded(
@@ -103,7 +108,12 @@ class _SearchHistoryViewState extends ConsumerState<SearchHistoryView> {
               ? const StatusView(icon: Icons.search, message: '输入关键字搜索漫画或作者')
               : ListView.builder(
                   itemCount: words.length,
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.sm,
+                    0,
+                    AppSpacing.sm,
+                    AppSpacing.lg,
+                  ),
                   itemBuilder: (context, index) {
                     final word = words[index];
                     return ListTile(

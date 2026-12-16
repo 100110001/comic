@@ -18,9 +18,9 @@ class ComicCard extends StatefulWidget {
 
   /// 与网格共享文字区高度，预留单行标题和单行作者。
   static double textAreaHeight(TextScaler scaler) =>
-      20 +
+      AppSpacing.xxs * 2 +
       (scaler.scale(16) * 1.4).ceilToDouble() +
-      6 +
+      AppSpacing.xxs +
       (scaler.scale(14) * 1.4).ceilToDouble();
 
   @override
@@ -38,15 +38,22 @@ class _ComicCardState extends State<ComicCard> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedScale(
-        scale: _hovered ? 1.02 : 1.0,
+      child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          color: _hovered
+              ? c.text1.withValues(alpha: 0.05)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(kRadiusCard),
+        ),
         child: Card(
           color: Colors.transparent,
           shape: const RoundedRectangleBorder(),
           clipBehavior: Clip.none,
+          margin: EdgeInsets.zero,
           child: InkWell(
+            borderRadius: BorderRadius.circular(kRadiusCard),
             onTap: widget.removingFavorite ? null : widget.onTap,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,7 +126,7 @@ class _ComicCardState extends State<ComicCard> {
                             alignment: Alignment.centerRight,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
+                                horizontal: AppSpacing.xxs,
                                 vertical: 2.5,
                               ),
                               decoration: BoxDecoration(
@@ -149,7 +156,9 @@ class _ComicCardState extends State<ComicCard> {
                     MediaQuery.textScalerOf(context),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.xxs,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -177,7 +186,7 @@ class _ComicCardState extends State<ComicCard> {
                           ),
                         ),
                         const Spacer(),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: AppSpacing.xxs),
                         Text(
                           comic.author ?? '未知作者',
                           maxLines: 1,

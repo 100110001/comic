@@ -74,17 +74,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           constraints: const BoxConstraints(maxWidth: 800),
           child: ListView(
             padding: EdgeInsets.all(
-              MediaQuery.sizeOf(context).width < 480 ? 16 : 28,
+              MediaQuery.sizeOf(context).width < 480
+                  ? AppSpacing.md
+                  : AppSpacing.lg,
             ),
             children: [
               if (!canPop) ...[
                 Text('设置', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   '外观、阅读习惯与服务连接',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: AppSpacing.lg),
               ],
               _settingsGroup('外观与窗口', [
                 _settingRow(
@@ -116,26 +118,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     subtitle: Text(
                       closeToTray ? '关闭窗口后继续运行，便于下次阅读' : '关闭窗口时直接退出应用',
                     ),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.sm,
+                    ),
                   ),
                 ],
               ]),
               _settingsGroup('阅读器', [
                 const Padding(
-                  padding: EdgeInsets.only(top: 16),
+                  padding: EdgeInsets.only(top: AppSpacing.md),
                   child: Text('应用于所有漫画，与阅读器内设置同步'),
                 ),
                 const ReaderSettingsControls(),
               ]),
               _settingsGroup('漫画服务器', [
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
                   child: _buildServerSection(c, serverSession),
                 ),
               ]),
               _settingsGroup('关于', [
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
                   child: _buildAboutSection(c),
                 ),
               ]),
@@ -158,14 +162,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Widget _settingsGroup(String title, List<Widget> children) => Padding(
-    padding: const EdgeInsets.only(bottom: 24),
+    padding: const EdgeInsets.only(bottom: AppSpacing.lg),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(title, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.sm),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           decoration: BoxDecoration(
             color: context.appColors.surface1,
             border: Border.all(color: context.appColors.border),
@@ -185,7 +189,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required String description,
     required Widget control,
   }) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 20),
+    padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
     child: LayoutBuilder(
       builder: (context, constraints) {
         final label = Column(
@@ -197,7 +201,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 context,
               ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: AppSpacing.xxs),
             Text(description, style: Theme.of(context).textTheme.bodySmall),
           ],
         );
@@ -206,14 +210,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           return Row(
             children: [
               Expanded(child: label),
-              const SizedBox(width: 24),
+              const SizedBox(width: AppSpacing.lg),
               control,
             ],
           );
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [label, const SizedBox(height: 14), control],
+          children: [
+            label,
+            const SizedBox(height: AppSpacing.sm),
+            control,
+          ],
         );
       },
     ),
@@ -226,7 +234,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   ) {
     final c = context.appColors;
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(AppSpacing.xxs),
       decoration: BoxDecoration(
         color: c.surface2,
         borderRadius: BorderRadius.circular(kRadiusButton),
@@ -272,12 +280,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xxs),
         Text(
           '当前生效：${session.url}',
           style: TextStyle(color: c.text2, fontSize: 14),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.sm),
         LayoutBuilder(
           builder: (context, constraints) {
             final field = TextField(
@@ -291,8 +299,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             );
             final actions = Wrap(
-              spacing: 10,
-              runSpacing: 10,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
               children: [
                 OutlinedButton.icon(
                   onPressed: _serverTestStatus == _ServerTestStatus.testing
@@ -329,26 +337,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               return Row(
                 children: [
                   Expanded(child: field),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.sm),
                   actions,
                 ],
               );
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [field, const SizedBox(height: 12), actions],
+              children: [
+                field,
+                const SizedBox(height: AppSpacing.sm),
+                actions,
+              ],
             );
           },
         ),
         if (_serverTestMessage != null) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             _serverTestMessage!,
             style: TextStyle(color: testColor, fontSize: 14),
           ),
         ],
         if (_serverSaveMessage != null) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xxs),
           Text(
             _serverSaveMessage!,
             style: TextStyle(color: c.text2, fontSize: 14),
@@ -434,8 +446,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: 'Comic',
             description: '当前版本 v${snap.data ?? '…'}',
             control: Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
               children: [
                 if (supportsAppUpdates)
                   FilledButton.tonal(
@@ -462,7 +474,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Text('发现新版本 v${update.info!.latestVersion}'),
           if (update.info!.releaseNotes?.isNotEmpty == true)
             Text(update.info!.releaseNotes!),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.sm),
           FilledButton.icon(
             onPressed: busy ? null : notifier.install,
             icon: const Icon(Icons.download, size: 18),

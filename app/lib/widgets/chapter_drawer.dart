@@ -45,7 +45,12 @@ class ChapterDirectory extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 16, 16),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -56,7 +61,7 @@ class ChapterDirectory extends StatelessWidget {
                         '目录',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xxs),
                       Text(
                         '共 ${chapters.length} 章',
                         style: Theme.of(context).textTheme.bodySmall,
@@ -78,12 +83,17 @@ class ChapterDirectory extends StatelessWidget {
                     child: Text('暂无章节', style: TextStyle(color: c.text2)),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.sm,
+                      0,
+                      AppSpacing.sm,
+                      AppSpacing.md,
+                    ),
                     itemCount: chapters.length,
                     itemBuilder: (ctx, i) {
                       final selected = i == currentIndex;
                       return Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
+                        padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
                         child: ListTile(
                           selected: selected,
                           selectedTileColor: c.accent.withValues(alpha: 0.10),

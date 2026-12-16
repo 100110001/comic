@@ -1,3 +1,4 @@
+import '../theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -64,7 +65,7 @@ class _ReaderProgressBarState extends State<ReaderProgressBar> {
     return Material(
       color: Colors.transparent,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -92,12 +93,12 @@ class _ReaderProgressBarState extends State<ReaderProgressBar> {
                       hintText: '页码',
                       semanticCounterText: '当前页码',
                       isDense: true,
-                      contentPadding: EdgeInsets.all(10),
+                      contentPadding: EdgeInsets.all(AppSpacing.sm),
                     ),
                     onSubmitted: (_) => _seek(),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.xs),
                 Text(
                   '/ ${widget.totalPages}',
                   style: Theme.of(context).textTheme.bodySmall,
