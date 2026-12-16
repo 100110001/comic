@@ -173,7 +173,8 @@ scope: convention
 - 无输入的接口不添加空 schema；未知附加查询/正文属性保持忽略。静态文件路径和文件
   查询代际参数由既有文件处理中间件处理，不施加全局数字校验。
 - stop、db:init、comics:fix-chapter-order、独立 scan 和 setup:waifu2x 不接受额外命令参数；
-  包括 --dry-run 在内的未知参数在实际操作前失败，不能被静默忽略。sync 与 preview-missing 均不接受参数。
+  包括 --dry-run 在内的未知参数在实际操作前失败，不能被静默忽略。`comics:preview-missing` 不接受参数。
+  `comics:sync` 可选传入一组 `--confirm-missing` 和校验码，详见[导入流程](import-pipeline.spec.md)。
 - organize 拒绝重复 --root 或 --comic，继续拒绝未知参数及互斥目标；重复布尔开关
   仍无额外含义。cache:clear 只接受既有 --optional。CLI 的原默认执行行为不变，未指定
   --dry-run 的操作不会自动成为预览；错误全局配置可能先于用法检查失败。

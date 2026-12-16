@@ -29,7 +29,7 @@
 | seed | random=1时验证十进制安全整数，可负数/零；不允许指数、空白、小数、加号。非random时忽略，不改变旧语义 |
 | progress请求体 | chapterId接受正整数或十进制字符串；pageNumber接受0～65535整数或十进制字符串；expectedRevision可选JSON整数0～4294967295。三个数值字段拒绝JSON指数原文，7.0仍兼容，字符串7.0不接受 |
 | author | 字符串trim后1～100个Unicode码点 |
-| dimensions | 逗号分隔1～11个不重复正安全整数图片ID，必须属于该章节；目前先查询章节，再验证此查询参数 |
+| dimensions | 逗号分隔1～11个不重复正安全整数图片ID，必须属于该章节；先校验格式，格式非法返回 400，再读取章节并检查图片归属 |
 | images/resolve | upscale必需boolean；images为1～11项，每项id正安全JSON整数、version版本字符串、priority可选0～10；ID不重复，显式或默认优先级严格递增 |
 | super-resolution/jobs POST | images为1～11项id/version；保留允许重复ID的历史行为，priority等额外字段被忽略 |
 | version | 大小-修改时间或大小-修改时间-变更时间；时间允许小数，实际读取时还要与原文件版本一致 |

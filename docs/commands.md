@@ -1,64 +1,46 @@
 # 项目命令速查
 
-`backend/` 的 `npm run db:init` 按 DB_NAME 建立并选择目标库，缺省 comic；schema.sql 仅含表结构。
-执行前核对目标；它不会把旧comic库搬迁到新库，也不代表任意历史结构均已兼容。见[数据库演进与兼容](数据库演进与兼容.md)。
-初始化失败时查看固定中文提示和 db.initialize 的白名单错误码，CLI不再打印原始数据库异常；其他维护入口及第三方日志尚未全面核查。
+[返回文档导航](README.md) · [首次运行](../Readme.md#快速开始) · [提交前检查](../Readme.md#检查与部署)
 
-访问与已接入的安全错误同时保存本地文件，位置、轮转及查看命令见[本地日志与排错](本地日志与排错.md)。服务默认使用 backend/logs，维护命令使用对应子目录；不拦截所有终端输出。
-
-后台 `/maintenance` 提供受保护的缺失/整理预览、同步和章节排序修复；默认关闭，配置 MAINTENANCE_TOKEN 后使用。写操作须确认，同步绑定成功缺失预览；实际整理仍只预览。接口、缓存协调与验证见[后台维护使用说明](后台维护使用说明.md)。原CLI仍可用。
-
-独立扫描、章节排序修复及手动 stop 的捕获错误同样只记录固定提示和安全错误码，操作名分别为 maintenance.scan、maintenance.fix-chapter-order、maintenance.stop。正常目录树/进度及系统命令输出仍保留；整理命令和第三方输出尚未全面核查。stop 仍是手动强制结束占用进程的命令，不因日志改动变成安全的进程身份检查。
-
-## Web 管理端
-
-从 `web/` 执行，管理页面使用 React Router，保留历史 URL。
-
-| 命令 | 用途 |
+| 任务 | 直接跳转 |
 | --- | --- |
-| `pnpm install --frozen-lockfile` | 按锁文件安装依赖 |
-| `pnpm dev` | 127.0.0.1:5173 开发服务，端口占用则失败 |
-| `pnpm run lint` | Oxfmt 格式、Oxlint 与 TypeScript 类型检查 |
-| `pnpm run fix` | Oxlint 自动修复后执行 Oxfmt 格式化 |
-| `pnpm run build` | 类型检查并构建到 web/dist |
-| `pnpm preview` | 127.0.0.1:4173 预览已有构建 |
+| 开发与构建 | [后端](#后端终端命令) · [Flutter 阅读器](#flutter-终端命令) · [Web 管理端](#web-管理端) |
+| 维护书库 | [初始化](#初始化数据库) · [缺失预览与同步](#缺失预览与同步) · [同步结果](#同步结果与历史) · [目录整理](#目录整理) · [维护锁](#本地维护互斥) |
+| 排查服务 | [启动与端口](#启动与端口) · [健康检查](#存活与数据库就绪) · [停机](#正常停机与平台边界) · [异常退出](#进程级异常退出) · [请求与日志](#请求耗时与错误日志) · [参数校验](#参数校验与错误输入) |
+| 协作与升级 | [Claude Code](#claude-code-聊天命令) · [版本检查](#改完代码后检查版本) · [手动发版](#powershell-手动发版) · [阅读进度升级](#阅读进度版本接口与升级) |
 
-两种服务均不自动换端口或结束占用者；preview 不作为生产部署且没有业务代理。
-开发代理默认指向8888，可通过本机 `ADMIN_PROXY_TARGET` 调整。后端独立运行，管理端按需[单独部署](../web/README.md)。验收记录见
-[后台 Web 迁移路线](后台Web迁移路线.md)。
+## 后端终端命令
 
-## Claude Code 聊天命令
+以下命令均从 `backend/` 执行。CI 使用 Node.js **24.11.1** 和 pnpm **10.24.0**，
+通过 `pnpm install --frozen-lockfile` 恢复依赖，分别运行 `pnpm run lint` 与 `pnpm run test` 完成后端门禁。
 
-在本仓库中启动 Claude Code，然后在聊天输入框输入以下命令；不要在 PowerShell
-中直接输入斜杠命令。
+下表按 `package.json` 的 `scripts` 顺序列出，每个入口只出现一次。
 
-| 命令 | 用途 | 定义位置 |
-| --- | --- | --- |
-| `/br-define <需求>` | 定义问题、范围与预期结果 | `.claude/skills/br-define/SKILL.md` |
-| `/br-plan <需求或定义路径>` | 制定实施计划及规范影响 | `.claude/skills/br-plan/SKILL.md` |
-| `/br-work <计划路径>` | 按计划实施变更并创建 PR | `.claude/skills/br-work/SKILL.md` |
-| `/br-reaper <变更目录>` | 将已完成变更收割到规范并清理过程文档 | `.claude/skills/br-reaper/SKILL.md` |
-| `/release <X.Y.Z> <更新说明>` | 同步发布文件、创建发版 PR，等待用户合并 | `.claude/commands/release.md` |
-| `/release publish <X.Y.Z>` | 确认发版 PR 已合并后推送标签，触发 CI 发布 | 同上 |
+| 命令 | 用途及实际影响 |
+| --- | --- |
+| `npm run dev` | 启动 nodemon 热重载开发服务，不自动清理端口；监听失败时服务子进程非零退出 |
+| `npm run stop` | 手动强制终止 Windows 配置端口上的监听进程，不核实进程身份；其他平台提示跳过 |
+| `npm run build` | 编译 TypeScript 到 `dist/` |
+| `npm run start` | 运行已编译的 `dist/server.js`，需先构建 |
+| `npm run lint` | 检查格式、ESLint、TypeScript 类型及 API 契约生成文件是否最新；不生成 dist、不运行测试、不操作漫画数据 |
+| `npm run fix` | 先自动修复 lint，再格式化 src 下的 TypeScript 文件；lint 仍有错误或警告时返回失败并停止后续格式化 |
+| `npm run test` | 先构建生成 dist，再运行测试；使用临时目录中的测试文件，可启动本机临时 HTTP 服务，不扫描真实漫画库或连接业务数据库；CI 门禁 |
+| `npm run setup` | 初始化数据库、扫描并增量导入漫画、可选清理项目 Redis 缓存；保留已有 ID |
+| `npm run setup:waifu2x` | 重新下载与更新 Windows 超分引擎，日常启动不需要执行 |
+| `npm run db:init` | 初始化数据库并补齐既有表约束；需要 MySQL |
+| `npm run comics:sync` | 扫描漫画目录、增量导入本次结果、可选清缓存；用于已有数据库的日常更新 |
+| `npm run comics:preview-missing` | 只读扫描与查询，列出待新增软删除候选；不导入、不写文件、不清缓存 |
+| `npm run comics:organize` | 先展开 original，再将无子目录漫画的根图片归入第1話；不更新数据库 |
+| `npm run comics:fix-chapter-order` | 不重扫磁盘，修复数据库章节排序和封面，再可选清缓存 |
+| `npm run cache:clear` | 清理本项目 Redis 缓存；Redis 不可用时失败；加 `-- --optional` 可在不可用时跳过 |
+| `npm run types:web` | 校验路由与响应类型，生成并格式化 `web/types.ts`，更新 `docs/API接口清单.md` |
+| `npm run types:web:check` | 只校验契约和上述两个文件，文件缺失或过期时失败；已包含在 lint 中 |
 
-四个 `br-*` 技能和 `.claude/spec-conventions.md` 从上游同步，不原地修改。
-执行时以 `AGENTS.md` 的仓库偏好为准：后续直接在主分支 `master` 做本地提交，
-保留每个小步骤的提交历史，不自动推送或创建 PR。发布命令中的远程操作仍需明确授权。
-
-例如准备下一版本（版本号按实际情况替换）：
-
-```text
-/release 1.2.3 优化阅读体验，修复搜索问题
-```
-
-合并该命令创建的 PR 后，再运行：
-
-```text
-/release publish 1.2.3
-```
-
-单独输入 `/release` 会先询问版本号。新增命令若未显示，重新打开本项目的
-Claude Code 会话后再输入 `/` 查看命令列表。
+代码检查使用 `npm run lint`，类型检查通过 tsc --noEmit 完成，任一步失败即停止。
+测试独立使用 `npm run test`；不需要 MySQL、Redis 或真实漫画目录，日志中的漫画
+整理操作针对临时测试文件。fix 会修改源码，不能自动修复的问题需按输出手动修正；
+修复后仍须分别运行 lint 和 test。
+`.gitattributes` 将 TypeScript 文件的检出换行固定为 LF，与 Prettier 保持一致。
 
 ## Flutter 终端命令
 
@@ -107,50 +89,36 @@ Pop-Location
 
 任一校验返回非零退出码时应先修复问题，再提交。
 
-## 后端终端命令
+## Web 管理端
 
-以下命令均从 `backend/` 执行。CI 使用 Node.js **24.11.1** 和 pnpm **10.24.0**，
-通过 `pnpm install --frozen-lockfile` 恢复依赖，分别运行 `pnpm run lint` 与 `pnpm run test` 完成后端门禁。
+从 `web/` 执行，管理页面使用 React Router，保留历史 URL。
 
-首次开发执行 `pnpm install` 安装依赖。下表按 `package.json` 的 `scripts` 顺序列出，每个入口只出现一次。
-
-| 命令 | 用途及实际影响 |
+| 命令 | 用途 |
 | --- | --- |
-| `npm run dev` | 启动 nodemon 热重载开发服务，不自动清理端口；监听失败时服务子进程非零退出 |
-| `npm run stop` | 手动强制终止 Windows 配置端口上的监听进程，不核实进程身份；其他平台提示跳过 |
-| `npm run build` | 编译 TypeScript 到 `dist/` |
-| `npm run start` | 运行已编译的 `dist/server.js`，需先构建 |
-| `npm run lint` | 检查格式、ESLint、TypeScript 类型及 API 契约生成文件是否最新；不生成 dist、不运行测试、不操作漫画数据 |
-| `npm run fix` | 先自动修复 lint，再格式化 src 下的 TypeScript 文件；lint 仍有错误或警告时返回失败并停止后续格式化 |
-| `npm run test` | 先构建生成 dist，再运行测试；使用临时目录中的测试文件，可启动本机临时 HTTP 服务，不扫描真实漫画库或连接业务数据库；CI 门禁 |
-| `npm run setup` | 初始化数据库、扫描并增量导入漫画、可选清理项目 Redis 缓存；保留已有 ID |
-| `npm run setup:waifu2x` | 重新下载与更新 Windows 超分引擎，日常启动不需要执行 |
-| `npm run db:init` | 初始化数据库并补齐既有表约束；需要 MySQL |
-| `npm run comics:sync` | 扫描漫画目录、增量导入本次结果、可选清缓存；用于已有数据库的日常更新 |
-| `npm run comics:preview-missing` | 只读扫描与查询，列出待新增软删除候选；不导入、不写文件、不清缓存 |
-| `npm run comics:organize` | 先展开 original，再将无子目录漫画的根图片归入第1話；不更新数据库 |
-| `npm run comics:fix-chapter-order` | 不重扫磁盘，修复数据库章节排序和封面，再可选清缓存 |
-| `npm run cache:clear` | 清理本项目 Redis 缓存；Redis 不可用时失败；加 `-- --optional` 可在不可用时跳过 |
-| `npm run types:web` | 校验路由与响应类型，生成并格式化 `web/types.ts`，更新 `docs/API接口清单.md` |
-| `npm run types:web:check` | 只校验契约和上述两个文件，文件缺失或过期时失败；已包含在 lint 中 |
+| `pnpm install --frozen-lockfile` | 按锁文件安装依赖 |
+| `pnpm dev` | 127.0.0.1:5173 开发服务，端口占用则失败 |
+| `pnpm run lint` | Oxfmt 格式、Oxlint 与 TypeScript 类型检查 |
+| `pnpm run fix` | Oxlint 自动修复后执行 Oxfmt 格式化 |
+| `pnpm run build` | 类型检查并构建到 web/dist |
+| `pnpm preview` | 127.0.0.1:4173 预览已有构建 |
 
-`comics:organize` 的参数示例（同一个命令，不是额外入口）：
+两种服务均不自动换端口或结束占用者；preview 不作为生产部署且没有业务代理。
+开发代理默认指向8888，可通过本机 `ADMIN_PROXY_TARGET` 调整。后端独立运行，管理端按需[单独部署](../web/README.md)。验证步骤见[管理端验证边界](../web/README.md#验证边界)。
 
-```powershell
-# 预览配置的漫画库，不修改文件
-npm run comics:organize -- --dry-run
+后台 `/maintenance` 提供受保护的缺失/整理预览、同步和章节排序修复；默认关闭，配置 MAINTENANCE_TOKEN 后使用。写操作须确认，同步绑定成功缺失预览；实际整理仍只预览。接口、缓存协调与验证见[后台维护使用说明](后台维护使用说明.md)。原CLI仍可用。
 
-# 预览单个漫画
-npm run comics:organize -- --comic "<漫画目录>" --dry-run
+## 书库维护
 
-# 预览指定漫画库；--root 与 --comic 互斥
-npm run comics:organize -- --root "<漫画库>" --dry-run
-```
-
-去掉 `--dry-run` 即实际执行整理。
-
-维护命令按 `db:*`、`comics:*`、`cache:*` 分组，各入口直接执行对应脚本，不保留旧名称别名。
+以下命令均从 `backend/` 执行。维护命令按 `db:*`、`comics:*`、`cache:*` 分组，各入口直接执行对应脚本，不保留旧名称别名。
 `setup` 组合 `db:init` 与 `comics:sync`；同步内部依次扫描、导入和可选清缓存，必需阶段失败即停止。
+
+### 初始化数据库
+
+`backend/` 的 `npm run db:init` 按 DB_NAME 建立并选择目标库，缺省 comic；schema.sql 仅含表结构。
+执行前核对目标；它不会把旧comic库搬迁到新库，也不代表任意历史结构均已兼容。见[数据库演进与兼容](数据库演进与兼容.md)。
+初始化失败时查看固定中文提示和 db.initialize 的白名单错误码，CLI不再打印原始数据库异常；各维护命令的日志位置见[本地日志与排错](本地日志与排错.md)。
+
+### 缺失预览与同步
 
 在 backend 目录运行 `npm run comics:preview-missing` 可先审查当前缺失候选。命令不接受参数，
 输出 `comic_missing_preview` JSON：`sourceRoot` 为配置入口绝对路径，`scannedComics` 为扫描数量，
@@ -176,15 +144,7 @@ npm run comics:sync -- --confirm-missing <预览中的confirmation值>
 写前失败不写业务数据；最终失败保留已提交内容批次，不执行软删除与恢复事务。数量保护优先，码正确也不能绕过 10 本/20%。
 不带参数的同步保持原保护，`setup` 不会自动使用此参数。校验码可重复使用、没有过期时间，不是授权令牌；不冻结新增内容、恢复列表或图片，也不证明扫描完整或实际服务器身份。
 
-`comics:sync` 现在先取得导入锁再扫描；同一 MySQL 服务已有协作导入、初始化或排序修复时，新的同步立即报错退出 1，
-不扫描、不写库、不清缓存，也不结束原任务。同一服务的不同数据库也保守串行化；等待原任务结束后重新运行即可。
-获取锁失败不会无锁继续。锁随写连接关闭释放，关闭超时会断开本地连接；网络故障时服务端可能稍后才感知断连。
-`db:init` 同样先获锁再读取建表文件、执行 DDL，竞争时失败；已成功执行的 DDL 不会整体回滚，可按原幂等流程重试。
-`setup` 的初始化和同步阶段分别持锁，中间会释放并重新获取，不是整体事务。
-`comics:fix-chapter-order` 也在读取业务表前取得同一把锁；竞争失败不查询、更新或清缓存，等待原任务结束后再运行。
-修复使用同一条持锁连接执行所有 Knex 查询，失败前已成功更新保留，不承诺整体回滚。
-目录整理和独立扫描尚未接入这把锁，不要与初始化、同步或排序修复并行运行。
-独立扫描或连接不同 MySQL 服务的同步仍可能写同一个 `data/scan.json`。完整边界见[导入并发调查](导入并发调查.md)。
+### 同步结果与历史
 
 `comics:sync` 结束时会尝试输出一条 `event: "comic_sync_result"` 的 JSON 摘要。
 成功写 stdout，失败写 stderr 并退出 1；摘要前换行，避免接在进度条末尾。
@@ -214,13 +174,51 @@ npm run comics:sync -- --confirm-missing <预览中的confirmation值>
 data 或历史目录本身是链接时拒绝保存。并发或清理失败可暂时超额，20 条不是整个目录的绝对磁盘上限，也不是断电保存保证。
 现有扫描树、路径与进度日志仍保留，摘要安全化不等于全部终端输出脱敏。
 同步使用本次扫描结果，`data/scan.json` 仅保留供检查，不作为下一次同步的输入。
-目录整理遇到同名目标不覆盖，保留冲突项和未清空的 original，报告非零退出状态；
-单个漫画出错后继续处理其余漫画，已完成的移动不回滚。含直接符号链接的漫画跳过并报错，
-不跟随库内的链接目录；已有子目录或第1話同名目标时不归章。
+
+### 目录整理
 
 目录整理命令直接移动磁盘文件；执行前确认 `backend/.env` 中的漫画目录及数据备份，
 整理后运行 `npm run comics:sync` 同步数据库。导入不删除旧章节或旧图片索引，
 已导入的漫画改路径后仍可能需要人工核对旧索引。
+
+`comics:organize` 的参数示例（同一个命令，不是额外入口）：
+
+```powershell
+# 预览配置的漫画库，不修改文件
+npm run comics:organize -- --dry-run
+
+# 预览单个漫画
+npm run comics:organize -- --comic "<漫画目录>" --dry-run
+
+# 预览指定漫画库；--root 与 --comic 互斥
+npm run comics:organize -- --root "<漫画库>" --dry-run
+```
+
+去掉 `--dry-run` 即实际执行整理。
+
+目录整理遇到同名目标不覆盖，保留冲突项和未清空的 original，报告非零退出状态；
+单个漫画出错后继续处理其余漫画，已完成的移动不回滚。含直接符号链接的漫画跳过并报错，
+不跟随库内的链接目录；已有子目录或第1話同名目标时不归章。
+
+## 本地维护互斥
+
+数据库维护、独立扫描和目录整理默认共用 `backend/data/maintenance.lock`。所有协作入口须使用同一锁目录，可通过 `COMIC_MAINTENANCE_LOCK_DIR` 指定。锁被占用时命令会退出。若强制退出后锁文件残留，先停止全部维护任务和后端，核对锁内 PID 并确认进程已退出，再手动移除对应文件。请勿仅凭文件时间判断锁已失效。
+
+### MySQL 服务级锁
+
+数据库维护取得本地锁后，还会申请 MySQL 服务级锁。独立扫描和目录整理只使用本地锁。详见[导入并发调查](导入并发调查.md)。
+
+`comics:sync` 现在先取得导入锁再扫描；同一 MySQL 服务已有协作导入、初始化或排序修复时，新的同步立即报错退出 1，
+不扫描、不写库、不清缓存，也不结束原任务。同一服务的不同数据库也保守串行化；等待原任务结束后重新运行即可。
+获取锁失败不会无锁继续。锁随写连接关闭释放，关闭超时会断开本地连接；网络故障时服务端可能稍后才感知断连。
+`db:init` 同样先获锁再读取建表文件、执行 DDL，竞争时失败；已成功执行的 DDL 不会整体回滚，可按原幂等流程重试。
+`setup` 的初始化和同步阶段分别持锁，中间会释放并重新获取，不是整体事务。
+`comics:fix-chapter-order` 也在读取业务表前取得同一把锁；竞争失败不查询、更新或清缓存，等待原任务结束后再运行。
+修复使用同一条持锁连接执行所有 Knex 查询，失败前已成功更新保留，不承诺整体回滚。
+
+## 后端服务与排错
+
+### 启动与端口
 
 启动不隐式执行 stop，不自动结束占用进程或切换端口。只有实际监听成功后才打印
 启动成功；端口占用会报告端口和 EADDRINUSE，请确认占用者后手动停止旧服务，
@@ -318,11 +316,102 @@ Redis故障可降级，不单独使ready失败；ready也不检查表结构、�
 日志失败、释放抛错和已捕获错误的正常对照；没有连接真实数据库或启动GPU引擎。
 区分正常排空与致命同步退出的依据见 [Node 未捕获异常说明](https://nodejs.org/download/release/v24.11.0/docs/api/process.html#warning-using-uncaughtexception-correctly)。
 
-代码检查使用 `npm run lint`，类型检查通过 tsc --noEmit 完成，任一步失败即停止。
-测试独立使用 `npm run test`；不需要 MySQL、Redis 或真实漫画目录，日志中的漫画
-整理操作针对临时测试文件。fix 会修改源码，不能自动修复的问题需按输出手动修正；
-修复后仍须分别运行 lint 和 test。
-`.gitattributes` 将 TypeScript 文件的检出换行固定为 LF，与 Prettier 保持一致。
+## 参数校验与错误输入
+
+完整入口清单见[后端参数校验](后端参数校验.md)。HTTP、环境数值和维护参数已集中梳理。
+
+- 环境整数仅在未设置时使用默认值；显式空串、空白、科学计数法或尾缀不再静默回退。
+  WAIFU2X_ENABLED 仅 0/1；TIMEOUT_MS 上限 2147483647，CACHE_MB 上限 8589934591，
+  IMAGE_MAX_CONCURRENT_READS 为正安全整数。错误只说明字段及规则，不回显配置原值。
+- stop、db:init、独立 scan、comics:fix-chapter-order、setup:waifu2x
+  不接受额外参数；不能给它们传 --dry-run 来模拟预览，现会在实际操作前失败。
+- comics:sync 只接受可选的 --confirm-missing 与一个 64 位小写十六进制校验码，不接受 --dry-run。
+  organize 继续支持 --dry-run，但 --root/--comic 各自不可重复，也不可混用。
+- 默认执行行为不变：未指定预览的维护操作仍是真实操作。本轮只用隔离替身验证，
+  不表示已对真实漫画库执行过整理、初始化、导入、清理或修复。
+
+## 请求耗时与错误日志
+
+访问日志不记录查询串。访问日志与已接入的错误日志同时写入本地文件，位置、轮转及查看命令见[本地日志与排错](本地日志与排错.md)。服务默认使用 backend/logs，维护命令使用对应子目录；不拦截所有终端输出。
+
+排查单次请求时，可从响应头 `X-Request-Id` 取得服务端关联 ID，在访问日志或
+`/requests` 搜索相同 ID；浏览器跨源请求也可读取该头。缓存命中仍有独立 ID。
+请求页只保留最近500条且排除部分轮询/健康检查，因此找不到记录不代表请求未到达。
+
+通过 `npm run dev` 或构建后 `npm run start` 启动时，服务入口自动初始化 OpenTelemetry
+mysql2 观测，无需另启 Collector。安装新依赖后重启自己的后端实例，访问 `/requests`
+查看原耗时格中的“数据库调用”：次数、累计耗时、失败与未完成数。字段缺失或初始化
+不可用显示“未采集”；仅缓存命中等没有观测到调用的请求可显示零。
+该耗时是驱动跨度，含事务控制，可能与“取连接”重叠，不可相加减计算剩余耗时。
+HTTP 超时后底层调用可能继续，明细保留结束时快照；失败数不等同于接口失败数。
+只保留本地数字统计，不输出原始 SQL、跨度或错误消息，未配置外部遥测导出。
+范围与验证边界见[查询性能调查](查询性能调查.md)。
+
+请求页的“接口耗时汇总”可按路由模板查看次数、平均、P95及最大耗时，例如不同漫画ID
+合并为 `GET /api/comics/:id`。默认普通接口，可切换“全部请求”查看现有采集范围；
+汇总随类别变化，下方明细搜索/状态/缓存筛选不影响它。数据仅来自全局最近500条已结束
+请求，失败与中断也参与统计；P95取排序后第ceil(0.95×样本数)项，小样本慎作结论。
+健康检查、后台快照和部分GET轮询仍排除，未结束请求尚无样本；这不是所有接口的长期历史。
+HTTP总耗时使用现有请求观测，OpenTelemetry继续负责数据库调用，两者不能混称SQL耗时。
+预检带响应头并进入终端及文件访问日志，但不进入面板业务明细；停机入口直接返回的503没有此保证。
+
+已捕获业务失败会输出一行 `backend_failure` JSON，可按 `requestId` 与访问日志关联。
+`operation` 表示失败操作，`code` 只保留已知网络/数据库/文件错误码，未识别为 UNKNOWN；
+不会打印原 SQL、异常堆栈或配置。共享后台任务的 requestId 为 null，超分任务可按 taskKey
+定位。CLI、第三方库和未被 Controller 捕获的异常尚未全部纳入该保证，不能据此认为全部
+日志都已脱敏。日志输出失败不会覆盖业务响应。
+
+进入 Express 错误链的剩余请求失败现有统一兜底：未发头时返回固定错误JSON，
+有效框架状态保持、未知错误500；5xx或已发头失败可按 `operation=http.unhandled`
+及请求ID查找安全日志。已开始传输的失败会断开连接，不追加第二段JSON。
+这不处理脱离请求链的后台异常；进程级致命异常仍按原策略退出，普通未匹配404保持原行为。
+
+独立扫描、章节排序修复及手动 stop 的捕获错误同样只记录固定提示和安全错误码，操作名分别为 maintenance.scan、maintenance.fix-chapter-order、maintenance.stop。正常目录树/进度及系统命令输出仍保留；正常操作输出仍可能包含文件路径。stop 仍是手动强制结束占用进程的命令，不因日志改动变成安全的进程身份检查。
+
+## 阅读进度版本接口与升级
+
+后端提供 `GET /api/comics/:id/progress`，成功 data 为 `{ comicId, revision }`，无进度为版本 0；响应不缓存。
+现有 PUT 正文可增加 `expectedRevision`（JSON 整数 0—4294967295）：版本一致才保存并返回新 revision，过期409。
+例如先读到版本 2，提交 `{ "chapterId": 10, "pageNumber": 3, "expectedRevision": 2 }`，成功后版本为 3。
+同页成功提交也递增版本；重复旧版本可能409，不保证重试返回成功。不能在冲突后无条件刷新版本重放旧位置。
+旧客户端不带字段仍兼容，仍可能乱序覆盖；新 Flutter 上传会先读版本并携 expectedRevision，严格核对成功确认。冲突或超时保留本机断点，等待下次补传。
+
+使用新后端前需备份、停止旧后端并对实际业务库补充 reading_progress.revision。
+现有 `npm run db:init` 按 DB_NAME（缺省comic）幂等补列且不清空数据；执行前核对实际目标，它不会搬迁旧comic库的数据，也不能自动修正任意旧表结构。
+只升级结构时不要运行 setup（它还会同步漫画库）。本轮没有执行真实库迁移。
+之后再启动新后端，再发布带版本条件的客户端（建议 patch）。新客户端连接旧后端时本机续读可用，但无法成功同步，不会降级无条件写入；旧后端混跑或回退不维护 revision，不能保持条件写入保护。回退保留列，不自动删列或恢复数据。
+
+## Claude Code 聊天命令
+
+在本仓库中启动 Claude Code，然后在聊天输入框输入以下命令；不要在 PowerShell
+中直接输入斜杠命令。
+
+| 命令 | 用途 | 定义位置 |
+| --- | --- | --- |
+| `/br-define <需求>` | 定义问题、范围与预期结果 | `.claude/skills/br-define/SKILL.md` |
+| `/br-plan <需求或定义路径>` | 制定实施计划及规范影响 | `.claude/skills/br-plan/SKILL.md` |
+| `/br-work <计划路径>` | 按计划实施变更并创建 PR | `.claude/skills/br-work/SKILL.md` |
+| `/br-reaper <变更目录>` | 将已完成变更收割到规范并清理过程文档 | `.claude/skills/br-reaper/SKILL.md` |
+| `/release <X.Y.Z> <更新说明>` | 同步发布文件、创建发版 PR，等待用户合并 | `.claude/commands/release.md` |
+| `/release publish <X.Y.Z>` | 确认发版 PR 已合并后推送标签，触发 CI 发布 | 同上 |
+
+四个 `br-*` 技能和 `.claude/spec-conventions.md` 从上游同步，不原地修改。
+按照[仓库工作约定](../AGENTS.md)，每项任务从最新的 `origin/master` 创建独立的 `codex/<任务名>` 分支。每步验证后提交，推送任务分支并创建以 `master` 为目标的 PR，由用户审核合并。禁止直接向 `master` 提交或推送。部署和发布需另行授权。
+
+例如准备下一版本（版本号按实际情况替换）：
+
+```text
+/release 1.2.3 优化阅读体验，修复搜索问题
+```
+
+合并该命令创建的 PR 后，再运行：
+
+```text
+/release publish 1.2.3
+```
+
+单独输入 `/release` 会先询问版本号。新增命令若未显示，重新打开本项目的
+Claude Code 会话后再输入 `/` 查看命令列表。
 
 ## 改完代码后检查版本
 
@@ -398,69 +487,3 @@ gh workflow run release.yml --ref master -f tag=v1.2.2
 - 解压 `comic-backend.zip`，准备 Node.js 24.11.1、pnpm 10.24.0、环境变量、数据库及书库挂载。在解压目录执行 `pnpm install --prod --frozen-lockfile` 后运行 `npm start`。此包只带编译产物和运行所需文件，配置及超分工具需单独准备。数据库初始化使用 `node dist/db/init.js`，初始化前请备份。
 - 解压 `comic-web.zip` 到站点根目录，配置前端路由回退及 `/api`、`/static` 转发。入口与资源就绪后再公开 `version.json`。
 - 后端默认使用内置版本。如需外部启动检查，将已核验的统一 `update.json` 保存到部署目录，并将 `COMIC_BACKEND_VERSION_FILE` 指向该文件。
-
-## 参数校验与错误输入
-
-完整入口清单见[后端参数校验](后端参数校验.md)。HTTP、环境数值和维护参数已集中梳理。
-
-排查单次请求时，可从响应头 `X-Request-Id` 取得服务端关联 ID，在访问日志或
-`/requests` 搜索相同 ID；浏览器跨源请求也可读取该头。缓存命中仍有独立 ID。
-请求页只保留最近500条且排除部分轮询/健康检查，因此找不到记录不代表请求未到达。
-
-通过 `npm run dev` 或构建后 `npm run start` 启动时，服务入口自动初始化 OpenTelemetry
-mysql2 观测，无需另启 Collector。安装新依赖后重启自己的后端实例，访问 `/requests`
-查看原耗时格中的“数据库调用”：次数、累计耗时、失败与未完成数。字段缺失或初始化
-不可用显示“未采集”；仅缓存命中等没有观测到调用的请求可显示零。
-该耗时是驱动跨度，含事务控制，可能与“取连接”重叠，不可相加减计算剩余耗时。
-HTTP 超时后底层调用可能继续，明细保留结束时快照；失败数不等同于接口失败数。
-只保留本地数字统计，不输出原始 SQL、跨度或错误消息，未配置外部遥测导出。
-范围与验证边界见[查询性能调查](查询性能调查.md)。
-
-请求页的“接口耗时汇总”可按路由模板查看次数、平均、P95及最大耗时，例如不同漫画ID
-合并为 `GET /api/comics/:id`。默认普通接口，可切换“全部请求”查看现有采集范围；
-汇总随类别变化，下方明细搜索/状态/缓存筛选不影响它。数据仅来自全局最近500条已结束
-请求，失败与中断也参与统计；P95取排序后第ceil(0.95×样本数)项，小样本慎作结论。
-健康检查、后台快照和部分GET轮询仍排除，未结束请求尚无样本；这不是所有接口的长期历史。
-HTTP总耗时使用现有请求观测，OpenTelemetry继续负责数据库调用，两者不能混称SQL耗时。
-预检带响应头并进入终端及文件访问日志，但不进入面板业务明细；停机入口直接返回的503没有此保证。
-本步访问日志不记录查询串，业务异常日志的关联和脱敏仍需另行处理。
-
-- 环境整数仅在未设置时使用默认值；显式空串、空白、科学计数法或尾缀不再静默回退。
-  WAIFU2X_ENABLED 仅 0/1；TIMEOUT_MS 上限 2147483647，CACHE_MB 上限 8589934591，
-  IMAGE_MAX_CONCURRENT_READS 为正安全整数。错误只说明字段及规则，不回显配置原值。
-- stop、db:init、独立 scan、comics:fix-chapter-order、setup:waifu2x
-  不接受额外参数；不能给它们传 --dry-run 来模拟预览，现会在实际操作前失败。
-- comics:sync 只接受可选的 --confirm-missing 与一个 64 位小写十六进制校验码，不接受 --dry-run。
-  organize 继续支持 --dry-run，但 --root/--comic 各自不可重复，也不可混用。
-- 默认执行行为不变：未指定预览的维护操作仍是真实操作。本轮只用隔离替身验证，
-  不表示已对真实漫画库执行过整理、初始化、导入、清理或修复。
-
-
-已捕获业务失败会输出一行 `backend_failure` JSON，可按 `requestId` 与访问日志关联。
-`operation` 表示失败操作，`code` 只保留已知网络/数据库/文件错误码，未识别为 UNKNOWN；
-不会打印原 SQL、异常堆栈或配置。共享后台任务的 requestId 为 null，超分任务可按 taskKey
-定位。CLI、第三方库和未被 Controller 捕获的异常尚未全部纳入该保证，不能据此认为全部
-日志都已脱敏。日志输出失败不会覆盖业务响应。
-
-
-进入 Express 错误链的剩余请求失败现有统一兜底：未发头时返回固定错误JSON，
-有效框架状态保持、未知错误500；5xx或已发头失败可按 `operation=http.unhandled`
-及请求ID查找安全日志。已开始传输的失败会断开连接，不追加第二段JSON。
-这不处理脱离请求链的后台异常；进程级致命异常仍按原策略退出，普通未匹配404保持原行为。
-
-### 阅读进度版本接口与升级
-
-后端提供 `GET /api/comics/:id/progress`，成功 data 为 `{ comicId, revision }`，无进度为版本 0；响应不缓存。
-现有 PUT 正文可增加 `expectedRevision`（JSON 整数 0—4294967295）：版本一致才保存并返回新 revision，过期409。
-例如先读到版本 2，提交 `{ "chapterId": 10, "pageNumber": 3, "expectedRevision": 2 }`，成功后版本为 3。
-同页成功提交也递增版本；重复旧版本可能409，不保证重试返回成功。不能在冲突后无条件刷新版本重放旧位置。
-旧客户端不带字段仍兼容，仍可能乱序覆盖；新 Flutter 上传会先读版本并携 expectedRevision，严格核对成功确认。冲突或超时保留本机断点，等待下次补传。
-
-使用新后端前需备份、停止旧后端并对实际业务库补充 reading_progress.revision。
-现有 `npm run db:init` 按 DB_NAME（缺省comic）幂等补列且不清空数据；执行前核对实际目标，它不会搬迁旧comic库的数据，也不能自动修正任意旧表结构。
-只升级结构时不要运行 setup（它还会同步漫画库）。本轮没有执行真实库迁移。
-之后再启动新后端，再发布带版本条件的客户端（建议 patch）。新客户端连接旧后端时本机续读可用，但无法成功同步，不会降级无条件写入；旧后端混跑或回退不维护 revision，不能保持条件写入保护。回退保留列，不自动删列或恢复数据。
-
-## 本地维护互斥
-
-数据库维护、独立scan与comics:organize默认共用backend/data/maintenance.lock。占用时明确失败，不自动杀进程或抢锁。COMIC_MAINTENANCE_LOCK_DIR可为隔离测试指定目录，协作入口必须使用同一目录。强杀残留时先停止该项目全部维护任务和后端，核对锁中PID及进程确已退出，再人工移除准确锁文件；不要按年龄自动删除。详见[导入并发调查](导入并发调查.md)。
