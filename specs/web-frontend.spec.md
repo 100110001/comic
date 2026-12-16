@@ -8,8 +8,8 @@ scope: feature
 ## 职责与边界
 
 - `web/` 是独立 React、TypeScript、React Router、Vite 工程，使用 Tailwind CSS 与官方 shadcn/ui 本地组件源码；依赖由独立 pnpm 锁文件管理。Flutter 与业务后端保持各自目录和 API 合同。
-- `/`、`/requests.html`、`/super-resolution-monitor.html`、`/api-debug.html` 分别提供总览、请求缓存、超分监视和 API 调试。完整交互与统计语义见 `backend-pages.spec.md`、`backend-observability.spec.md` 和 `super-resolution.spec.md`。
-- `routes.tsx` 集中定义页面与导航元信息；新增 `/maintenance.html` 的任务预览交互遵循maintenance-tasks.spec.md。公共布局使用 NavLink 和 Outlet，页面使用 Link 进行内部跳转。历史 URL、query、前进后退和直接刷新可用。页面路径或定位查询变化时重建页面状态，卸载会取消在途读取；未知前端路径显示不存在，不伪装为总览。
+- `/`、`/requests`、`/super-resolution-monitor`、`/api-debug` 分别提供总览、请求缓存、超分监视和 API 调试。完整交互与统计语义见 `backend-pages.spec.md`、`backend-observability.spec.md` 和 `super-resolution.spec.md`。
+- `routes.tsx` 集中定义页面与导航元信息；新增 `/maintenance` 的任务预览交互遵循maintenance-tasks.spec.md。公共布局使用 NavLink 和 Outlet，页面使用 Link 进行内部跳转。Web 端四个旧 `.html` 路径以替换历史记录的方式跳转至无后缀路径，保留查询参数和片段，支持前进后退和刷新。页面路径或定位查询变化时重建页面状态，卸载会取消在途读取；未知前端路径显示不存在，不伪装为总览。
 - 页面位于 `pages/`；类型、接口目录、格式化和轮询在 `lib/`；公共展示及图片预览在 `components/`。不把业务访问、DOM 拼装和页面导航混入官方 UI 组件。
 
 ## 读取与交互生命周期
@@ -32,12 +32,11 @@ scope: feature
 ## 开发、检查与部署
 
 - 命令从 `web/` 执行。开发绑定127.0.0.1:5173，preview绑定127.0.0.1:4173；端口占用时失败，不自动换端口或清理占用者。
-- 开发代理只转发 `/api` 和 `/static`，默认127.0.0.1:8888；本机 ADMIN_PROXY_TARGET 可覆盖目标，配置只在 Vite 服务端使用，不注入浏览器。preview无业务代理，开发/预览均非生产服务。
+- 开发代理按完整路径段转发 `/api` 和 `/static`，保留 Host 以满足维护接口同源检查，调试页面不走代理，默认127.0.0.1:8888；本机 ADMIN_PROXY_TARGET 可覆盖目标，配置只在 Vite 服务端使用，不注入浏览器。preview无业务代理，开发/预览均非生产服务。
 - lint依次执行Oxfmt格式检查、Oxlint（含TypeScript、React Hooks、可访问性）和tsc类型检查；警告使检查失败。fix先自动修复再格式化；build先类型检查再输出dist，不发布源码映射。本机配置、依赖和产物不提交。
 - CI独立web-check执行冻结安装、lint、build，并验证入口资源存在且无源码映射；不改变既有Flutter/后端范围实验。
-- 从backend执行build:admin先构建Web再编译后端；后端build/test仍可独立执行。部署保留backend与web同级关系，同时交付web/dist，不需要客户端发版或数据迁移，最低支持版本不变。
-- 后端按模块目录定位web/dist，白名单内的管理页面入口返回index.html且no-store。只有/assets挂载构建资源，禁止目录索引、隐藏文件及目录跳转，内容哈希资源可长期缓存。
-- 不设置生产通用SPA回退：未知API、static原图、超分文件及不存在的assets仍返回相应错误，源码、配置和仓库目录不公开。管理端index.html缺失时页面返回中文503；业务API不因此停用。
+- 管理端按需单独构建和部署。后端独立运行，只提供 API 和图片，不托管页面和构建资源。
+- 独立静态服务只公开 `web/dist/`，已知页面及旧路径返回禁止缓存的 `index.html`，带哈希的资源可长期缓存。生产代理保留请求协议和 Host，API、原图、超分文件和缺失资源不回退到页面。
 
 - 全部API公开类型使用后端生成的`web/types.ts`，生成与漂移检查见api-contracts.spec.md。维护与监控页面直接引用生成类型，监控不再维护一份手写响应模型。该文件只含类型，不将后端运行时引入浏览器。
 

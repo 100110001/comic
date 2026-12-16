@@ -6,7 +6,7 @@
 
 访问与已接入的安全错误同时保存本地文件，位置、轮转及查看命令见[本地日志与排错](本地日志与排错.md)。服务默认使用 backend/logs，维护命令使用对应子目录；不拦截所有终端输出。
 
-后台 `/maintenance.html` 提供受保护的缺失/整理预览、同步和章节排序修复；默认关闭，配置 MAINTENANCE_TOKEN 后使用。写操作须确认，同步绑定成功缺失预览；实际整理仍只预览。接口、缓存协调与验证见[后台维护使用说明](后台维护使用说明.md)。原CLI仍可用。
+后台 `/maintenance` 提供受保护的缺失/整理预览、同步和章节排序修复；默认关闭，配置 MAINTENANCE_TOKEN 后使用。写操作须确认，同步绑定成功缺失预览；实际整理仍只预览。接口、缓存协调与验证见[后台维护使用说明](后台维护使用说明.md)。原CLI仍可用。
 
 从backend执行`npm run types:web`生成全部API契约的`web/types.ts`和`docs/API接口清单.md`（命令同时完成格式化）。backend lint包含`types:web:check`，类型过期时失败。
 
@@ -26,8 +26,7 @@
 | `pnpm preview` | 127.0.0.1:4173 预览已有构建 |
 
 两种服务均不自动换端口或结束占用者；preview 不作为生产部署且没有业务代理。
-开发代理默认指向8888，可通过本机 `ADMIN_PROXY_TARGET` 调整。生产从 `backend/`
-执行 `npm run build:admin` 联合构建，交付后端运行文件和同级 `web/dist/`。验收记录见
+开发代理默认指向8888，可通过本机 `ADMIN_PROXY_TARGET` 调整。后端独立运行，管理端按需[单独部署](../web/README.md)。验收记录见
 [后台 Web 迁移路线](后台Web迁移路线.md)。
 
 ## Claude Code 聊天命令
@@ -380,11 +379,11 @@ gh workflow run release.yml --ref master -f tag=v1.2.2
 完整入口清单见[后端参数校验](后端参数校验.md)。HTTP、环境数值和维护参数已集中梳理。
 
 排查单次请求时，可从响应头 `X-Request-Id` 取得服务端关联 ID，在访问日志或
-`/requests.html` 搜索相同 ID；浏览器跨源请求也可读取该头。缓存命中仍有独立 ID。
+`/requests` 搜索相同 ID；浏览器跨源请求也可读取该头。缓存命中仍有独立 ID。
 请求页只保留最近500条且排除部分轮询/健康检查，因此找不到记录不代表请求未到达。
 
 通过 `npm run dev` 或构建后 `npm run start` 启动时，服务入口自动初始化 OpenTelemetry
-mysql2 观测，无需另启 Collector。安装新依赖后重启自己的后端实例，访问 `/requests.html`
+mysql2 观测，无需另启 Collector。安装新依赖后重启自己的后端实例，访问 `/requests`
 查看原耗时格中的“数据库调用”：次数、累计耗时、失败与未完成数。字段缺失或初始化
 不可用显示“未采集”；仅缓存命中等没有观测到调用的请求可显示零。
 该耗时是驱动跨度，含事务控制，可能与“取连接”重叠，不可相加减计算剩余耗时。

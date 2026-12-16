@@ -46,7 +46,7 @@ pnpm install --frozen-lockfile
 npm run dev
 ```
 
-后端默认监听 8888 端口。只开发接口时可以跳过管理端构建。
+后端默认监听 8888 端口。看漫画只需启动后端和阅读器，无需安装或构建 Web。
 
 ### 2. 运行 Flutter 阅读器
 
@@ -118,9 +118,7 @@ npm run cache:clear
 后端测试会先构建，再使用临时文件运行，不扫描真实漫画库。依赖升级、自动修复、
 客户端打包与发版步骤见[项目命令速查](docs/commands.md)。
 
-部署管理端时，先安装后端与 Web 依赖，再从 `backend/` 执行 `npm run build:admin`。
-同时交付后端运行文件、依赖、配置与同级 `web/dist/`，从 `backend/` 执行 `npm run start`。
-管理端入口文件缺失时，页面请求返回 503，业务 API 仍可独立工作。详见[Web 开发说明](web/README.md)。
+后端从 `backend/` 执行 `npm run build` 和 `npm run start`，独立提供 API 和图片。管理端按需单独部署，详见[Web 开发说明](web/README.md)。
 
 ## 配置
 
@@ -172,7 +170,7 @@ Windows 静默安装、Android 唤起系统安装器；取消安装不会解除�
 | `WAIFU2X_CACHE_MB` | `2048`，按最近访问清理磁盘缓存 |
 | `WAIFU2X_TIMEOUT_MS` | `60000`，单图推理超时 |
 
-后端运行后访问 `/super-resolution-monitor.html`（本机默认 `http://localhost:8888/super-resolution-monitor.html`），可观察每次超分提交、缓存命中、排队/处理/失败，并拖动对比原图与增强图。记录最近 500 次提交，后端重启清空；监视页只观察，不主动生成超分。
+启动管理端后访问 `/super-resolution-monitor`（本机默认 `http://127.0.0.1:5173/super-resolution-monitor`），可观察每次超分提交、缓存命中、排队/处理/失败，并拖动对比原图与增强图。记录最近 500 次提交，后端重启清空；监视页只观察，不主动生成超分。
 
 Linux/macOS 可手动部署对应官方便携包并配置路径；一份缓存目录只交给一个后端进程。更新引擎或模型后需要重启后端。任务队列不持久化，重启后可重新提交，已有缓存仍可复用。
 

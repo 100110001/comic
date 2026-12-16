@@ -5,14 +5,14 @@ React + TypeScript + React Router + Vite + Tailwind CSS + shadcn/ui 的独立管
 ## 页面与结构
 
 - `/`：运行总览。
-- `/requests.html`：请求、缓存、趋势、接口耗时和数据库观测。
-- `/super-resolution-monitor.html`：只读超分监视、筛选与图片对比。
-- `/api-debug.html`：接口目录、请求编辑、写操作确认与响应查看。
-- `/maintenance.html`：需维护凭据的缺失/整理预览与任务结果；同步与排序修复需明确确认，文件移动仍未开放。配置见[后台维护使用说明](../docs/后台维护使用说明.md)。
+- `/requests`：请求、缓存、趋势、接口耗时和数据库观测。
+- `/super-resolution-monitor`：只读超分监视、筛选与图片对比。
+- `/api-debug`：接口目录、请求编辑、写操作确认与响应查看。
+- `/maintenance`：需维护凭据的缺失/整理预览与任务结果；同步与排序修复需明确确认，文件移动仍未开放。配置见[后台维护使用说明](../docs/后台维护使用说明.md)。
 
 `src/routes.tsx` 维护路由及导航元信息；`components/layout.tsx` 提供公共布局。页面放在 `pages/`，快照类型、接口目录及轮询生命周期放在 `lib/`，通用展示与图片预览放在 `components/`，官方 shadcn 组件源码放在 `components/ui/`。
 
-内部导航使用 React Router 的 Link/NavLink，保留历史 URL、查询参数、前进后退和直接刷新。改变页面或定位查询会重建该页面状态，并取消旧页面的请求。未知页面显示不存在；生产后端没有通用 SPA 回退。
+内部导航使用 React Router 的 Link/NavLink，Web 端旧的 `.html` 地址自动跳到无后缀路径，保留查询参数和片段，支持前进后退和直接刷新。改变页面或定位查询会重建该页面状态，并取消旧页面的请求。未知页面显示不存在；生产后端没有通用 SPA 回退。
 
 ## 开发与检查
 
@@ -38,7 +38,7 @@ pnpm preview
 ADMIN_PROXY_TARGET=http://127.0.0.1:8888
 ```
 
-该变量只用于 Vite 服务端代理，不以 `VITE_` 前缀注入浏览器。不要把数据库、Redis 或其他凭据放进前端。preview 只预览构建资源，没有业务代理，完整验收使用后端同源入口或隔离替身服务。
+该变量只用于 Vite 服务端代理，不以 `VITE_` 前缀注入浏览器。不要把数据库、Redis 或其他凭据放进前端。preview 只预览构建资源，没有业务代理，完整验收使用开发代理或独立部署的 Web 服务。
 
 ## 组件与浏览器样式
 
@@ -48,18 +48,13 @@ Button、Card、Badge、Table、Tabs、Select、Dialog、Input、Textarea、Labe
 
 ## 构建与部署
 
-分别在 Web 和后端冻结安装依赖，然后从 `backend/` 运行：
+本地使用只需启动后端，再从 `web/` 执行 `pnpm dev`。后端端口不再提供页面，旧书签需切换到管理端端口。
 
-```powershell
-npm run build:admin
-npm run start
-```
+生产环境按需在 `web/` 运行 `pnpm run build`，由独立静态服务托管 `dist/`，站点根目录只公开构建产物。
 
-`build:admin` 先构建 Web，再编译后端。后端原 `build` 与 `test` 仍仅处理后端，不隐式依赖 Web 安装。
-
-部署保留目录关系：`backend/dist/` 与 `web/dist/` 同属仓库布局；同时交付后端运行依赖、运行配置和 Web 产物。后端按模块位置定位 Web，不依赖当前启动目录。已注册的管理页面入口返回 `web/dist/index.html` 并禁止缓存；只有 `/assets` 挂载构建资源（内容哈希文件长期缓存）。`/api`、`/static`、超分文件、未知路径及不存在的 assets 不回退为页面，不公开源码、配置或仓库根目录。构建入口缺失时页面返回中文503，API仍可独立工作。
-
-本次不需要客户端发版，版本级别无；旧客户端兼容，最低支持版本不变，无数据库迁移。先完成 Web 构建，再将产物与后端一起部署；不要仅替换后端而漏掉管理端产物。
+- 将 `/api`、`/static` 及其子路径原样代理至后端，保留 Host 和协议以满足维护接口同源校验。按完整路径段匹配，避免拦截 `/api-debug`。
+- 首页、上述四个子页面和相应的 `.html` 旧路径返回 `index.html`，入口禁用缓存。带哈希的 `/assets/` 资源可长期缓存。缺失资源和未匹配的接口不回退到首页。
+- 已使用旧版后端托管页面时，先验证独立管理端，再升级后端。无需客户端发版或数据迁移，旧客户端兼容，最低支持版本不变。
 
 ## 验证边界
 

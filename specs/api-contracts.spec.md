@@ -7,7 +7,7 @@ scope: feature
 
 ## 职责
 
-公开HTTP类型由backend/src/contracts/index.ts统一导出，生成web/types.ts及docs/API接口清单.md。全量登记routes/index.ts根挂载下26个JSON方法和1个超分文件方法；HTML/assets/static采用文件或页面协议，不能套用业务JSON。详细字段/边界与约束见docs/API字段与响应标准.md。
+公开HTTP类型由backend/src/contracts/index.ts统一导出，生成web/types.ts及docs/API接口清单.md。全量登记routes/index.ts根挂载下26个JSON方法和1个超分文件方法；/static 原图采用文件协议，不能套用业务JSON。详细字段/边界与约束见docs/API字段与响应标准.md。
 
 ## 不变量
 
@@ -21,7 +21,7 @@ scope: feature
 
 - 从backend执行npm run types:web，一次完成类型、接口清单生成及格式化。生成文件入库，禁止手改；backend lint中的types:web:check比较类型语法树与接口清单，格式工具差异不误报，字段漂移失败。
 - 静态检查当前app API根挂载、routes中的方法/路径及controller响应key。JSON路由必须使用公开响应契约，未登记/重复/错误路径会失败；数组路径、route链式、all等不支持形式明确报错。新增注册写法须先扩展检查，不允许静默漏项。API业务注册集中于routes顶层，app现有正文解析中间件不算独立接口。
-- API清单从同一登记生成，手册只补TypeScript不能表达的范围、词法和兼容语义，不复制一套模型。文件接口允许HEAD、206、304及发头后断流；静态落空可能为HTML，页面缺构建503纯文本。
+- API清单从同一登记生成，手册只补TypeScript不能表达的范围、词法和兼容语义，不复制一套模型。文件接口允许HEAD、206、304及发头后断流；静态落空可能为HTML，管理页面和构建资源由独立 Web 服务负责。
 
 ## 兼容与验证
 
