@@ -15,7 +15,7 @@ scope: feature
 - JSON 成功响应包含 `code=0`、`message` 和 `data`。`message` 默认为 `success`，仅 `GET /` 使用“服务运行正常”。创建维护任务成功返回 HTTP 202，其余 JSON 成功响应返回 200。分页字段和 `deletedComicIds` 位于顶层，不得覆盖保留字段。
 - JSON 错误保留各接口的 HTTP 4xx/5xx 状态和业务码，`data=null`，包括原图繁忙时的 503。通过前置中间件后仍未匹配的 `/api` 路径或方法返回 404、`code=1` 和“接口不存在”，禁止缓存。HEAD 仅返回响应头。文件、204 和 304 响应不强制包装 JSON。
 - 控制器apiOk按方法/路径约束data及必需附加字段。公开结果不含any、unknown或运行时后端依赖。漫画原始行白名单映射成公开模型；布尔、数字与序列化时间明确，原内部列不因对象展开泄漏。
-- 规范字段使用 `camelCase`，已发布的兼容别名从同一值派生。各接口复用 `Comic`、`FavoriteResult`、`ReadingPosition`、`ProgressVersion`、`MaintenanceJobBase` 和 `Monitor`。维护结果按 `operation` 区分，进程间通信复用同一结果校验规则。
+- 规范字段使用 `camelCase`，已发布的兼容别名从同一值派生。各接口复用 `Comic`、`FavoriteResult`、`ReadingPosition`、`ProgressVersion`、`MaintenanceJobBase` 和 `Dashboard`。维护结果按 `operation` 区分，进程间通信复用同一结果校验规则。
 - Web维护和监控页面使用生成类型。类型生成不执行服务、连接DB/Redis或读取漫画库；无自动请求Hook、无新增运行时前端依赖。
 - 漫画列表、详情、收藏和最近阅读共用封面契约。`coverUrl` 是按路径段编码的站内 `/static/` 地址，`coverPath` 与 `cover_path` 是同值的未编码虚拟路径，均不返回宿主机路径。无法确定归属或没有封面时三者均为 null。API 缓存按路径配置隔离。
 
@@ -23,12 +23,11 @@ scope: feature
 
 - 从backend执行npm run types:web，一次完成类型、接口清单生成及格式化。生成文件入库，禁止手改；backend lint中的types:web:check比较类型语法树与接口清单，格式工具差异不误报，字段漂移失败。
 - 静态检查当前app API根挂载、routes中的方法/路径及controller响应key。JSON路由必须使用公开响应契约，未登记/重复/错误路径会失败；数组路径、route链式、all等不支持形式明确报错。新增注册写法须先扩展检查，不允许静默漏项。API业务注册集中于routes顶层，app现有正文解析中间件不算独立接口。
-- API清单从同一登记生成，手册只补TypeScript不能表达的范围、词法和兼容语义，不复制一套模型。文件接口允许HEAD、206、304及发头后断流；静态落空可能为HTML，管理页面和构建资源由独立 Web 服务负责。
+- API清单从同一登记生成，手册只补TypeScript不能表达的范围、词法和兼容语义，不复制一套模型。原图传输允许HEAD、206、304及发头后断流；静态落空可能为HTML，管理页面和构建资源由独立 Web 服务负责。
 
 ## 客户端兼容
 
 - 保留旧 Flutter 读取的 `snake_case` 别名。收藏状态统一输出布尔值，保留旧分页布局。
-- 查询未知超分任务时，对应项使用 `imageId=0` 和 `failed`，不影响同批其他结果。
 - 维护任务状态、数据库提交和主服务缓存结果分别表达，详见[执行与结果](maintenance-tasks.spec.md#执行与结果)。
 
 ## 无值与出口校验
@@ -37,7 +36,7 @@ scope: feature
 
 ComicSummary 复用漫画身份、标题、作者、封面。出口验证整数范围、布尔、文本与时间，非法值进入安全错误响应；不把坏值强转为 0、false、NaN 或占位字符串。阅读进度 revision 从数据库读取后先验证并转为数字，再比较及递增；只有不存在进度记录时默认 0。
 
-生成器使用后端已有格式化依赖，Web Oxfmt 排除 types.ts，Oxlint 和 TypeScript 检查仍覆盖它。文件查询契约包含缓存代际 g 与历史 v。
+生成器使用后端已有格式化依赖，Web Oxfmt 排除 types.ts，Oxlint 和 TypeScript 检查仍覆盖它。
 
 生成与漂移检查递归验证 ApiEndpoints 的 JSON response 类型：禁止可选响应属性及 undefined/void，包括嵌套、数组、元组、字典和联合分支；错误定位接口与字段。循环引用有界处理，联合分支可拥有不同字段。输入可选参数与文件协议不受此规则约束。此检查验证类型声明，不代替运行时出口校验。
 

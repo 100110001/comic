@@ -26,7 +26,6 @@
 | `npm run fix` | 先自动修复 lint，再格式化 src 下的 TypeScript 文件；lint 仍有错误或警告时返回失败并停止后续格式化 |
 | `npm run test` | 先构建生成 dist，再运行测试；使用临时目录中的测试文件，可启动本机临时 HTTP 服务，不扫描真实漫画库或连接业务数据库；CI 门禁 |
 | `npm run setup` | 初始化数据库、扫描并增量导入漫画、可选清理项目 Redis 缓存；保留已有 ID |
-| `npm run setup:waifu2x` | 重新下载与更新 Windows 超分引擎，日常启动不需要执行 |
 | `npm run db:init` | 初始化数据库并补齐既有表约束；需要 MySQL |
 | `npm run comics:sync` | 扫描漫画目录、增量导入本次结果、可选清缓存；用于已有数据库的日常更新 |
 | `npm run comics:preview-missing` | 只读扫描与查询，列出待新增软删除候选；不导入、不写文件、不清缓存 |
@@ -241,21 +240,21 @@ PORT、DB_PORT。手动 `stop` 也会被任一非法端口配置阻止，因此�
 
 ### 正常停机与平台边界
 
-后端收到 SIGINT/SIGTERM（Windows 另支持 SIGBREAK）后，先停止新连接与新超分提交，
-取消尚未运行的超分队列；已接收的 HTTP 请求和活动超分任务最多等待 10 秒。
+后端收到 SIGINT/SIGTERM（Windows 另支持 SIGBREAK）后，先停止接收新连接，
+已接收的 HTTP 请求和维护任务最多等待 10 秒。
 已有连接上晚到的新请求收到标准结构的 503，不进入业务处理。随后断开 Redis、销毁
 数据库连接池，连接与任务收尾最多再等待 5 秒。正常完成退出 0，超时或清理失败退出 1。
-重复信号不重复清理；超分已发布缓存保留，停机不会调用清空缓存命令。
+重复信号不重复清理。
 
 | 入口 | 停机时要检查的事项 |
 | --- | --- |
 | 直接运行 Node | Windows 控制台的 Ctrl+C 和 Ctrl+Break 分别对应 SIGINT 和 SIGBREAK。进程管理器应给服务至少 15 秒并预留调度时间 |
 | Windows `npm run start` | 核对服务收尾日志。npm 外层退出码可能与服务不同，特殊终端也可能不交付控制台事件 |
 | Windows `npm run dev` | nodemon 默认重启使用 `taskkill /T /F`，可能跳过异步清理 |
-| 非 Windows nodemon 重启 | 服务收到 SIGUSR2 后收尾并重新发送信号。子进程也可能收到信号，不能保证推理完成 |
+| 非 Windows nodemon 重启 | 服务收到 SIGUSR2 后收尾并重新发送信号。子进程也可能收到信号，不能保证任务完成 |
 | `npm run stop` 或外部强杀 | 不保证清理，先确认进程身份 |
 
-Windows 隔离控制台已验证系统事件交付。其他平台、进程管理器和真实数据库或 GPU 收尾需在对应环境单独验证。
+Windows 隔离控制台已验证系统事件交付。其他平台、进程管理器和真实数据库 收尾需在对应环境单独验证。
 
 ### 存活与数据库就绪
 
@@ -271,13 +270,13 @@ ready 会访问配置的数据库，仅在明确需要探测该服务时调用�
 
 并发就绪请求共享一次探测，1.5秒只限制响应等待，不代表SQL已取消；底层查询未结束时
 后续请求继续返回未就绪，不启动更多SQL。查询真正结束后可再次探测，恢复不需要重启进程。
-Redis故障可降级，不单独使ready失败；ready也不检查表结构、业务写权限、漫画文件或GPU。
+Redis故障可降级，不单独使ready失败；ready也不检查表结构、业务写权限、漫画文件。
 不要将ready的503直接解释为进程死亡或配置无条件重启策略。
 
 ### 进程级异常退出
 
 `uncaughtException`（未捕获异常）与 `unhandledRejection`（无人处理的 Promise 拒绝）
-触发致命退出：同步尽力停止监听、断开 HTTP、终止本实例推理子进程、断开 Redis，
+触发致命退出：同步尽力停止监听、断开 HTTP、终止本实例维护子进程、断开 Redis，
 随后退出 1。不等待正常停机的 10+5 秒预算，也不等待异步数据库销毁。即使正在正常
 停机或处理启动失败，致命异常仍会立即转为失败退出。
 
@@ -291,8 +290,7 @@ HTTP 请求见[输入约束](API字段与响应标准.md#输入约束)。命令�
 | --- | --- |
 | 环境变量 | 仅未设置时取默认值。整数不接受空白、空串、指数或尾缀。端口见[启动与端口](#启动与端口) |
 | `IMAGE_MAX_CONCURRENT_READS` | 正安全整数，默认 1 |
-| `WAIFU2X_ENABLED`、`WAIFU2X_TIMEOUT_MS`、`WAIFU2X_CACHE_MB` | 开关为 0 或 1，超时为 1 至 2147483647 毫秒，缓存为 1 至 8589934591 MiB |
-| `stop`、`db:init`、独立扫描、`comics:preview-missing`、`comics:fix-chapter-order`、`setup:waifu2x` | 不接受任何参数，包括 `--dry-run` |
+| `stop`、`db:init`、独立扫描、`comics:preview-missing`、`comics:fix-chapter-order` | 不接受任何参数，包括 `--dry-run` |
 | `comics:sync` | 无参数或一组 `--confirm-missing` 后接 64 位小写十六进制校验码，不能用等号连接。详见[缺失预览与同步](#缺失预览与同步) |
 | `comics:organize` | 支持 `--dry-run`。`--root` 与 `--comic` 互斥且各自不可重复 |
 | `cache:clear` | 只接受可选的 `--optional` |
@@ -398,8 +396,8 @@ gh workflow run release.yml --ref master -f tag=v1.2.2
 ```
 
 
-部署时先验证五个资产可用。先部署仍兼容旧客户端的后端和管理端，再安排客户端升级。无版本头的旧程序在首次启用非零门槛后会被拦截。
+部署时先验证五个资产可用。兼容升级可先部署后端和管理端，再安排客户端升级。下线旧接口时，先更新管理端、提供新版客户端下载，再切换后端，详见[分批升级](../web/README.md#分批升级)。无版本头的旧程序在首次启用非零门槛后会被拦截。
 
-- 解压 `comic-backend.zip`，准备 Node.js 24.11.1、pnpm 10.24.0、环境变量、数据库及书库挂载。在解压目录执行 `pnpm install --prod --frozen-lockfile` 后运行 `npm start`。此包只带编译产物和运行所需文件，配置及超分工具需单独准备。数据库初始化使用 `node dist/db/init.js`，初始化前请备份。
+- 解压 `comic-backend.zip`，准备 Node.js 24.11.1、pnpm 10.24.0、环境变量、数据库及书库挂载。在解压目录执行 `pnpm install --prod --frozen-lockfile` 后运行 `npm start`。此包只带编译产物和运行所需文件，配置需单独准备。数据库初始化使用 `node dist/db/init.js`，初始化前请备份。
 - 解压 `comic-web.zip` 到站点根目录，配置前端路由回退及 `/api`、`/static` 转发。入口与资源就绪后再公开 `version.json`。
 - 后端默认使用内置版本。如需外部启动检查，将已核验的统一 `update.json` 保存到部署目录，并将 `COMIC_BACKEND_VERSION_FILE` 指向该文件。

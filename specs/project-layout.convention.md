@@ -12,7 +12,7 @@ scope: convention
 ## 规则
 
 - `web/` 是独立 React 管理端工程，命令从该目录执行，依赖使用独立 pnpm 锁文件。
-  提供运行总览、请求缓存、超分监视、API 调试与[书库维护](maintenance-tasks.spec.md)，React Router 负责页面路由。后端
+  提供运行总览、请求缓存、API 调试与[书库维护](maintenance-tasks.spec.md)，React Router 负责页面路由。后端
   只提供 API 与图片，管理端独立托管。Web 边界见 `web-frontend.spec.md`。
 - Web 本地门禁为 `pnpm run lint` 与 `pnpm run build`，不替代既有五项门禁。
   CI 新增独立 `web-check`，在现有 push/PR 触发条件下始终执行冻结安装、检查与构建；
@@ -31,14 +31,14 @@ scope: convention
   子路由并编排校验/缓存中间件；`controllers/` 读取 HTTP 参数、校验、设置响应头、
   发送文件、转换业务结果与错误；业务 `services/` 查询和写入数据、检查文件、管理
   缓存及编排任务，不接收 Express 请求/响应，也不反向引用路由或控制器。
-- 漫画读写、章节图片、最近阅读、收藏作者、图片解析、超分、数据库就绪检查、后台快照和维护任务由业务服务处理。`GET /` 返回服务信息，`GET /api/health` 返回存活与版本信息，两者直接由控制器生成 JSON，无需查询数据库或 Redis。
+- 漫画读写、章节图片、最近阅读、收藏作者、数据库就绪检查、后台快照和维护任务由业务服务处理。`GET /` 返回服务信息，`GET /api/health` 返回存活与版本信息，两者直接由控制器生成 JSON，无需查询数据库或 Redis。
 - 静态文件中间件和应用装配位于 `app.ts`。`services/request-monitor.ts` 同时提供 HTTP 观测中间件，是服务层不接收 Express 对象的例外。
 - 控制器保留原输入解析和错误映射；详情校验仍在缓存之前，随机专用路由仍在
   /:id 之前注册。业务失败以 ServiceError 的原因区分，由控制器决定 HTTP 状态；
   已处理的依赖异常保持对应接口原有映射；转交 Express 错误链的剩余失败由应用末尾
   请求错误中间件兜底。不为分层新增 ORM、Repository、基类或依赖注入框架。
 - 路由首个处理器在业务校验和缓存前捕获[观测模板](backend-observability.spec.md#公开契约)。调整挂载路径时同步更新固定前缀，保持正文解析和缓存身份不变。
-- 阅读进度 PUT 和图片解析、超分提交 POST 在默认 `express.json` 前注册专用解析器。进度字段 `chapterId`、`pageNumber`、`expectedRevision` 和图片字段 `id`、`priority` 保留数字原文中的指数写法，交由对应规则拒绝。重复 JSON 键取最后一个值。
+- 阅读进度 PUT 在默认 `express.json` 前注册专用解析器。进度字段 `chapterId`、`pageNumber`、`expectedRevision` 保留数字原文中的指数写法，交由对应规则拒绝。重复 JSON 键取最后一个值。
 - 正文解析失败和大小超限分别返回固定中文消息、code=1/data=null 的 400/413，不暴露
   正文及解析堆栈。其他错误进入请求级兜底，保留有效框架状态，不统一伪装成参数错误。
 - 请求级兜底只处理 Express 转交的错误：未发头时固定中文 code=1/data=null 响应并
@@ -50,9 +50,7 @@ scope: convention
 - 控制器传递服务端请求 ID，服务层仅接收明确的标识字符串。共享后台任务不绑定单次请求。错误字段、脱敏及日志失败处理遵循[后端观测规范](backend-observability.spec.md#请求关联与日志)。
 - 读取接口的缓存中间件仍由路由编排。共用查询每次返回新的构造器，不共享可变查询。
 - 控制器在业务读取前校验章节 ID 和 `dimensions`，章节 ID 合法且指定 `dimensions` 时设置 `no-store`。章节服务负责图片归属检查与尺寸补齐，缓存结果确定后立即通知控制器记录 `cacheOutcome`，响应发送后才启动剩余尺寸补齐。详见[接口契约](api-contracts.spec.md#章节图片参数)。
-- 图片解析服务先验证全部来源，再逐张提交超分；单图提交失败沿用原图降级。
-  兼容超分 jobs 服务仍顺序提交，保留中途失败前已提交的任务。引擎、策略、
-  readiness 与基础观测采样均复用既有单例，不在控制器创建新实例。
+- readiness 与基础观测采样均复用既有单例，不在控制器创建新实例。
 - 打开目录的漫画服务查询未删除漫画并编排目录解析与打开；底层
   services/comic-directory.ts 继续负责路径安全检查与系统调用。文件发送和
   headersSent 判断留在控制器，不将 HTTP 对象传进服务。
@@ -82,8 +80,8 @@ scope: convention
   自动初始化。依赖通过 pnpm 锁定，升级需复核加载顺序、事务、超时和隐私边界。
 - 后端收到 SIGINT、SIGTERM，或 Windows SIGBREAK 后幂等停机：停止接受新连接，
   已有连接上新到达的请求返回不缓存的 503，保留 code/message/data 响应结构。
-  已接收 HTTP 请求（含等待或传输中的原图）与活动超分任务最多等待 10 秒；期间保持
-  数据库与 Redis 可用。截止后断开剩余 HTTP 连接并终止本实例推理子进程，再给连接
+  已接收 HTTP 请求（含等待或传输中的原图）与维护任务最多等待 10 秒；期间保持
+  数据库与 Redis 可用。截止后断开剩余 HTTP 连接，再给连接
   和任务收尾最多 5 秒。正常收尾退出 0，超时或清理失败退出 1，不承诺回滚已提交写入。
 - 初始化期间收到停机信号也不再继续监听；启动失败仍使用独立的 5 秒清理流程。
   非 Windows 的 SIGUSR2 成功收尾后恢复该信号退出语义，供 nodemon 识别重启。
@@ -91,11 +89,11 @@ scope: convention
   手动 stop、任务管理器强杀等也不能保证 JavaScript 清理执行。正常停机实现不改变
   监视器行为，平台信号交付与隔离处理路径的验证范围见命令文档。
 - 已安装的进程级处理器收到 uncaughtException 或 unhandledRejection 后，不恢复业务
-  执行，也不等待正常停机预算；同步尽力关闭监听与 HTTP 连接、终止自有超分子进程、
+  执行，也不等待正常停机预算；同步尽力关闭监听与 HTTP 连接、终止自有维护子进程、
   断开 Redis，然后退出 1。即使已处于启动失败或正常停机收尾中，也不能忽略致命异常。
 - 致命日志仅写固定事件类别和 PID，不读取或输出异常对象、reason、message、stack；
   日志失败与各项释放抛错独立防护，不阻止其余动作和最终退出。不等待异步数据库销毁、
-  请求或文件操作，不保证其完成或回滚；超分遗留临时文件沿用下次初始化清理机制。
+  请求或文件操作，不保证其完成或回滚。
 - 已捕获业务错误、ready 失败及 Redis 降级不触发致命退出；服务不自行重启。
   该处理器不承诺覆盖注册前的依赖加载失败、V8/原生崩溃、内存耗尽或外部强杀。
 - stop 是显式手动强制终止命令：Windows 精确匹配本地 TCP 监听端口、去重进程 ID，
@@ -161,7 +159,7 @@ scope: convention
 - 业务 HTTP 输入在 Controller 或路由编排的校验中间件使用 Zod；缓存和业务共用规范化值。
   Service 继续验证数据归属、存在性和文件来源，不用输入 schema 替代业务约束。
 - 无输入的接口不添加空 schema。普通接口忽略未使用的查询参数和正文属性，创建维护任务时[严格拒绝额外字段](maintenance-tasks.spec.md#接口与访问)。静态路径和文件代际参数由文件处理中间件处理，不施加全局数字校验。
-- stop、db:init、comics:fix-chapter-order、独立 scan 和 setup:waifu2x 不接受额外命令参数；
+- stop、db:init、comics:fix-chapter-order、独立 scan 不接受额外命令参数；
   包括 --dry-run 在内的未知参数在实际操作前失败，不能被静默忽略。`comics:preview-missing` 不接受参数。
   `comics:sync` 可选传入一组 `--confirm-missing` 和校验码，详见[导入流程](import-pipeline.spec.md)。
 - organize 拒绝重复 --root 或 --comic，继续拒绝未知参数及互斥目标；重复布尔开关
