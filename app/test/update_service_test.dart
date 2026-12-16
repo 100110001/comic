@@ -10,6 +10,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _StartupNotifier extends AppUpdateNotifier {
+  _StartupNotifier({required super.fetch, required super.version});
+
+  @override
+  AppUpdateState build() => const AppUpdateState(startupPending: true);
+}
+
 void main() {
   const mandatory = UpdateInfo(
     latestVersion: '1.3.0',
@@ -28,6 +35,25 @@ void main() {
     expect(requiresUpdate(mandatory, '1.2.2'), isTrue);
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     expect(requiresUpdate(mandatory, '1.0.0'), isFalse);
+  });
+
+  test('跨主版本仍比较各平台最低版本，按数字段判断并允许等于门槛', () {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    const info = UpdateInfo(
+      latestVersion: '2.0.0',
+      windowsUrl: 'https://example.test/update.exe',
+      androidUrl: 'https://example.test/update.apk',
+      windowsMinimumVersion: '2.0.0',
+      androidMinimumVersion: '1.2.10',
+    );
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    expect(requiresUpdate(info, '1.2.2'), isTrue);
+    expect(requiresUpdate(info, '2.0.0'), isFalse);
+    expect(requiresUpdate(info, '2.0.1'), isFalse);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect(requiresUpdate(info, '1.2.9'), isTrue);
+    expect(requiresUpdate(info, '1.2.10'), isFalse);
+    expect(requiresUpdate(info, '1.3.0'), isFalse);
   });
 
   test('拒绝异常清单，兼容没有最低版本的旧清单', () {
@@ -123,6 +149,54 @@ void main() {
     expect(container.read(appUpdateProvider).required, isFalse);
     expect(container.read(appUpdateProvider).startupPending, isFalse);
   });
+
+  for (final (current, requiredUpdate, optional) in [
+    ('1.2.2', true, false),
+    ('1.2.3', false, true),
+    ('1.3.0', false, false),
+  ]) {
+    testWidgets('Android 启动自动检查版本 $current 并按最低版本决定能否跳过', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      SharedPreferences.setMockInitialValues({});
+      var checks = 0;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            progressLifecycleProvider.overrideWith((ref) {}),
+            appUpdateProvider.overrideWith(
+              () => _StartupNotifier(
+                version: () async => current,
+                fetch: () async {
+                  checks++;
+                  return mandatory;
+                },
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            builder: (context, child) => AppUpdateGate(child: child!),
+            home: const Text('业务首页'),
+          ),
+        ),
+      );
+      expect(find.text('业务首页'), findsNothing);
+      await tester.pumpAndSettle();
+      expect(checks, 1);
+      expect(
+        find.text('需要更新后继续使用'),
+        requiredUpdate ? findsOneWidget : findsNothing,
+      );
+      expect(find.text('稍后更新'), optional ? findsOneWidget : findsNothing);
+      if (optional) {
+        await tester.tap(find.text('稍后更新'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AppUpdatePage), findsNothing);
+      }
+      expect(find.text('业务首页'), requiredUpdate ? findsNothing : findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
 
   testWidgets('根更新门移除已有详情路由，返回与重试失败不能解除强更', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;

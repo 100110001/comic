@@ -103,6 +103,13 @@ try {
   git tag v1.2.0 v1.2.1
   if ($LASTEXITCODE -ne 0) { throw '构造版本不匹配标签失败' }
   Expect-Failure { & (Join-Path $sourceRoot 'scripts/resolve-release.ps1') -Root $fixtureRoot -Tag v1.2.2 -ReleasesJson $missingPrevious } '上一标签与应用版本不一致应拒绝'
+  # 只在隔离仓库验证双平台门槛，正式版本及最低版本仍由发版时指定。
+  & ./scripts/release.ps1 -Version 2.0.0 -ChangeType major -CompatibilityNotes '测试旧协议不兼容' -Notes '模拟跨版本发布' -WindowsMinimumVersion 2.0.0 -AndroidMinimumVersion 2.0.0 -MinimumSupportReason '测试旧版不再支持'
+  & ./scripts/validate-release.ps1 -Version 2.0.0 -PreviousRef v1.3.0
+  $manifest = Get-Content releases/update.json -Raw | ConvertFrom-Json
+  foreach ($platform in @('windows', 'android')) {
+    Assert-True ($manifest.platforms.$platform.minimumSupportedVersion -ceq '2.0.0') "$platform 应写入指定的强更门槛"
+  }
   Write-Host '发布准备与资产校验集成测试通过（临时测试资产不是真实安装包）。'
   # 预期失败的 Git 调用不能让 Actions 将整组成功测试判为失败。
   $global:LASTEXITCODE = 0
