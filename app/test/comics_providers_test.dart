@@ -57,6 +57,7 @@ class _DelayedClient extends ApiClient {
 }
 
 void main() {
+  final searchProvider = searchSessionProvider(Object());
   late _DelayedClient client;
   late ProviderContainer container;
 
@@ -65,6 +66,7 @@ void main() {
     container = ProviderContainer(
       overrides: [apiClientProvider.overrideWithValue(client)],
     );
+    container.listen(searchProvider, (_, _) {});
   });
 
   tearDown(() {
@@ -534,6 +536,7 @@ void main() {
       ],
     );
     addTearDown(isolated.dispose);
+    isolated.listen(searchProvider, (_, _) {});
     final notifier = isolated.read(searchProvider.notifier);
     final old = notifier.search('旧服务器');
     await isolated.read(serverSessionProvider.notifier).save('http://new.test');

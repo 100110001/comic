@@ -15,7 +15,7 @@ final _saveServerUrlProvider = Provider<Future<bool> Function(String)>((ref) {
 
     ref.read(randomSeedProvider.notifier).reshuffle();
     ref.invalidate(randomLibraryProvider);
-    ref.invalidate(searchProvider);
+    ref.invalidate(searchSessionProvider);
     ref.invalidate(favoritesProvider);
     ref.invalidate(favoriteAuthorsProvider);
     ref.invalidate(favoriteAuthorBooksProvider);
