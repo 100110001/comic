@@ -1,6 +1,6 @@
 [Setup]
 AppName=Comic
-AppVersion=1.3.0
+AppVersion=2.0.0
 AppPublisher=comic
 DefaultDirName={autopf}\comic
 DefaultGroupName=Comic
