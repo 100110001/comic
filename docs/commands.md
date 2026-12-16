@@ -8,8 +8,6 @@
 
 后台 `/maintenance` 提供受保护的缺失/整理预览、同步和章节排序修复；默认关闭，配置 MAINTENANCE_TOKEN 后使用。写操作须确认，同步绑定成功缺失预览；实际整理仍只预览。接口、缓存协调与验证见[后台维护使用说明](后台维护使用说明.md)。原CLI仍可用。
 
-从backend执行`npm run types:web`生成全部API契约的`web/types.ts`和`docs/API接口清单.md`（命令同时完成格式化）。backend lint包含`types:web:check`，类型过期时失败。
-
 独立扫描、章节排序修复及手动 stop 的捕获错误同样只记录固定提示和安全错误码，操作名分别为 maintenance.scan、maintenance.fix-chapter-order、maintenance.stop。正常目录树/进度及系统命令输出仍保留；整理命令和第三方输出尚未全面核查。stop 仍是手动强制结束占用进程的命令，不因日志改动变成安全的进程身份检查。
 
 ## Web 管理端
@@ -122,7 +120,7 @@ Pop-Location
 | `npm run stop` | 手动强制终止 Windows 配置端口上的监听进程，不核实进程身份；其他平台提示跳过 |
 | `npm run build` | 编译 TypeScript 到 `dist/` |
 | `npm run start` | 运行已编译的 `dist/server.js`，需先构建 |
-| `npm run lint` | 只执行格式、ESLint 和类型检查；不生成 dist、不运行测试、不操作漫画数据；CI 门禁 |
+| `npm run lint` | 检查格式、ESLint、TypeScript 类型及 API 契约生成文件是否最新；不生成 dist、不运行测试、不操作漫画数据 |
 | `npm run fix` | 先自动修复 lint，再格式化 src 下的 TypeScript 文件；lint 仍有错误或警告时返回失败并停止后续格式化 |
 | `npm run test` | 先构建生成 dist，再运行测试；使用临时目录中的测试文件，可启动本机临时 HTTP 服务，不扫描真实漫画库或连接业务数据库；CI 门禁 |
 | `npm run setup` | 初始化数据库、扫描并增量导入漫画、可选清理项目 Redis 缓存；保留已有 ID |
@@ -133,6 +131,8 @@ Pop-Location
 | `npm run comics:organize` | 先展开 original，再将无子目录漫画的根图片归入第1話；不更新数据库 |
 | `npm run comics:fix-chapter-order` | 不重扫磁盘，修复数据库章节排序和封面，再可选清缓存 |
 | `npm run cache:clear` | 清理本项目 Redis 缓存；Redis 不可用时失败；加 `-- --optional` 可在不可用时跳过 |
+| `npm run types:web` | 校验路由与响应类型，生成并格式化 `web/types.ts`，更新 `docs/API接口清单.md` |
+| `npm run types:web:check` | 只校验契约和上述两个文件，文件缺失或过期时失败；已包含在 lint 中 |
 
 `comics:organize` 的参数示例（同一个命令，不是额外入口）：
 
