@@ -77,9 +77,15 @@ class _RecentReadingListState extends ConsumerState<RecentReadingList> {
               ? const EmptyListView(message: '暂无最近阅读')
               : ListView.separated(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.xs,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                  ),
                   itemCount: items.length + 1,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppSpacing.sm),
                   itemBuilder: (ctx, i) {
                     if (i == 0) {
                       return _CollectionHeading(
@@ -122,6 +128,7 @@ class _FavoritesListState extends ConsumerState<FavoritesList> {
     final async = ref.watch(currentFavoritesProvider);
     final mutations = ref.watch(favoriteMutationsProvider);
     final items = async.value ?? const <Comic>[];
+    final inset = ComicGrid.horizontalPadding(context);
     final loading = async.isLoading && !async.hasValue;
 
     return Center(
@@ -146,7 +153,12 @@ class _FavoritesListState extends ConsumerState<FavoritesList> {
               : Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(28, 8, 28, 20),
+                      padding: EdgeInsets.fromLTRB(
+                        inset,
+                        AppSpacing.xs,
+                        inset,
+                        AppSpacing.lg,
+                      ),
                       child: _CollectionHeading(
                         title: '收藏的漫画',
                         count: '${items.length} 本',
@@ -237,9 +249,15 @@ class _FavoriteAuthorsListState extends ConsumerState<FavoriteAuthorsList> {
                     final rows = (items.length / columns).ceil();
                     return ListView.separated(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.xs,
+                        AppSpacing.md,
+                        AppSpacing.lg,
+                      ),
                       itemCount: rows + 1,
-                      separatorBuilder: (_, _) => const SizedBox(height: 16),
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppSpacing.md),
                       itemBuilder: (context, row) {
                         if (row == 0) {
                           return _CollectionHeading(
@@ -253,7 +271,7 @@ class _FavoriteAuthorsListState extends ConsumerState<FavoriteAuthorsList> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             for (var col = 0; col < columns; col++) ...[
-                              if (col > 0) const SizedBox(width: 16),
+                              if (col > 0) const SizedBox(width: AppSpacing.md),
                               Expanded(
                                 child: start + col < items.length
                                     ? _AuthorCard(
@@ -324,7 +342,7 @@ class _EntryTile extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Row(
             children: [
               ClipRRect(
@@ -341,7 +359,7 @@ class _EntryTile extends StatelessWidget {
                       : _placeholder(context),
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -357,7 +375,7 @@ class _EntryTile extends StatelessWidget {
                       ),
                     ),
                     if (author != null) ...[
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xxs),
                       Text(
                         author!,
                         maxLines: 1,
@@ -365,11 +383,11 @@ class _EntryTile extends StatelessWidget {
                         style: TextStyle(color: c.text2, fontSize: 14),
                       ),
                     ],
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.xxs),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 9,
-                        vertical: 6,
+                        vertical: AppSpacing.xxs,
                       ),
                       decoration: BoxDecoration(
                         color: c.accent.withValues(alpha: 0.10),
@@ -385,7 +403,7 @@ class _EntryTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.xs),
               Icon(Icons.chevron_right, color: c.text2, size: 18),
             ],
           ),
@@ -418,8 +436,8 @@ class _CollectionHeading extends StatelessWidget {
     child: Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 16,
-      runSpacing: 8,
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.xs,
       children: [
         Text(
           '$title · $count',
@@ -461,7 +479,7 @@ class _AuthorCard extends ConsumerWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -472,7 +490,7 @@ class _AuthorCard extends ConsumerWidget {
                   backgroundColor: c.accent.withValues(alpha: 0.10),
                   child: Icon(Icons.person_outline, color: c.accent, size: 22),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -486,7 +504,7 @@ class _AuthorCard extends ConsumerWidget {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xxs),
                       Text(
                         '${author.comicCount} 部作品',
                         style: Theme.of(context).textTheme.bodySmall,
@@ -494,7 +512,7 @@ class _AuthorCard extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.xs),
                 IconButton(
                   tooltip: removing ? '正在取消收藏作者' : '取消收藏作者',
                   onPressed: removing ? null : onRemove,
@@ -507,7 +525,7 @@ class _AuthorCard extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.lg),
             if (books.isLoading && !books.hasValue)
               const SizedBox(
                 height: 96,
@@ -522,8 +540,8 @@ class _AuthorCard extends ConsumerWidget {
               )
             else if (books.value?.isNotEmpty ?? false)
               Wrap(
-                spacing: 10,
-                runSpacing: 10,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
                 children: [
                   for (final comic in books.value!)
                     Tooltip(
@@ -560,7 +578,7 @@ class _AuthorCard extends ConsumerWidget {
                     ),
                 ],
               ),
-            const SizedBox(height: 18),
+            const SizedBox(height: AppSpacing.md),
             OutlinedButton.icon(
               onPressed: openWorks,
               icon: const Icon(Icons.north_east, size: 16),

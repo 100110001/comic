@@ -95,6 +95,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final desktop = isDesktopAt(MediaQuery.of(context).size.width);
+    final inset = ComicGrid.horizontalPadding(context);
     final sort = ref.watch(librarySortProvider);
     final isRecent = sort == LibrarySort.recent;
     final randomAsync = ref.watch(currentRandomLibraryProvider);
@@ -136,7 +137,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: desktop ? 76 : 64,
-        titleSpacing: desktop ? 28 : 16,
+        titleSpacing: inset,
         title: desktop
             ? Align(
                 alignment: Alignment.centerRight,
@@ -158,7 +159,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
                       isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.sm,
+                      ),
                       prefixIcon: Icon(Icons.search, color: c.text2, size: 20),
                       suffixIcon: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -219,10 +222,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               children: [
                 Padding(
                   padding: EdgeInsets.fromLTRB(
-                    desktop ? 28 : 16,
-                    16,
-                    desktop ? 28 : 16,
-                    16,
+                    inset,
+                    AppSpacing.md,
+                    inset,
+                    AppSpacing.md,
                   ),
                   child: PageHeading(
                     title: submittedKeyword.isEmpty
@@ -234,8 +237,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                               : '${random.total} 部漫画 · ${isRecent ? '最新入库的漫画排在前面' : '发现下一本想读的故事'}'
                         : '“$submittedKeyword” · ${search?.total ?? 0} 部漫画',
                     action: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         if (submittedKeyword.isEmpty)
@@ -268,14 +271,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                 ? null
                                 : Padding(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 12,
+                                      horizontal: AppSpacing.sm,
+                                      vertical: AppSpacing.sm,
                                     ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         const Icon(Icons.sort, size: 18),
-                                        const SizedBox(width: 8),
+                                        const SizedBox(width: AppSpacing.xs),
                                         Text(isRecent ? '最近入库' : '随机推荐'),
                                         const Icon(Icons.arrow_drop_down),
                                       ],
@@ -404,7 +407,12 @@ class _FloatingContinueBar extends StatelessWidget {
           onReturn();
         },
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.sm,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.sm,
+          ),
           child: Row(
             children: [
               ClipRRect(
@@ -421,7 +429,7 @@ class _FloatingContinueBar extends StatelessWidget {
                       : _placeholder(context),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -430,7 +438,7 @@ class _FloatingContinueBar extends StatelessWidget {
                       '继续阅读',
                       style: TextStyle(color: c.accent, fontSize: 14),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(
                       comic.title,
                       maxLines: 1,
@@ -441,7 +449,7 @@ class _FloatingContinueBar extends StatelessWidget {
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(
                       '${entry.chapterTitle} · 第${entry.pageNumber + 1}页',
                       maxLines: 1,
@@ -451,7 +459,7 @@ class _FloatingContinueBar extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.sm),
               Icon(Icons.play_circle_fill, color: c.accent, size: 36),
             ],
           ),

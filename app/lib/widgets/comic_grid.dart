@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/comic.dart';
+import '../platform.dart';
+import '../theme.dart';
 import 'comic_card.dart';
 import 'status_views.dart';
 import 'loading_placeholders.dart';
@@ -43,6 +45,11 @@ class ComicGrid extends StatelessWidget {
 
   static const double _maxGridWidth = 1920;
 
+  static double horizontalPadding(BuildContext context) =>
+      isDesktopAt(MediaQuery.sizeOf(context).width)
+      ? AppSpacing.lg
+      : AppSpacing.md;
+
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -57,7 +64,7 @@ class ComicGrid extends StatelessWidget {
               });
             }
             final spacing = constraints.maxWidth < 600 ? 10.0 : 20.0;
-            final padding = constraints.maxWidth < 600 ? 16.0 : 28.0;
+            final padding = horizontalPadding(ctx);
             // 与卡片共享文字高度，系统放大字体后仍容纳单行标题和作者。
             final cardWidth =
                 (constraints.maxWidth - padding * 2 - spacing * (columns - 1)) /
@@ -99,14 +106,26 @@ class ComicGrid extends StatelessWidget {
                               SizedBox(
                                 height: textHeight,
                                 child: const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 12),
+                                  padding: ComicCard.textPadding,
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      SkeletonBlock(height: 14),
-                                      SizedBox(height: 8),
-                                      SkeletonBlock(height: 10, width: 80),
+                                      Expanded(
+                                        child: Center(
+                                          child: SkeletonBlock(height: 14),
+                                        ),
+                                      ),
+                                      SizedBox(height: ComicCard.lineGap),
+                                      Expanded(
+                                        child: Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: SkeletonBlock(
+                                            height: 10,
+                                            width: 80,
+                                          ),
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),

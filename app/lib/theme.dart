@@ -1,11 +1,22 @@
 import 'package:flutter/material.dart';
 
 // ---- 圆角令牌（浅/深共用） ----
-const kRadiusSmall = 6.0;
-const kRadiusThumb = 8.0;
-const kRadiusButton = 8.0;
-const kRadiusCard = 12.0;
-const kRadiusFloat = 14.0;
+const kRadiusSmall = 4.0;
+const kRadiusThumb = 6.0;
+const kRadiusButton = 6.0;
+const kRadiusCard = 10.0;
+const kRadiusFloat = 12.0;
+
+/// 全 App 共用的 4px 基准间距档位，特殊布局仍可使用语义明确的局部尺寸。
+abstract final class AppSpacing {
+  static const xxs = 4.0;
+  static const xs = 8.0;
+  static const sm = 12.0;
+  static const md = 16.0;
+  static const lg = 24.0;
+  static const xl = 32.0;
+  static const xxl = 48.0;
+}
 
 /// 双套颜色令牌：组件通过 `context.appColors.*` 取色。
 @immutable
@@ -41,35 +52,35 @@ class AppColors extends ThemeExtension<AppColors> {
   });
 
   static const dark = AppColors(
-    bg: Color(0xFF111318),
-    surface1: Color(0xFF191c23),
-    surface2: Color(0xFF222630),
-    border: Color(0xFF303540),
-    borderStrong: Color(0xFF303540),
-    accent: Color(0xFF91b2ee),
-    text1: Color(0xFFe8ebf2),
-    text2: Color(0xFF9aa3b3),
-    favorite: Color(0xFFf778ba),
-    star: Color(0xFFf5c542),
+    bg: Color(0xFF09090B),
+    surface1: Color(0xFF111113),
+    surface2: Color(0xFF18181B),
+    border: Color(0xFF27272A),
+    borderStrong: Color(0xFF3F3F46),
+    accent: Color(0xFFFAFAFA),
+    text1: Color(0xFFFAFAFA),
+    text2: Color(0xFFA1A1AA),
+    favorite: Color(0xFFFB7185),
+    star: Color(0xFFFACC15),
     readerBg: Colors.black,
-    readerBar: Color(0xFF191c23),
-    navBg: Color(0xFF14171d),
+    readerBar: Color(0xFF18181B),
+    navBg: Color(0xFF09090B),
   );
 
   static const light = AppColors(
-    bg: Color(0xFFf3f5f9),
-    surface1: Color(0xFFffffff),
-    surface2: Color(0xFFe9eef5),
-    border: Color(0xFFd8e0eb),
-    borderStrong: Color(0xFFd8e0eb),
-    accent: Color(0xFF365f9c),
-    text1: Color(0xFF202936),
-    text2: Color(0xFF59677a),
-    favorite: Color(0xFFd03592),
-    star: Color(0xFF9a6700),
+    bg: Color(0xFFF4F4F5),
+    surface1: Color(0xFFFAFAFA),
+    surface2: Color(0xFFE4E4E7),
+    border: Color(0xFFE4E4E7),
+    borderStrong: Color(0xFFD4D4D8),
+    accent: Color(0xFF18181B),
+    text1: Color(0xFF18181B),
+    text2: Color(0xFF62626B),
+    favorite: Color(0xFFE11D48),
+    star: Color(0xFFA16207),
     readerBg: Color(0xFFf6f5f2),
-    readerBar: Color(0xFFffffff),
-    navBg: Color(0xFFffffff),
+    readerBar: Color(0xFFFFFFFF),
+    navBg: Color(0xFFFAFAFA),
   );
 
   @override
@@ -146,19 +157,21 @@ ThemeData buildAppTheme(Brightness brightness) {
     brightness: brightness,
     primary: c.accent,
     onPrimary: brightness == Brightness.dark
-        ? const Color(0xFF14213b)
-        : Colors.white,
+        ? const Color(0xFF18181B)
+        : const Color(0xFFFAFAFA),
     secondary: c.accent,
-    onSecondary: brightness == Brightness.dark ? Colors.black : Colors.white,
+    onSecondary: brightness == Brightness.dark
+        ? const Color(0xFF18181B)
+        : const Color(0xFFFAFAFA),
     secondaryContainer: c.surface2,
     onSecondaryContainer: c.text1,
-    surface: c.surface1,
+    surface: c.bg,
     onSurface: c.text1,
     onSurfaceVariant: c.text2,
     outline: c.border,
     error: brightness == Brightness.dark
-        ? const Color(0xFFf85149)
-        : const Color(0xFFcf222e),
+        ? const Color(0xFFF87171)
+        : const Color(0xFFDC2626),
     onError: brightness == Brightness.dark ? Colors.black : Colors.white,
   );
   final textTheme = TextTheme(
@@ -171,7 +184,7 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
     titleMedium: TextStyle(
       fontSize: 18,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w500,
       color: c.text1,
       fontFamilyFallback: cjkFallback,
     ),
@@ -195,12 +208,13 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
     labelLarge: TextStyle(
       fontSize: 16,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w500,
       color: c.text1,
       fontFamilyFallback: cjkFallback,
     ),
     labelMedium: TextStyle(
       fontSize: 14,
+      fontWeight: FontWeight.w500,
       color: c.text1,
       fontFamilyFallback: cjkFallback,
     ),
@@ -247,7 +261,7 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: c.navBg,
-      indicatorColor: c.accent.withValues(alpha: 0.14),
+      indicatorColor: c.surface2,
       elevation: 0,
       height: 80,
       labelTextStyle: WidgetStateProperty.resolveWith(
@@ -256,13 +270,13 @@ ThemeData buildAppTheme(Brightness brightness) {
           fontWeight: states.contains(WidgetState.selected)
               ? FontWeight.w600
               : FontWeight.w400,
-          color: states.contains(WidgetState.selected) ? c.accent : c.text2,
+          color: states.contains(WidgetState.selected) ? c.text1 : c.text2,
           fontFamilyFallback: cjkFallback,
         ),
       ),
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(
-          color: states.contains(WidgetState.selected) ? c.accent : c.text2,
+          color: states.contains(WidgetState.selected) ? c.text1 : c.text2,
         ),
       ),
     ),
@@ -294,7 +308,13 @@ ThemeData buildAppTheme(Brightness brightness) {
         foregroundColor: c.text1,
         backgroundColor: c.surface2,
         side: BorderSide(color: c.border),
+        minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        textStyle: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w500,
+          fontFamilyFallback: cjkFallback,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(kRadiusButton),
         ),
@@ -316,6 +336,16 @@ ThemeData buildAppTheme(Brightness brightness) {
       textStyle: textTheme.bodyMedium,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(kRadiusCard),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: c.surface1,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: textTheme.titleMedium,
+      contentTextStyle: textTheme.bodyMedium,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(kRadiusFloat),
+        side: BorderSide(color: c.border),
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
@@ -348,7 +378,10 @@ ThemeData buildAppTheme(Brightness brightness) {
       filled: true,
       fillColor: c.surface1,
       hintStyle: TextStyle(color: c.text2),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(kRadiusButton),
         borderSide: BorderSide(color: c.border),
@@ -396,10 +429,10 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
     navigationRailTheme: NavigationRailThemeData(
       backgroundColor: c.navBg,
-      indicatorColor: c.accent.withValues(alpha: 0.15),
-      selectedIconTheme: IconThemeData(color: c.accent),
+      indicatorColor: c.surface2,
+      selectedIconTheme: IconThemeData(color: c.text1),
       unselectedIconTheme: IconThemeData(color: c.text2),
-      selectedLabelTextStyle: TextStyle(color: c.accent, fontSize: 14),
+      selectedLabelTextStyle: TextStyle(color: c.text1, fontSize: 14),
       unselectedLabelTextStyle: TextStyle(color: c.text2, fontSize: 14),
       labelType: NavigationRailLabelType.all,
     ),
@@ -411,9 +444,9 @@ ThemeData buildAppTheme(Brightness brightness) {
       elevation: 0,
     ),
     tabBarTheme: TabBarThemeData(
-      labelColor: c.accent,
+      labelColor: c.text1,
       unselectedLabelColor: c.text2,
-      indicatorColor: c.accent,
+      indicatorColor: c.text1,
       dividerColor: Colors.transparent,
       labelStyle: textTheme.labelLarge,
       unselectedLabelStyle: textTheme.bodyMedium,

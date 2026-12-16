@@ -88,7 +88,9 @@ class _ReaderSettingsControlsState
   }
 
   Widget _row(String title, String description, Widget control) => Padding(
-    padding: EdgeInsets.symmetric(vertical: widget.compact ? 8 : 20),
+    padding: EdgeInsets.symmetric(
+      vertical: widget.compact ? AppSpacing.xs : AppSpacing.lg,
+    ),
     child: LayoutBuilder(
       builder: (context, constraints) {
         final label = Text(
@@ -105,21 +107,25 @@ class _ReaderSettingsControlsState
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 SizedBox(width: 76, child: caption),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(child: control),
               ],
             );
           }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [caption, const SizedBox(height: 6), control],
+            children: [
+              caption,
+              const SizedBox(height: AppSpacing.xxs),
+              control,
+            ],
           );
         }
         final descriptionLabel = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             label,
-            const SizedBox(height: 5),
+            const SizedBox(height: AppSpacing.xxs),
             Text(description, style: Theme.of(context).textTheme.bodySmall),
           ],
         );
@@ -128,14 +134,18 @@ class _ReaderSettingsControlsState
           return Row(
             children: [
               Expanded(child: descriptionLabel),
-              const SizedBox(width: 20),
+              const SizedBox(width: AppSpacing.lg),
               Flexible(child: control),
             ],
           );
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [descriptionLabel, const SizedBox(height: 12), control],
+          children: [
+            descriptionLabel,
+            const SizedBox(height: AppSpacing.sm),
+            control,
+          ],
         );
       },
     ),
@@ -148,14 +158,14 @@ class _ReaderSettingsControlsState
   ) {
     final c = context.appColors;
     return Wrap(
-      spacing: widget.compact ? 4 : 6,
-      runSpacing: 6,
+      spacing: widget.compact ? AppSpacing.xxs : AppSpacing.xs,
+      runSpacing: AppSpacing.xs,
       children: [
         for (final option in labels.entries)
           ChoiceChip(
             label: Text(option.value),
             labelPadding: widget.compact
-                ? const EdgeInsets.symmetric(horizontal: 6)
+                ? const EdgeInsets.symmetric(horizontal: AppSpacing.xxs)
                 : null,
             selected: selected == option.key,
             showCheckmark: false,

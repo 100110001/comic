@@ -67,8 +67,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
             enabledBorder: InputBorder.none,
             focusedBorder: InputBorder.none,
             contentPadding: const EdgeInsets.symmetric(
-              horizontal: 8,
-              vertical: 12,
+              horizontal: AppSpacing.xs,
+              vertical: AppSpacing.sm,
             ),
             isDense: true,
             prefixIcon: Icon(Icons.search, color: c.text2, size: 20),
@@ -80,11 +80,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(
-              MediaQuery.sizeOf(context).width < 600 ? 16 : 28,
-              20,
-              MediaQuery.sizeOf(context).width < 600 ? 16 : 28,
-              20,
+            padding: EdgeInsets.symmetric(
+              horizontal: ComicGrid.horizontalPadding(context),
+              vertical: 20,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -93,7 +91,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                   submittedKeyword.isEmpty ? '搜索' : '搜索结果',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   submittedKeyword.isEmpty
                       ? '找到下一本想读的漫画'

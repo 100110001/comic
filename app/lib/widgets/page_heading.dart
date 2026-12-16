@@ -22,7 +22,7 @@ class PageHeading extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(title, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             subtitle,
             maxLines: 2,
@@ -39,13 +39,17 @@ class PageHeading extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
-          children: [heading, const SizedBox(height: 14), action!],
+          children: [
+            heading,
+            const SizedBox(height: AppSpacing.sm),
+            action!,
+          ],
         );
       }
       return Row(
         children: [
           Expanded(child: heading),
-          const SizedBox(width: 24),
+          const SizedBox(width: AppSpacing.lg),
           action!,
         ],
       );

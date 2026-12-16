@@ -1,3 +1,4 @@
+import '../theme.dart';
 import 'package:flutter/material.dart';
 
 /// 连续阅读的会话缩放。滑杆、按钮和手势共用同一范围。
@@ -51,7 +52,7 @@ class ReaderZoomControls extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.xs),
         Text(
           mobile ? '双指捏合缩放，放大后可横向拖动' : 'Ctrl + 滚轮缩放，放大后可横向拖动',
           style: Theme.of(context).textTheme.bodySmall,

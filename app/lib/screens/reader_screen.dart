@@ -1224,7 +1224,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.xs,
+                    AppSpacing.xs,
+                    AppSpacing.xs,
+                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -1260,7 +1265,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                 Flexible(
                   child: SingleChildScrollView(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.md,
+                        AppSpacing.lg,
+                        AppSpacing.lg,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -1311,7 +1321,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _progressControl(),
-      const SizedBox(height: 4),
+      const SizedBox(height: AppSpacing.xxs),
       Row(
         children: [
           Expanded(
@@ -1389,7 +1399,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         const ReaderSettingsControls(compact: true),
         const Divider(height: 32),
         Text('自动滚动／翻页', style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.sm),
         if (_scrollReading) ...[
           Text('滚动速度：${_scrollSpeed.round()} 像素／秒'),
           Slider(
@@ -1416,7 +1426,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         ),
         const Divider(height: 32),
         Text('图片信息', style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.sm),
         Text(
           image == null
               ? '暂无图片'
@@ -1424,14 +1434,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         ),
         if (image != null)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
             child: Text(
               image.filename,
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
         if (ref.watch(localReadingProgressProvider(_comicId)) != null) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
           OutlinedButton.icon(
             onPressed: _saveProgress,
             icon: const Icon(Icons.cloud_upload_outlined),
@@ -1578,7 +1588,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                       itemBuilder: (ctx, i) {
                         if (i == images.length) {
                           return Padding(
-                            padding: const EdgeInsets.all(24),
+                            padding: const EdgeInsets.all(AppSpacing.lg),
                             child: Column(
                               children: [
                                 if (_flowLoading)

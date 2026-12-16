@@ -111,7 +111,7 @@ class ImageLoadingPlaceholder extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) => Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(AppSpacing.sm),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -122,14 +122,14 @@ class ImageLoadingPlaceholder extends StatelessWidget {
                       color: context.appColors.text2,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.sm),
                   Text(
                     label,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: context.appColors.text2),
                   ),
                   if (value != null) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.sm),
                     SizedBox(
                       width: 120,
                       child: LinearProgressIndicator(value: value),
@@ -157,7 +157,7 @@ class ComicInfoSkeleton extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1120),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: SkeletonPulse(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -169,13 +169,13 @@ class ComicInfoSkeleton extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         SkeletonBlock(height: 24, width: 260),
-                        SizedBox(height: 16),
+                        SizedBox(height: AppSpacing.md),
                         SkeletonBlock(height: 14, width: 140),
-                        SizedBox(height: 24),
+                        SizedBox(height: AppSpacing.lg),
                         SkeletonBlock(height: 14),
-                        SizedBox(height: 10),
+                        SizedBox(height: AppSpacing.sm),
                         SkeletonBlock(height: 14),
-                        SizedBox(height: 24),
+                        SizedBox(height: AppSpacing.lg),
                         SkeletonBlock(height: 44, width: 180),
                       ],
                     );
@@ -191,21 +191,25 @@ class ComicInfoSkeleton extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               cover,
-                              SizedBox(width: 28),
+                              SizedBox(width: AppSpacing.lg),
                               Expanded(child: info),
                             ],
                           )
                         : const Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [cover, SizedBox(height: 24), info],
+                            children: [
+                              cover,
+                              SizedBox(height: AppSpacing.lg),
+                              info,
+                            ],
                           );
                   },
                 ),
                 if (chapters) ...[
-                  const SizedBox(height: 32),
+                  const SizedBox(height: AppSpacing.xl),
                   for (var i = 0; i < 5; i++)
                     const Padding(
-                      padding: EdgeInsets.only(bottom: 12),
+                      padding: EdgeInsets.only(bottom: AppSpacing.sm),
                       child: SkeletonBlock(height: 56),
                     ),
                 ],
@@ -227,21 +231,21 @@ class ReadingListSkeleton extends StatelessWidget {
     child: SkeletonPulse(
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.md),
         itemCount: 6,
-        separatorBuilder: (_, _) => const SizedBox(height: 16),
+        separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
         itemBuilder: (_, _) => const Row(
           children: [
             SkeletonBlock(width: 66, height: 88),
-            SizedBox(width: 16),
+            SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SkeletonBlock(height: 18),
-                  SizedBox(height: 14),
+                  SizedBox(height: AppSpacing.sm),
                   SkeletonBlock(height: 12, width: 120),
-                  SizedBox(height: 10),
+                  SizedBox(height: AppSpacing.sm),
                   SkeletonBlock(height: 12, width: 160),
                 ],
               ),

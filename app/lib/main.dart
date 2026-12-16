@@ -294,11 +294,16 @@ class _DesktopSidebar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 32, 16, 36),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+            ),
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(AppSpacing.xs),
                   decoration: BoxDecoration(
                     color: c.accent,
                     borderRadius: BorderRadius.circular(kRadiusButton),
@@ -309,7 +314,7 @@ class _DesktopSidebar extends StatelessWidget {
                     size: 22,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -338,12 +343,17 @@ class _DesktopSidebar extends StatelessWidget {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
               children: [
                 for (var i = 0; i < _mainNavItems.length; i++) ...[
                   if (i == 0 || i == 1)
                     Padding(
-                      padding: EdgeInsets.fromLTRB(12, i == 0 ? 0 : 28, 12, 10),
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.xs,
+                        i == 0 ? 0 : AppSpacing.lg,
+                        AppSpacing.xs,
+                        AppSpacing.xs,
+                      ),
                       child: Text(
                         i == 0 ? '浏览' : '我的书库',
                         style: TextStyle(
@@ -354,7 +364,7 @@ class _DesktopSidebar extends StatelessWidget {
                         ),
                       ),
                     ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xxs),
                   _SideNavItem(
                     icon: _mainNavItems[i].icon,
                     selectedIcon: _mainNavItems[i].selectedIcon,
@@ -368,7 +378,12 @@ class _DesktopSidebar extends StatelessWidget {
           ),
           const Divider(height: 1, indent: 12, endIndent: 12),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xs,
+              AppSpacing.xxs,
+              AppSpacing.xs,
+              AppSpacing.xs,
+            ),
             child: _SideNavItem(
               icon: Icons.settings_outlined,
               selectedIcon: Icons.settings,
@@ -407,24 +422,27 @@ class _SideNavItemState extends State<_SideNavItem> {
   Widget build(BuildContext context) {
     final c = context.appColors;
     final selected = widget.selected;
-    final fg = selected ? c.accent : c.text2;
+    final fg = selected ? c.text1 : c.text2;
     return Semantics(
       button: true,
       selected: selected,
       child: Pressable(
         onTap: widget.onTap,
-        hoverColor: selected ? Colors.transparent : c.surface2,
+        hoverColor: selected
+            ? Colors.transparent
+            : c.text1.withValues(alpha: 0.05),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOut,
           decoration: BoxDecoration(
-            color: selected
-                ? c.accent.withValues(alpha: 0.12)
-                : Colors.transparent,
+            color: selected ? c.surface2 : Colors.transparent,
             borderRadius: BorderRadius.circular(kRadiusButton),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xs,
+              vertical: AppSpacing.xs,
+            ),
             child: Row(
               children: [
                 Icon(
@@ -432,7 +450,7 @@ class _SideNavItemState extends State<_SideNavItem> {
                   size: 20,
                   color: fg,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
                     widget.label,
@@ -469,7 +487,12 @@ class _PageScaffold extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(28, 28, 28, 20),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.md,
+            ),
             child: PageHeading(title: title, subtitle: subtitle),
           ),
           Expanded(child: child),

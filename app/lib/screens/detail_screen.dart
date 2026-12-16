@@ -231,7 +231,12 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                 return CustomScrollView(
                   slivers: [
                     SliverPadding(
-                      padding: EdgeInsets.fromLTRB(inset, 16, inset, 24),
+                      padding: EdgeInsets.fromLTRB(
+                        inset,
+                        AppSpacing.md,
+                        inset,
+                        AppSpacing.lg,
+                      ),
                       sliver: SliverToBoxAdapter(child: header),
                     ),
                     SliverPadding(
@@ -320,7 +325,7 @@ class _Header extends StatelessWidget {
           ],
         ),
         if (comic.author?.trim().isNotEmpty == true) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xs),
           Row(
             children: [
               Flexible(
@@ -354,10 +359,10 @@ class _Header extends StatelessWidget {
             ],
           ),
         ],
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.xs),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xs,
           children: [
             _stat(
               context,
@@ -386,7 +391,7 @@ class _Header extends StatelessWidget {
           label: Text(favorited ? '取消收藏' : '收藏漫画'),
           onPressed: onToggleFavorite,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.sm),
         Tooltip(
           message: '在运行后端的电脑上打开漫画原文件夹',
           child: OutlinedButton.icon(
@@ -395,13 +400,13 @@ class _Header extends StatelessWidget {
             onPressed: onOpenDirectory,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.md),
         if (progress != null) ...[
           Text(
             '上次读到第 ${progress!.pageNumber + 1} 页',
             style: Theme.of(context).textTheme.bodySmall,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xs),
         ],
         FilledButton.icon(
           icon: const Icon(Icons.menu_book_outlined, size: 20),
@@ -417,9 +422,10 @@ class _Header extends StatelessWidget {
       ],
     );
     return Container(
-      padding: EdgeInsets.all(vertical ? 28 : 16),
+      padding: EdgeInsets.all(vertical ? AppSpacing.lg : AppSpacing.md),
       decoration: BoxDecoration(
         color: c.surface1,
+        border: Border.all(color: c.border),
         borderRadius: BorderRadius.circular(kRadiusCard),
       ),
       child: vertical
@@ -427,13 +433,13 @@ class _Header extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 cover,
-                const SizedBox(width: 28),
+                const SizedBox(width: AppSpacing.lg),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       metadata,
-                      const SizedBox(height: 28),
+                      const SizedBox(height: AppSpacing.lg),
                       Align(
                         alignment: Alignment.centerLeft,
                         child: ConstrainedBox(
@@ -453,11 +459,11 @@ class _Header extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     cover,
-                    const SizedBox(width: 16),
+                    const SizedBox(width: AppSpacing.md),
                     Expanded(child: metadata),
                   ],
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppSpacing.lg),
                 actions,
               ],
             ),
@@ -467,7 +473,10 @@ class _Header extends StatelessWidget {
   Widget _stat(BuildContext context, IconData icon, String label) {
     final c = context.appColors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xxs,
+      ),
       decoration: BoxDecoration(
         color: c.surface2,
         borderRadius: BorderRadius.circular(kRadiusSmall),
@@ -476,7 +485,7 @@ class _Header extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 14, color: c.accent),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpacing.xxs),
           Text(label, style: TextStyle(color: c.accent, fontSize: 14)),
         ],
       ),
@@ -512,13 +521,21 @@ class _ChapterList extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.appColors;
     final sliver = SliverPadding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.xs,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
       sliver: SliverList.builder(
         itemCount: chapters.length + 1,
         itemBuilder: (ctx, i) {
           if (i == 0) {
             return Padding(
-              padding: const EdgeInsets.only(top: 12, bottom: 20),
+              padding: const EdgeInsets.only(
+                top: AppSpacing.sm,
+                bottom: AppSpacing.lg,
+              ),
               child: Row(
                 children: [
                   Icon(
@@ -526,9 +543,9 @@ class _ChapterList extends StatelessWidget {
                     color: c.accent,
                     size: 20,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.xs),
                   Text('章节目录', style: Theme.of(ctx).textTheme.titleMedium),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpacing.sm),
                   Text(
                     '${chapters.length} 话',
                     style: TextStyle(color: c.text2, fontSize: 14),
@@ -540,7 +557,7 @@ class _ChapterList extends StatelessWidget {
           final ch = chapters[i - 1];
           final isCurrent = ch.id == currentChapterId;
           return Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
             child: Material(
               color: c.surface1,
               borderRadius: BorderRadius.circular(kRadiusButton),
