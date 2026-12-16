@@ -24,3 +24,22 @@ export function checkWebVersion(version: string, policy: unknown) {
   if (!below(current, latest)) return null;
   return { latest: latest.join("."), required: below(current, minimum) };
 }
+
+export function checkServerVersion(current: string, minimum: string, health: unknown) {
+  if (!health || typeof health !== "object" || !("status" in health) || health.status !== "ok")
+    throw new Error("服务器状态无效");
+  const legacy = !("version" in health) && !("minimumSupportedVersion" in health);
+  const server = parts(legacy ? "0.0.0" : "version" in health ? health.version : undefined);
+  const required = parts(
+    legacy
+      ? "0.0.0"
+      : "minimumSupportedVersion" in health
+        ? health.minimumSupportedVersion
+        : undefined,
+  );
+  if (below(server, required)) throw new Error("后端最低版本越界");
+  if (below(parts(current), required))
+    return "请更新管理端至 v" + required.join(".") + " 或更高版本";
+  if (below(server, parts(minimum))) return "请升级后端至 v" + minimum + " 或更高版本";
+  return "";
+}

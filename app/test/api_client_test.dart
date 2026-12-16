@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:comic/models/image_item.dart';
+import 'package:comic/system_version.dart';
 import 'dart:async';
 
 import 'package:comic/services/api_client.dart';
@@ -18,6 +19,64 @@ void main() {
     client: MockClient(handler),
     timeout: timeout,
   );
+
+  test('前后端分别检查门槛，旧后端仅在没有最低要求时放行', () {
+    const data = {'version': '1.2.10', 'minimumSupportedVersion': '1.2.3'};
+    checkServerVersion(data, '1.2.3', '1.2.2');
+    checkServerVersion({}, '1.2.3', '0.0.0');
+    expect(
+      () => checkServerVersion(data, '1.2.2', '0.0.0'),
+      throwsA(predicate((e) => e.toString().contains('升级客户端'))),
+    );
+    expect(
+      () => checkServerVersion(data, '2.0.0', '1.2.11'),
+      throwsA(predicate((e) => e.toString().contains('升级后端'))),
+    );
+    expect(
+      () => checkServerVersion({}, '2.0.0', '1.0.0'),
+      throwsA(isA<UserVisibleException>()),
+    );
+    expect(
+      () => checkServerVersion({'version': '1.0.0'}, '2.0.0', '0.0.0'),
+      throwsA(isA<UserVisibleException>()),
+    );
+  });
+
+  test('同会话共享健康检查，不兼容时业务请求不会发出，重试恢复', () async {
+    var compatible = false;
+    final paths = <String>[];
+    final client = ApiClient(
+      baseUrl: 'http://example.test',
+      generation: 1,
+      verifyServer: true,
+      client: MockClient((request) async {
+        paths.add(request.url.path);
+        final version = request.headers['X-Comic-Version']!;
+        expect(request.headers['X-Comic-Minimum-Version'], isNotNull);
+        final server = compatible ? version : '999999.0.0';
+        final data = request.url.path == '/api/health'
+            ? {
+                'status': 'ok',
+                'version': server,
+                'minimumSupportedVersion': server,
+              }
+            : [];
+        return http.Response(
+          jsonEncode({'code': 0, 'data': data, 'total': 0}),
+          200,
+        );
+      }),
+    );
+    await expectLater(
+      Future.wait([client.getComics(), client.getComics(keyword: 'a')]),
+      throwsA(isA<UserVisibleException>()),
+    );
+    expect(paths, ['/api/health']);
+    compatible = true;
+    await client.getComics();
+    await client.getComics();
+    expect(paths, ['/api/health', '/api/health', '/api/comics', '/api/comics']);
+  });
 
   test('相同在途查询共享网络请求，完成后可再次查询', () async {
     final responses = <Completer<http.Response>>[];
@@ -180,7 +239,7 @@ void main() {
   test('健康检查严格匹配漫画服务响应', () async {
     final client = clientWith(
       (_) async => http.Response(
-        '{"code":0,"message":"success","data":{"status":"ok"}}',
+        '{"code":0,"message":"success","data":{"status":"ok","version":"$systemVersion","minimumSupportedVersion":"$minimumSupportedVersion"}}',
         200,
       ),
     );

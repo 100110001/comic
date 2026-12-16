@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config.dart';
+import '../system_version.dart';
+import '../models/update_info.dart';
 import '../models/chapter.dart';
 import '../models/comic.dart';
 import '../models/favorite_author.dart';
@@ -14,6 +16,42 @@ import '../models/image_resolution.dart';
 import '../models/reading_progress_entry.dart';
 import '../utils/user_error.dart';
 
+void checkServerVersion(
+  Map<dynamic, dynamic> data,
+  String current,
+  String minimum,
+) {
+  final legacy =
+      !data.containsKey('version') &&
+      !data.containsKey('minimumSupportedVersion');
+  final server = legacy ? '0.0.0' : data['version'];
+  final required = legacy ? '0.0.0' : data['minimumSupportedVersion'];
+  try {
+    if (server is! String ||
+        required is! String ||
+        compareVersions(required, server) > 0) {
+      throw const FormatException();
+    }
+    if (compareVersions(current, required) < 0) {
+      throw UserVisibleException(
+        UserErrorKind.rejected,
+        '请升级客户端至 v$required 或更高版本',
+      );
+    }
+    if (compareVersions(server, minimum) < 0) {
+      throw UserVisibleException(
+        UserErrorKind.rejected,
+        '请升级后端至 v$minimum 或更高版本',
+      );
+    }
+  } on FormatException {
+    throw const UserVisibleException(
+      UserErrorKind.invalidResponse,
+      '服务器版本信息无效',
+    );
+  }
+}
+
 /// 绑定到一个不可变服务器会话的漫画 API 客户端。
 class ApiClient {
   ApiClient({
@@ -21,9 +59,12 @@ class ApiClient {
     required this.generation,
     http.Client? client,
     this.timeout = requestTimeout,
+    this.verifyServer = false,
   }) : _client = client ?? http.Client(),
        _ownsClient = client == null;
 
+  final bool verifyServer;
+  bool _compatible = false;
   final String baseUrl;
   final int generation;
   final Duration timeout;
@@ -68,19 +109,24 @@ class ApiClient {
     String path, {
     Object? body,
   }) async {
+    if (verifyServer && !_compatible && path != '/api/health') {
+      await testConnection();
+    }
     final uri = Uri.parse('$baseUrl$path');
     debugPrint('[API] $method $uri');
 
-    final headers = body == null
-        ? null
-        : const {'Content-Type': 'application/json'};
+    final headers = {
+      'X-Comic-Version': systemVersion,
+      'X-Comic-Minimum-Version': minimumSupportedVersion,
+      if (body != null) 'Content-Type': 'application/json',
+    };
     final encodedBody = body == null ? null : jsonEncode(body);
 
     try {
       late final Future<http.Response> pending;
       switch (method) {
         case 'GET':
-          pending = _client.get(uri);
+          pending = _client.get(uri, headers: headers);
           break;
         case 'POST':
           pending = _client.post(uri, headers: headers, body: encodedBody);
@@ -189,6 +235,7 @@ class ApiClient {
   }
 
   Future<void> testConnection() async {
+    _compatible = false;
     final envelope = await _request('GET', '/api/health');
     final data = envelope['data'];
     if (data is! Map || data['status'] != 'ok') {
@@ -197,6 +244,8 @@ class ApiClient {
         '该地址不是可识别的漫画服务器',
       );
     }
+    checkServerVersion(data, systemVersion, minimumSupportedVersion);
+    _compatible = true;
   }
 
   Future<({List<Comic> list, int total})> getComics({

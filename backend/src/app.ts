@@ -1,3 +1,4 @@
+import { versionCheck } from "./middleware/version";
 import express from "express";
 import type { ErrorRequestHandler } from "express";
 import { fail } from "./utils/response";
@@ -45,6 +46,7 @@ app.use(
 );
 app.use(cors({ exposedHeaders: ["X-Request-Id"] }));
 app.use(observeRequests);
+app.use("/api", versionCheck);
 app.put("/api/comics/:id/progress", readingProgressJson);
 app.post("/api/images/resolve", imageReferencesJson);
 app.post("/api/super-resolution/jobs", imageReferencesJson);

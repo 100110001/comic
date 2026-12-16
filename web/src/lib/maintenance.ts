@@ -1,3 +1,4 @@
+import { apiFetch } from "@/lib/api-fetch";
 import type { MaintenanceInput, MaintenanceJob as Job, MaintenanceSummary } from "../../types";
 
 export const labels = {
@@ -51,7 +52,7 @@ async function request(
   signal: AbortSignal,
   operation?: MaintenanceInput,
 ) {
-  const response = await fetch(url, {
+  const response = await apiFetch(url, {
     method: operation ? "POST" : "GET",
     cache: "no-store",
     signal,

@@ -208,6 +208,8 @@ export interface ApiEndpoints {
   }>;
   "GET /api/health": JsonEndpoint<{
     status: "ok";
+    version: string;
+    minimumSupportedVersion: string;
   }>;
   "GET /api/ready": JsonEndpoint<{
     status: "ready";

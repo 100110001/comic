@@ -99,8 +99,11 @@ typedef ApiClientFactory =
 
 final apiClientFactoryProvider = Provider<ApiClientFactory>(
   (ref) =>
-      ({required baseUrl, required generation}) =>
-          ApiClient(baseUrl: baseUrl, generation: generation),
+      ({required baseUrl, required generation}) => ApiClient(
+        baseUrl: baseUrl,
+        generation: generation,
+        verifyServer: true,
+      ),
 );
 
 final apiClientProvider = Provider<ApiClient>((ref) {

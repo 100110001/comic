@@ -1,3 +1,4 @@
+import { apiFetch } from "@/lib/api-fetch";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -71,7 +72,7 @@ export function ApiDebugPage() {
     let status = "请求失败",
       size: number | undefined;
     try {
-      const response = await fetch(draft.url, {
+      const response = await apiFetch(draft.url, {
         method: draft.method,
         body: draft.body,
         headers: draft.body === undefined ? undefined : { "Content-Type": "application/json" },

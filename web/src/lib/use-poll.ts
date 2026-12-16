@@ -1,3 +1,4 @@
+import { apiFetch } from "@/lib/api-fetch";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export function usePoll<T>(
@@ -18,7 +19,7 @@ export function usePoll<T>(
     setBusy(true);
     const timer = setTimeout(() => controller.abort("timeout"), 10000);
     try {
-      const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+      const response = await apiFetch(url, { cache: "no-store", signal: controller.signal });
       if (!response.ok) throw Error(`HTTP ${response.status}`);
       const json = await response.json();
       if (controller.signal.aborted) throw Error("已取消");

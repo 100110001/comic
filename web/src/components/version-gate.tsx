@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { version } from "../../package.json";
-import { checkWebVersion } from "@/lib/version";
+import { version, minimumSupportedVersion } from "../../package.json";
+import { checkWebVersion, checkServerVersion } from "@/lib/version";
 import { Button } from "@/components/ui/button";
 
 const key = "comic.web.version.v1";
@@ -16,18 +16,32 @@ function cachedVersion() {
 
 export function VersionGate({ children }: { children: ReactNode }) {
   const [update, setUpdate] = useState(cachedVersion);
-  const [pending, setPending] = useState(import.meta.env.PROD);
+  const [pending, setPending] = useState(true);
+  const [problem, setProblem] = useState("");
   const [dismissed, setDismissed] = useState("");
 
   useEffect(() => {
-    if (import.meta.env.DEV) return;
+    async function verify(signal: AbortSignal) {
+      try {
+        const response = await fetch("/api/health", { cache: "no-store", signal });
+        if (!response.ok) throw Error();
+        const body = await response.json();
+        if (body.code !== 0) throw Error();
+        const message = checkServerVersion(version, minimumSupportedVersion, body.data);
+        if (active) setProblem(message);
+      } catch {
+        if (active) setProblem("无法验证后端版本，请检查后端服务后刷新");
+      }
+    }
     let active = true;
     let controller: AbortController | undefined;
     async function check() {
       if (controller) return;
       controller = new AbortController();
       const timer = window.setTimeout(() => controller?.abort(), 4000);
+      const verification = verify(controller.signal);
       try {
+        if (import.meta.env.DEV) return;
         const response = await fetch("/version.json", {
           cache: "no-store",
           signal: controller.signal,
@@ -41,6 +55,7 @@ export function VersionGate({ children }: { children: ReactNode }) {
       } catch {
         // 清单不可用时保留已确认的要求，禁用存储时在线结果仍有效。
       } finally {
+        await verification;
         window.clearTimeout(timer);
         controller = undefined;
         if (active) setPending(false);
@@ -79,7 +94,15 @@ export function VersionGate({ children }: { children: ReactNode }) {
           )}
         </section>
       )}
-      {!update?.required && children}
+      {!update?.required &&
+        (problem ? (
+          <section role="alert" className="flex items-center justify-center gap-3 p-6">
+            <p>{problem}</p>
+            <Button onClick={() => window.location.reload()}>重新检查</Button>
+          </section>
+        ) : (
+          children
+        ))}
     </>
   );
 }
