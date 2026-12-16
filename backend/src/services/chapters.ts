@@ -1,7 +1,6 @@
 import type { ChapterImage as ChapterImageResponse } from "../contracts/catalog";
 import { logFailure } from "../utils/failure-log";
 import fs from "node:fs/promises";
-import path from "node:path";
 import { createHash } from "node:crypto";
 import { db } from "../db/knex";
 import { ServiceError } from "./service-error";
@@ -13,26 +12,27 @@ import {
   readImageDimensions,
 } from "../utils/image-metadata";
 
-const COMIC_ROOT = config.comicRoot;
-
 function fileVersion(stat: { size: number; mtimeMs: number; ctimeMs: number }) {
   return `${stat.size}-${stat.mtimeMs}-${stat.ctimeMs}`;
 }
 
-async function inspectImage(filePath: string) {
-  const url = imagePathUrl(path.relative(COMIC_ROOT, filePath));
+async function inspectImage(stored: string) {
+  const location = config.library.resolve(stored);
+  if (!location) return { url: "/static/", version: null, file: null };
+  const url = imagePathUrl(location.relative);
 
   try {
-    const stat = await fs.stat(filePath);
-    if (!stat.isFile()) return { url, version: null };
+    const stat = await fs.stat(location.file);
+    if (!stat.isFile()) return { url, version: null, file: null };
     const version = fileVersion(stat);
-    return { url: `${url}?v=${version}`, version };
+    return { url: `${url}?v=${version}`, version, file: location.file };
   } catch {
-    return { url, version: null };
+    return { url, version: null, file: null };
   }
 }
 
 interface PendingImage extends ChapterImage {
+  file: string | null;
   version: string;
   previousWidth: number | null;
   previousHeight: number | null;
@@ -57,8 +57,9 @@ interface ChapterImage {
 async function fillDimensions(images: PendingImage[]) {
   await mapImages(images, async (img) => {
     try {
-      const dim = await readImageDimensions(img.path);
-      const current = await fs.stat(img.path);
+      if (!img.file) return;
+      const dim = await readImageDimensions(img.file);
+      const current = await fs.stat(img.file);
       if (
         current.size !== dim.size ||
         current.mtimeMs !== dim.mtimeMs ||
@@ -149,7 +150,13 @@ export async function resolveChapterImages(
   // 缓存命中前也检查文件版本，同名替换不能继续返回旧尺寸和 URL。
   const fingerprint = createHash("sha256")
     .update(
-      JSON.stringify(images.map((img, index) => [img, files[index]!.version])),
+      JSON.stringify(
+        images.map((img, index) => [
+          img,
+          files[index]!.url,
+          files[index]!.version,
+        ]),
+      ),
     )
     .digest("hex");
   const cacheKey = `chapter:${id}:images:${fingerprint}:${requested ?? "all"}`;
@@ -171,6 +178,7 @@ export async function resolveChapterImages(
       verified.height === img.height;
     return {
       ...img,
+      file: files[index]!.file,
       previousWidth: img.width,
       previousHeight: img.height,
       version: version ?? "",

@@ -1,3 +1,5 @@
+import { config } from "../config";
+import { imagePathUrl } from "./image-metadata";
 import type {
   Comic,
   ComicSummary,
@@ -17,11 +19,14 @@ import {
   responseDate as date,
 } from "./response-value";
 function comicSummary(row: Row): ComicSummary {
+  const cover = config.library.resolve(nullableText(row.cover_path));
   return {
     id: responseInteger(row.id, 1),
     title: responseText(row.title),
     author: nullableText(row.author),
-    coverPath: nullableText(row.cover_path),
+    // 老客户端按 /comic/ 截取，始终返回虚拟入口，不能暴露主机目录。
+    coverPath: cover ? "/comic/" + cover.relative : null,
+    coverUrl: cover ? imagePathUrl(cover.relative) : null,
   };
 }
 // 别名值从规范字段派生，避免两份字段更新后不一致。

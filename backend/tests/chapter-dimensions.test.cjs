@@ -73,7 +73,7 @@ async function fixture(t, count = 1) {
           };
         } }) };
         if (name === "../db/knex") return { db };
-        if (name === "../config") return { config: { comicRoot: root } };
+        if (name === "../config") return { config: { comicRoot: root, library: new (require("../dist/utils/library-paths").LibraryPaths)(root, "fixture") } };
         if (name === "../db/redis") return {
           cacheGet: async key => ({ generation: "test", value: cache.get(key) ?? null }),
           cacheSet: async (key, value) => { cache.set(key, structuredClone(value)); },
@@ -196,4 +196,13 @@ test("定向补齐拒绝重复、越界和过大窗口", async t => {
     await h.request(1, { dimensions });
   }
   assert.equal(h.state.reads, 0);
+});
+
+test("相对路径在当前根读取，补尺寸按数据库原值比较", async t => {
+  const h = await fixture(t);
+  h.rows[0].path = "library:fixture/0.gif";
+  const data = await h.request();
+  assert.match(data[0].url, /^\/static\/0\.gif\?v=/);
+  assert.equal(h.rows[0].width, 320);
+  assert.equal(h.rows[0].path, "library:fixture/0.gif");
 });

@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS comics (
   title       VARCHAR(255)  NOT NULL,
   author      VARCHAR(100)  DEFAULT NULL,
   description TEXT          DEFAULT NULL,
-  cover_path  VARCHAR(500)  DEFAULT NULL,         -- 封面图片相对路径
+  cover_path  VARCHAR(500)  DEFAULT NULL,         -- 旧绝对路径或带书库标识的封面相对路径
   source_root VARCHAR(500)  DEFAULT NULL,
   deleted_at  DATETIME      DEFAULT NULL,
   created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS images (
   id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   chapter_id   INT UNSIGNED  NOT NULL,
   filename     VARCHAR(255)  NOT NULL,            -- 原始文件名
-  path         VARCHAR(500)  NOT NULL,            -- 存储相对路径
+  path         VARCHAR(500)  NOT NULL,            -- 旧绝对路径或带书库标识的图片相对路径
   page_number  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   width        SMALLINT UNSIGNED DEFAULT NULL,
   height       SMALLINT UNSIGNED DEFAULT NULL,

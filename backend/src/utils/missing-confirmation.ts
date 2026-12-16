@@ -39,6 +39,10 @@ export function createMissingConfirmation(
     target.port,
     target.database,
     process.platform === "win32" ? resolved.toLowerCase() : resolved,
+    ...(plan.library && plan.library.identity !== plan.library.root
+      ? [plan.library.identity]
+      : []),
+    ...(plan.library?.previous ? [plan.library.previous] : []),
     visibleBeforeImport,
     candidates,
   ];

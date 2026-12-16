@@ -44,11 +44,12 @@ export async function previewMissing() {
   await withImportLock(conn, async (checkConnection) => {
     // scanComics 只扫描；不能调用会写 scan.json 的 scan()。
     const comics = scanComics(config.comicRoot);
+    config.library.validateScan(comics);
     if (comics.length === 0) throw new Error("扫描为空");
     checkConnection();
     const rows = await readComicPresence(conn);
     const scannedIds = await matchScannedComicIds(conn, comics);
-    const plan = planComicPresence(rows, scannedIds, config.comicRoot);
+    const plan = planComicPresence(rows, scannedIds, config.library);
     const missingIds = new Set(
       plan.changes
         .filter((change) => !change.present)

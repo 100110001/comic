@@ -332,6 +332,7 @@ export interface ComicSummary {
   title: string;
   author: string | null;
   coverPath: string | null;
+  coverUrl: string | null;
 }
 
 export interface ComicFields extends ComicSummary {

@@ -11,7 +11,8 @@
 ## 统一字段规则
 
 - 新公开字段使用camelCase。ID、计数、页码为JSON数字；收藏状态为boolean；时间为序列化字符串，无法提供的时间明确null，不输出Date对象。可选字段表示未提供；null表示字段存在但值不可用。
-- 漫画规范字段为coverPath、createdAt、chapterCount、imageCount；章节顺序sortOrder；最近阅读chapterId、chapterTitle、pageNumber、updatedAt；作者comicCount、createdAt。精确结构直接查生成类型，不另维护一份手写前端模型。
+- 漫画封面优先使用 `coverUrl`，以响应所属服务器解析，不能重复编码。例如 `/static/Book%201/01.jpg`。兼容字段 `coverPath` 和 `cover_path` 返回 `/comic/Book 1/01.jpg` 这样的虚拟路径，不能直接交给文件系统。没有可用封面时均为 null。
+- 漫画其他规范字段为 createdAt、chapterCount、imageCount；章节顺序 sortOrder；最近阅读 chapterId、chapterTitle、pageNumber、updatedAt；作者 comicCount、createdAt。精确结构见生成类型。
 - 历史snake_case字段暂保留兼容，由同一规范值派生，标注deprecated；不接受两份不同值。历史客户端读取的字段不删除，时间别名也保留原HTTP兼容。新调用方只使用camelCase。移除别名需要另行评估客户端版本。
 - 列表、随机、收藏与详情的favorited统一boolean；当前Flutter同时识别true和1。计数转成number，原始数据库中未公开的列不通过对象展开泄漏。
 - 分页pageOffset/pageSize/total以及最近阅读deletedComicIds保持响应顶层，不再额外在data内复制；pageOffset是从1开始的页号，不是SQL偏移量。

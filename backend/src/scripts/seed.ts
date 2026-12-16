@@ -1,3 +1,4 @@
+import { LibraryPaths } from "../utils/library-paths";
 import mysql from "mysql2/promise";
 import dotenv from "dotenv";
 import { progress, done } from "../utils/progress";
@@ -86,6 +87,15 @@ async function runImport(
   };
   report("connect");
   const sourceRoot = root === undefined ? undefined : path.resolve(root);
+  const library =
+    sourceRoot === undefined
+      ? undefined
+      : new LibraryPaths(
+          sourceRoot,
+          process.env.COMIC_LIBRARY_ID,
+          process.env.COMIC_LEGACY_ROOT,
+        );
+  const store = (file: string) => library?.store(file) ?? file;
   const databaseTarget = {
     host: process.env.DB_HOST ?? "localhost",
     port: parsePort(process.env.DB_PORT, "DB_PORT", 3306),
@@ -103,13 +113,14 @@ async function runImport(
     report("scan");
     const comics = scan();
     checkScan(comics, root);
+    library?.validateScan(comics);
     checkConnection();
     let visibleBeforeImport: number | undefined;
     if (sourceRoot !== undefined) {
       report("missing-check");
       const before = await readComicPresence(conn);
       const existingIds = await matchScannedComicIds(conn, comics);
-      const initialPlan = planComicPresence(before, existingIds, sourceRoot);
+      const initialPlan = planComicPresence(before, existingIds, library);
       visibleBeforeImport = initialPlan.visibleCount;
       enforceMissingGuard(initialPlan);
       enforceMissingConfirmation(
@@ -129,11 +140,12 @@ async function runImport(
       const batch = comics.slice(offset, offset + COMIC_QUERY_BATCH);
       const resolved = [];
       for (const comic of batch) {
+        const cover = comic.chapters[0]?.images[0]?.path;
         const comicId = await upsertComic(
           conn,
           comic.title,
           comic.author,
-          comic.chapters[0]?.images[0]?.path ?? null,
+          cover ? store(cover) : null,
         );
         if (comicId.new) newComicCount++;
         scannedIds.add(comicId.id);
@@ -188,15 +200,16 @@ async function runImport(
 
           for (let pi = 0; pi < chapter.images.length; pi++) {
             const img = chapter.images[pi]!;
+            const storedPath = store(img.path);
             const current = existingImages?.get(img.filename);
             // 扫描结果仅带入数据库中已知的尺寸，不为生成本地文件读取图片。
-            img.width = current?.path === img.path ? current.width : null;
-            img.height = current?.path === img.path ? current.height : null;
+            img.width = current?.path === storedPath ? current.width : null;
+            img.height = current?.path === storedPath ? current.height : null;
             if (!current) {
               inserted.push([
                 chapterId,
                 img.filename,
-                img.path,
+                storedPath,
                 pi,
                 null,
                 null,
@@ -207,17 +220,17 @@ async function runImport(
                 inserted = [];
               }
             } else if (
-              current.path !== img.path ||
+              current.path !== storedPath ||
               current.page_number !== pi
             ) {
               changed.push({
                 id: current.id,
                 // 路径变化后等待阅读时补齐；只重排页码则保留已有尺寸。
                 values: [
-                  img.path,
+                  storedPath,
                   pi,
-                  current.path === img.path ? current.width : null,
-                  current.path === img.path ? current.height : null,
+                  current.path === storedPath ? current.width : null,
+                  current.path === storedPath ? current.height : null,
                 ],
               });
               if (changed.length === BATCH_SIZE) {
@@ -252,7 +265,7 @@ async function runImport(
     // 只有完整导入成功后才提交删除/恢复状态；失败时保留之前的可见状态。
     report("mark-missing");
     const dbComics = await readComicPresence(conn);
-    const plan = planComicPresence(dbComics, scannedIds, sourceRoot);
+    const plan = planComicPresence(dbComics, scannedIds, library);
     // 固定导入前基数，不能被本次新增/恢复稀释；整组状态事务尚未开始。
     if (visibleBeforeImport !== undefined && sourceRoot !== undefined) {
       enforceMissingGuard(plan, visibleBeforeImport);
@@ -284,7 +297,7 @@ async function runImport(
             change.present
               ? "UPDATE comics SET source_root = ?, deleted_at = NULL WHERE id = ?"
               : "UPDATE comics SET source_root = ?, deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL",
-            [sourceRoot!, change.id],
+            [library!.identity, change.id],
           );
         }
         await conn.commit();

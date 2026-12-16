@@ -33,7 +33,9 @@ export async function resolveImages(
   for (const [index, item] of images.entries()) {
     const row = rows.find((row) => row.id === item.id);
     if (!row) throw new ServiceError("not_found", "图片不存在");
-    const real = await fs.realpath(row.path);
+    const location = config.library.resolve(row.path);
+    if (!location) throw new ServiceError("invalid_input", "图片来源无效");
+    const real = await fs.realpath(location.file);
     const relativeReal = path.relative(root, real);
     if (
       !relativeReal ||
@@ -50,22 +52,12 @@ export async function resolveImages(
       ].includes(item.version)
     )
       throw new ServiceError("conflict", "原图已更新，请重新打开章节");
-    const relative = path.relative(
-      path.resolve(config.comicRoot),
-      path.resolve(row.path),
-    );
-    if (
-      relative === ".." ||
-      relative.startsWith(`..${path.sep}`) ||
-      path.isAbsolute(relative)
-    )
-      throw new ServiceError("invalid_input", "图片来源无效");
     sources.push({
       id: item.id,
       priority: item.priority ?? index,
-      path: row.path,
+      path: location.file,
       version: item.version,
-      url: `${imagePathUrl(relative)}?v=${item.version}`,
+      url: `${imagePathUrl(location.relative)}?v=${item.version}`,
     });
   }
   const result = [];

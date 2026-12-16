@@ -1,3 +1,4 @@
+import { config } from "../config";
 import { createHash } from "node:crypto";
 import type { Request, RequestHandler, Response } from "express";
 import { apiCacheGet, cacheSet } from "../db/redis";
@@ -13,9 +14,9 @@ export function cacheResponse(
     if (id === null) return next();
     const groups = dependencies(req);
     const key =
-      "api-v1:" +
+      "api-v2:" +
       createHash("sha256")
-        .update(JSON.stringify([id, groups]))
+        .update(JSON.stringify([config.library, id, groups]))
         .digest("hex");
     const cached = await apiCacheGet<unknown>(key, groups);
     res.locals.cacheOutcome =

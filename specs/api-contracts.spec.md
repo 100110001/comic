@@ -16,6 +16,7 @@ scope: feature
 - 控制器apiOk按方法/路径约束data及必需附加字段。公开结果不含any、unknown或运行时后端依赖。漫画原始行白名单映射成公开模型；布尔、数字与序列化时间明确，原内部列不因对象展开泄漏。
 - 规范字段camelCase，已发布字段兼容别名通过同值派生，不另建重复模型；不在本轮移除别名或改数据结构。Comic、FavoriteResult、ReadingPosition、ProgressVersion、MaintenanceJobBase及Monitor在相应接口复用。维护result按operation关联，IPC也执行同一结果schema验证。
 - Web维护和监控页面使用生成类型。类型生成不执行服务、连接DB/Redis或读取漫画库；无自动请求Hook、无新增运行时前端依赖。
+- 漫画列表、详情、收藏和最近阅读共用封面契约。`coverUrl` 是按路径段编码的站内 `/static/` 地址，`coverPath` 与 `cover_path` 是同值的未编码虚拟路径，均不返回宿主机路径。无法确定归属或没有封面时三者均为 null。API 缓存按路径配置隔离。
 
 ## 生成与检查
 

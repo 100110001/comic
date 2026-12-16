@@ -1,3 +1,4 @@
+import { LibraryPaths } from "./utils/library-paths";
 import dotenv from "dotenv";
 import path from "node:path";
 import {
@@ -63,6 +64,11 @@ export const config = {
   },
   port: parsePort(env("PORT"), "PORT", 8888),
   comicRoot: env("COMIC_ROOT") ?? "",
+  library: new LibraryPaths(
+    env("COMIC_ROOT") ?? "",
+    env("COMIC_LIBRARY_ID"),
+    env("COMIC_LEGACY_ROOT"),
+  ),
   imageMaxConcurrentReads: parsePositiveInteger(
     env("IMAGE_MAX_CONCURRENT_READS"),
     "IMAGE_MAX_CONCURRENT_READS",

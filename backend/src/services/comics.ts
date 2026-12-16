@@ -15,7 +15,7 @@ export async function openComicSourceDirectory(id: number) {
   if (!comic) return null;
   const directory = await resolveComicDirectory(
     config.comicRoot,
-    comic.cover_path,
+    config.library.resolve(comic.cover_path)?.file ?? null,
   );
   await openComicDirectory(directory);
   return { comicId: id };

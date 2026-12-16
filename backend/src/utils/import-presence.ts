@@ -1,5 +1,5 @@
 import type mysql from "mysql2/promise";
-import path from "node:path";
+import type { LibraryPaths } from "./library-paths";
 
 export interface ComicPresenceRow extends mysql.RowDataPacket {
   id: number;
@@ -45,9 +45,8 @@ export async function matchScannedComicIds(
 export function planComicPresence(
   rows: ComicPresenceRow[],
   scannedIds: Set<number>,
-  root?: string,
+  library?: LibraryPaths,
 ) {
-  const sourceRoot = root === undefined ? undefined : path.resolve(root);
   const changes: Array<{ id: number; present: boolean }> = [];
   const missing: ComicPresenceRow[] = [];
   const unknownRoot: ComicPresenceRow[] = [];
@@ -55,40 +54,39 @@ export function planComicPresence(
   for (const row of rows) {
     const present = scannedIds.has(row.id);
     const belongs =
-      sourceRoot !== undefined &&
+      library !== undefined &&
       (row.source_root != null
-        ? path.relative(sourceRoot, path.resolve(row.source_root)) === ""
-        : typeof row.cover_path === "string" &&
-          insideRoot(sourceRoot, row.cover_path));
+        ? library.owns(row.source_root)
+        : library.resolve(row.cover_path) !== null);
+    // 不允许换错书库标识后把同名漫画和原来的收藏、断点一起归给另一库。
+    if (library && present) {
+      const foreignCover =
+        row.cover_path?.startsWith("library:") &&
+        !library.resolve(row.cover_path);
+      const strict =
+        library.identity !== library.root ||
+        library.previous ||
+        row.source_root?.startsWith("library:");
+      const foreignOwner =
+        !belongs && strict && (row.source_root || row.cover_path);
+      if (foreignCover || foreignOwner)
+        throw new Error("匹配的漫画属于其他书库，请核对书库标识和旧根目录");
+    }
     if (belongs && row.deleted_at == null) visibleCount++;
-    if (present && sourceRoot !== undefined) {
+    if (present && library) {
       if (
         row.deleted_at != null ||
         row.source_root == null ||
-        path.relative(sourceRoot, path.resolve(row.source_root)) !== ""
+        !library.isCurrent(row.source_root)
       )
         changes.push({ id: row.id, present: true });
-    } else if (!present && (belongs || sourceRoot === undefined)) {
+    } else if (!present && (belongs || !library)) {
       missing.push(row);
       if (belongs && row.deleted_at == null)
         changes.push({ id: row.id, present: false });
-    } else if (
-      !present &&
-      sourceRoot !== undefined &&
-      row.source_root == null
-    ) {
+    } else if (!present && library !== undefined && row.source_root == null) {
       unknownRoot.push(row);
     }
   }
-  return { changes, missing, unknownRoot, visibleCount };
-}
-
-function insideRoot(root: string, file: string) {
-  const relative = path.relative(root, path.resolve(file));
-  return (
-    relative !== "" &&
-    relative !== ".." &&
-    !relative.startsWith(`..${path.sep}`) &&
-    !path.isAbsolute(relative)
-  );
+  return { changes, missing, unknownRoot, visibleCount, library };
 }

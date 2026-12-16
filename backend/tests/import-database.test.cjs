@@ -7,7 +7,7 @@ const lockDirectory = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "com
 process.env.COMIC_MAINTENANCE_LOCK_DIR = lockDirectory;
 require("node:test").after(() => fs.rmSync(lockDirectory, { recursive: true, force: true }));
 
-function fixture({ comics = [], chapters = [], images = [], fail } = {}) {
+function fixture({ comics = [], chapters = [], images = [], env = {}, fail } = {}) {
   const state = structuredClone({ comics, chapters, images });
   const calls = [];
   const reads = [];
@@ -94,11 +94,12 @@ function fixture({ comics = [], chapters = [], images = [], fail } = {}) {
   const module = { exports: {} };
   const filename = path.resolve(__dirname, "../dist/scripts/seed.js");
   vm.runInNewContext(fs.readFileSync(filename, "utf8"), {
-    module, exports: module.exports, process: { env: {} }, setTimeout, clearTimeout,
+    module, exports: module.exports, process: { env }, setTimeout, clearTimeout,
     console: { log: text => logs.push(text) },
     require(name) {
       if (name === "mysql2/promise") return { createConnection: async () => conn };
       if (name === "dotenv") return { config() {} };
+      if (name === "../utils/library-paths") return require("../dist/utils/library-paths");
       if (name === "../utils/config-input") return require("../dist/utils/config-input");
       if (name === "../utils/import-lock") return require("../dist/utils/import-lock");
       if (name === "../utils/import-presence") return require("../dist/utils/import-presence");
@@ -333,3 +334,66 @@ test("章节和图片按二十本分组查询，重复漫画仍能看到前次�
   assert.equal(h.state.images[0].path, "/changed.jpg");
 });
 
+
+test("可迁移书库换盘后重复导入保留所有 ID，不修改扫描快照，错误书库拒绝接管", async () => {
+  const env = { COMIC_LIBRARY_ID: "home" };
+  const h = fixture({ env });
+  function input(root) {
+    const comic = book(1);
+    for (const chapter of comic.chapters) for (const image of chapter.images)
+      image.path = path.join(root, "书 #1", chapter.name, image.filename);
+    return [comic];
+  }
+  const root = path.resolve("first"), moved = path.resolve("second");
+  const batch = input(root);
+  await h.seed(batch, root);
+  assert.equal(h.state.comics[0].source_root, "library:home");
+  assert.equal(h.state.comics[0].cover_path, "library:home/书 #1/第0章/0.jpg");
+  assert.equal(h.state.images[0].path, h.state.comics[0].cover_path);
+  assert.ok(path.isAbsolute(batch[0].chapters[0].images[0].path));
+  const before = structuredClone(h.state);
+  const writes = h.writes().length;
+  await h.seed(input(moved), moved);
+  assert.deepEqual(h.state, before);
+  assert.equal(h.writes().length, writes);
+  env.COMIC_LIBRARY_ID = "other";
+  await assert.rejects(h.seed(input(moved), moved), /书库/);
+  assert.equal(h.writes().length, writes);
+});
+
+test("旧库换根后同步只改存储位置并保留原主键", async () => {
+  const env = { COMIC_LIBRARY_ID: "main", COMIC_LEGACY_ROOT: "D:/old" };
+  const old = "D:/old/漫画/第0章/0.jpg";
+  const h = fixture({
+    env,
+    comics: [{id: 101, title: "漫画", author: null, cover_path: old, source_root: "D:/old", deleted_at: null}],
+    chapters: [{id: 202, comic_id: 101, title: "第0章", sort_order: 0}],
+    images: [{id: 303, chapter_id: 202, filename: "0.jpg", path: old, page_number: 0, width: 10, height: 10}],
+  });
+  const root = path.resolve("moved-library");
+  const comic = book(1);
+  comic.chapters[0].images[0].path = path.join(root, "漫画", "第0章", "0.jpg");
+  await h.seed([comic], root);
+  assert.deepEqual(h.state.comics.map(row => row.id), [101]);
+  assert.deepEqual(h.state.chapters.map(row => row.id), [202]);
+  assert.deepEqual(h.state.images.map(row => row.id), [303]);
+  assert.equal(h.state.comics[0].source_root, "library:main");
+  assert.equal(h.state.images[0].path, "library:main/漫画/第0章/0.jpg");
+  assert.equal(h.state.comics[0].cover_path, h.state.images[0].path);
+  assert.equal(h.state.images[0].width, null);
+  assert.equal(h.state.comics[0].deleted_at, null);
+  delete env.COMIC_LEGACY_ROOT;
+  const before = h.writes().length;
+  await h.seed([comic], root);
+  assert.equal(h.writes().length, before);
+});
+
+test("可迁移路径超长时在第一条内容写入前失败", async () => {
+  const h = fixture({env: {COMIC_LIBRARY_ID:"demo"}});
+  const comic = book(2);
+  const root = path.resolve("books");
+  comic.chapters[0].images[0].path = path.join(root, "ok.jpg");
+  comic.chapters[0].images[1].path = path.join(root, "x".repeat(500));
+  await assert.rejects(h.seed([comic], root), /长度/);
+  assert.equal(h.writes().length, 0);
+});
