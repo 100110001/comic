@@ -108,7 +108,65 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
     );
   }
 
-  void _continueReading(({int chapterId, int pageNumber}) progress) {
+  Future<void> _reviewProgress() async {
+    final pending = ref.read(localReadingProgressProvider(widget.comicId));
+    if (pending == null) return;
+    final client = ref.read(apiClientProvider);
+    final queue = ref.read(readingProgressQueueProvider.notifier);
+    try {
+      final rev = await client.getProgressRevision(widget.comicId);
+      final pos = client.serverPosition(widget.comicId);
+      if (!mounted || client != ref.read(apiClientProvider)) return;
+      if (pos == null || pending.baseline == rev) {
+        await queue.sync(client);
+      } else {
+        final chapters = ref
+            .read(currentComicDetailProvider(widget.comicId))
+            .value
+            ?.chapters;
+        final title =
+            chapters?.where((c) => c.id == pos.chapterId).firstOrNull?.title ??
+            '章节 ${pos.chapterId}';
+        final local = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            title: const Text('选择阅读进度'),
+            content: Text(
+              '本机 · ${pending.entry.chapterTitle} 第 ${pending.entry.pageNumber + 1} 页\n服务器 · $title 第 ${pos.pageNumber + 1} 页',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog),
+                child: const Text('稍后选择'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('采用服务器'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('保留本机'),
+              ),
+            ],
+          ),
+        );
+        if (local == null || !mounted) return;
+        await queue.resolve(client, pending, rev, local: local);
+      }
+      if (mounted &&
+          ref.read(localReadingProgressProvider(widget.comicId)) != null)
+        throw StateError('未同步');
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('同步失败或进度已变化，请重新核对')));
+    }
+  }
+
+  void _continueReading(
+    ({int chapterId, int pageNumber, int? imageId, int? revision}) progress,
+  ) {
     final detail = ref.read(currentComicDetailProvider(widget.comicId)).value;
     var chapterTitle = '';
     for (final c in detail?.chapters ?? const <Chapter>[]) {
@@ -125,6 +183,8 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
           chapterId: progress.chapterId,
           title: chapterTitle,
           initialPage: progress.pageNumber,
+          initialImageId: progress.imageId,
+          initialRevision: progress.revision,
           readingSession: widget.readingSession,
         ),
       ),
@@ -156,6 +216,12 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          if (pending != null)
+            IconButton(
+              onPressed: _reviewProgress,
+              tooltip: '核对本机与服务器进度',
+              icon: const Icon(Icons.cloud_sync_outlined),
+            ),
           if (detail != null)
             IconButton(
               tooltip: detail.favorited ? '取消收藏' : '收藏',
@@ -265,7 +331,8 @@ class _Header extends StatelessWidget {
   final VoidCallback? onToggleFavorite;
   final VoidCallback? onToggleAuthorFavorite;
   final void Function(String author)? onAuthorTap;
-  final ({int chapterId, int pageNumber})? progress;
+  final ({int chapterId, int pageNumber, int? imageId, int? revision})?
+  progress;
   final VoidCallback? onContinue;
   final VoidCallback? onOpenDirectory;
   final bool directoryBusy;

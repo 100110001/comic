@@ -401,6 +401,8 @@ class _FloatingContinueBar extends StatelessWidget {
                 chapterId: entry.chapterId,
                 title: entry.chapterTitle,
                 initialPage: entry.pageNumber,
+                initialImageId: entry.imageId,
+                initialRevision: entry.baseRevision,
               ),
             ),
           );

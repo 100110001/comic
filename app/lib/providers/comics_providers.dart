@@ -115,7 +115,8 @@ class ComicDetail {
   final List<Chapter> chapters;
   final bool favorited;
   final bool authorFavorited;
-  final ({int chapterId, int pageNumber})? progress;
+  final ({int chapterId, int pageNumber, int? imageId, int? revision})?
+  progress;
 
   const ComicDetail({
     required this.comic,

@@ -291,7 +291,7 @@ class ApiClient {
       List<Chapter> chapters,
       bool favorited,
       bool authorFavorited,
-      ({int chapterId, int pageNumber})? progress,
+      ({int chapterId, int pageNumber, int? imageId, int? revision})? progress,
     })
   >
   getComic(int id) async {
@@ -315,6 +315,8 @@ class ApiClient {
             ? (
                 chapterId: progress['chapterId'] as int,
                 pageNumber: progress['pageNumber'] as int,
+                imageId: progress['imageId'] as int?,
+                revision: progress['revision'] as int?,
               )
             : null,
       );
@@ -375,6 +377,12 @@ class ApiClient {
     );
   }
 
+  final _versions =
+      <int, ({int revision, int chapterId, int pageNumber, int? imageId})>{};
+  ({int revision, int chapterId, int pageNumber, int? imageId})? serverPosition(
+    int id,
+  ) => _versions[id];
+
   Future<int> getProgressRevision(int comicId) async {
     // 写入前提单独读取，不复用其他读取任务的在途结果。
     final envelope = await _sendRequest('GET', '/api/comics/$comicId/progress');
@@ -389,6 +397,18 @@ class ApiClient {
       if (revision is! int || revision < 0 || revision > 4294967295) {
         throw const FormatException('无效的进度版本');
       }
+      _versions.remove(comicId);
+      final position = data['position'];
+      if (position is Map) {
+        _versions[comicId] = (
+          revision: revision,
+          chapterId: position['chapterId'] as int,
+          pageNumber: position['pageNumber'] as int,
+          imageId: position['imageId'] as int?,
+        );
+      } else if (data.containsKey('position') && revision != 0) {
+        throw const FormatException('无效的进度位置');
+      }
       return revision;
     });
   }
@@ -398,6 +418,7 @@ class ApiClient {
     required int chapterId,
     required int pageNumber,
     required int expectedRevision,
+    int? imageId,
   }) async {
     final envelope = await _request(
       'PUT',
@@ -406,6 +427,7 @@ class ApiClient {
         'chapterId': chapterId,
         'pageNumber': pageNumber,
         'expectedRevision': expectedRevision,
+        if (imageId != null) 'imageId': imageId,
       },
     );
     _parse(() {
@@ -417,6 +439,7 @@ class ApiClient {
           data['chapterId'] != chapterId ||
           data['pageNumber'] is! int ||
           data['pageNumber'] != pageNumber ||
+          (data.containsKey('imageId') && data['imageId'] != imageId) ||
           data['revision'] is! int ||
           data['revision'] != expectedRevision + 1 ||
           data['revision'] > 4294967295) {

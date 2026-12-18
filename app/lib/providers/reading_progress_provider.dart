@@ -25,6 +25,7 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
   Future<void> _uploads = Future.value();
   final _inFlight = <(String, int), Future<void>>{};
   int _revision = 0;
+  final _confirmed = <String, int>{};
 
   /// 活跃阅读器提供当前位置；原生关闭和应用后台事件先完成此写入。
   Future<void> Function()? checkpointActiveReader;
@@ -85,15 +86,23 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
     if (!ref.mounted) return;
     final entries = state.requireValue;
     final key = '${entry.comic.serverUrl}\u0000${entry.comic.id}';
-    for (final previous in entries) {
-      if (previous.key == key &&
-          previous.position ==
-              (chapterId: entry.chapterId, pageNumber: entry.pageNumber)) {
-        return;
-      }
-    }
+    final old = entries.where((p) => p.key == key).firstOrNull;
+    if (old != null &&
+        old.entry.chapterId == entry.chapterId &&
+        old.entry.pageNumber == entry.pageNumber &&
+        old.entry.imageId == entry.imageId)
+      return;
+    final baseline = old != null
+        ? old.baseline
+        : (entry.baseRevision == null
+              ? _confirmed[key]
+              : max(_confirmed[key] ?? 0, entry.baseRevision!));
     _revision = max(_revision + 1, DateTime.now().microsecondsSinceEpoch);
-    final pending = PendingReadingProgress(entry: entry, revision: _revision);
+    final pending = PendingReadingProgress(
+      entry: entry,
+      revision: _revision,
+      baseline: baseline,
+    );
     await _write([...entries.where((p) => p.key != key), pending]);
   });
 
@@ -124,6 +133,40 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
     return operation;
   }
 
+  // 选择只对对话框展示的本机与远端版本有效。
+  Future<void> resolve(
+    ApiClient client,
+    PendingReadingProgress pending,
+    int revision, {
+    required bool local,
+  }) async {
+    final id = pending.entry.comic.id;
+    if (!_isCurrent(client) ||
+        pending.serverUrl != client.baseUrl ||
+        await client.getProgressRevision(id) != revision)
+      throw StateError('进度已变化');
+    await _enqueue(() async {
+      if (!_isCurrent(client)) throw StateError('来源已切换');
+      final entries = state.requireValue;
+      if (!entries.contains(pending)) throw StateError('本机位置已变化');
+      await _write([
+        for (final p in entries)
+          if (p != pending)
+            p
+          else if (local)
+            PendingReadingProgress(
+              entry: p.entry,
+              revision: ++_revision,
+              baseline: revision,
+            ),
+      ]);
+      _confirmed[pending.key] = revision;
+      ref.invalidate(recentReadingProvider);
+      ref.invalidate(comicDetailProvider(id));
+    });
+    if (local) await sync(client);
+  }
+
   Future<void> _sync(ApiClient client) async {
     await future;
     await _writes;
@@ -134,6 +177,7 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
     for (final queued in batch) {
       if (!_isCurrent(client)) return;
       late final PendingReadingProgress pending;
+      late final int confirmed;
       try {
         final expectedRevision = await client.getProgressRevision(
           queued.entry.comic.id,
@@ -144,12 +188,26 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
         final latest = state.requireValue.where((p) => p.key == queued.key);
         if (latest.isEmpty) continue;
         pending = latest.first;
-        await client.updateProgress(
-          comicId: pending.entry.comic.id,
-          chapterId: pending.entry.chapterId,
-          pageNumber: pending.entry.pageNumber,
-          expectedRevision: expectedRevision,
-        );
+        final remote = client.serverPosition(pending.entry.comic.id);
+        final same =
+            remote != null &&
+            remote.revision == expectedRevision &&
+            remote.chapterId == pending.entry.chapterId &&
+            remote.imageId == pending.entry.imageId &&
+            remote.pageNumber == pending.entry.pageNumber;
+        if (!same && remote != null && expectedRevision != pending.baseline) {
+          // 无基准的旧断点同样保留，等待用户核对，不以当前版本盲写。
+          continue;
+        }
+        confirmed = same ? expectedRevision : expectedRevision + 1;
+        if (!same)
+          await client.updateProgress(
+            comicId: pending.entry.comic.id,
+            chapterId: pending.entry.chapterId,
+            pageNumber: pending.entry.pageNumber,
+            imageId: pending.entry.imageId,
+            expectedRevision: expectedRevision,
+          );
       } catch (_) {
         // 包括版本冲突：保留最新断点，下次触发重新核对，不盲重放本轮快照。
         continue;
@@ -158,12 +216,19 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
       await _enqueue(() async {
         if (!_isCurrent(client)) return;
         final entries = state.requireValue;
-        final remaining = entries
-            .where(
-              (p) => p.key != pending.key || p.revision != pending.revision,
-            )
-            .toList();
-        if (remaining.length != entries.length) await _write(remaining);
+        _confirmed[pending.key] = confirmed;
+        if (entries.any((p) => p.key == pending.key))
+          await _write([
+            for (final p in entries)
+              if (p.key != pending.key)
+                p
+              else if (p.revision != pending.revision)
+                PendingReadingProgress(
+                  entry: p.entry,
+                  revision: p.revision,
+                  baseline: confirmed,
+                ),
+          ]);
         if (!_isCurrent(client)) return;
         ref.invalidate(recentReadingProvider);
         ref.invalidate(comicDetailProvider(pending.entry.comic.id));

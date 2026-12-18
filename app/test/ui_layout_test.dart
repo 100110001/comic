@@ -428,7 +428,12 @@ void main() {
               chapters: [Chapter(id: 10, title: '第一话', sortOrder: 0)],
               favorited: false,
               authorFavorited: false,
-              progress: (chapterId: 10, pageNumber: 3),
+              progress: (
+                chapterId: 10,
+                pageNumber: 3,
+                imageId: null,
+                revision: null,
+              ),
             ),
           ),
           chapterImagesProvider.overrideWith((ref, id) async => []),

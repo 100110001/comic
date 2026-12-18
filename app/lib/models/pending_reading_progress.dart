@@ -3,15 +3,25 @@ import 'reading_progress_entry.dart';
 
 /// 仅保存尚未由服务器确认的阅读断点。
 class PendingReadingProgress {
-  const PendingReadingProgress({required this.entry, required this.revision});
+  const PendingReadingProgress({
+    required this.entry,
+    required this.revision,
+    this.baseline,
+  });
 
   final ReadingProgressEntry entry;
   final int revision;
+  final int? baseline;
 
   String get serverUrl => entry.comic.serverUrl;
   String get key => '$serverUrl\u0000${entry.comic.id}';
-  ({int chapterId, int pageNumber}) get position =>
-      (chapterId: entry.chapterId, pageNumber: entry.pageNumber);
+  ({int chapterId, int pageNumber, int? imageId, int? revision}) get position =>
+      (
+        chapterId: entry.chapterId,
+        pageNumber: entry.pageNumber,
+        imageId: entry.imageId,
+        revision: baseline,
+      );
 
   Map<String, Object?> toJson() => {
     'serverUrl': serverUrl,
@@ -29,6 +39,8 @@ class PendingReadingProgress {
     'chapterId': entry.chapterId,
     'chapterTitle': entry.chapterTitle,
     'pageNumber': entry.pageNumber,
+    'imageId': entry.imageId,
+    'baseline': baseline,
   };
 
   factory PendingReadingProgress.fromJson(Map<String, dynamic> json) {
@@ -48,8 +60,10 @@ class PendingReadingProgress {
         chapterId: chapterId,
         chapterTitle: json['chapterTitle'] as String,
         pageNumber: page,
+        imageId: json['imageId'] as int?,
       ),
       revision: revision,
+      baseline: json['baseline'] as int?,
     );
   }
 }

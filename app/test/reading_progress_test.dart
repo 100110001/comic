@@ -42,6 +42,7 @@ class ProgressClient extends ApiClient {
     required int chapterId,
     required int pageNumber,
     required int expectedRevision,
+    int? imageId,
   }) async {
     pages.add(pageNumber);
     await blocked?.future;
@@ -441,6 +442,63 @@ void main() {
       c.read(readingProgressQueueProvider).requireValue.single.entry.comic.id,
       1,
     );
+  });
+
+  test('离线第20页不能覆盖第80页，重启后仍可主动选择回看', () async {
+    final storage = MemoryProgressStorage();
+    final original = container(storage);
+    await original
+        .read(readingProgressQueueProvider.notifier)
+        .record(
+          const ReadingProgressEntry(
+            comic: Comic(id: 1, title: '漫画', serverUrl: origin),
+            chapterId: 10,
+            chapterTitle: '章节',
+            pageNumber: 19,
+            baseRevision: 1,
+            imageId: 12,
+          ),
+        );
+    original.dispose();
+    final c = container(storage);
+    addTearDown(c.dispose);
+    final writes = <int>[];
+    final client = ApiClient(
+      baseUrl: origin,
+      generation: 0,
+      client: MockClient((request) async {
+        if (request.method == 'GET')
+          return http.Response(
+            jsonEncode({
+              'code': 0,
+              'data': {
+                'comicId': 1,
+                'revision': 2,
+                'position': {'chapterId': 10, 'pageNumber': 79, 'imageId': 72},
+              },
+            }),
+            200,
+          );
+        final body = jsonDecode(request.body);
+        expect(body['expectedRevision'], 2);
+        writes.add(body['pageNumber'] as int);
+        return http.Response(
+          jsonEncode({
+            'code': 0,
+            'data': {...body as Map, 'comicId': 1, 'revision': 3},
+          }),
+          200,
+        );
+      }),
+    );
+    final queue = c.read(readingProgressQueueProvider.notifier);
+    await queue.sync(client);
+    expect(writes, isEmpty);
+    final pending = c.read(localReadingProgressProvider(1))!;
+    expect(pending.baseline, 1);
+    await queue.resolve(client, pending, 2, local: true);
+    expect(writes, [19]);
+    expect(c.read(localReadingProgressProvider(1)), isNull);
   });
 
   test('损坏的单条断点不丢弃其他已保存位置', () async {

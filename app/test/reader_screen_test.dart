@@ -116,6 +116,7 @@ void main() {
   Future<void> pumpReader(
     WidgetTester tester, {
     int? initialPage,
+    int? initialImageId,
     int initialChapter = 1,
     Future<ComicDetail> Function()? loadDetail,
     double width = 400,
@@ -194,6 +195,7 @@ void main() {
                   chapterId: initialChapter,
                   title: '测试漫画',
                   initialPage: initialPage,
+                  initialImageId: initialImageId,
                   onNextComic: onNextComic,
                 ),
         ),
@@ -210,6 +212,7 @@ void main() {
                   chapterId: initialChapter,
                   title: '测试漫画',
                   initialPage: initialPage,
+                  initialImageId: initialImageId,
                   onNextComic: onNextComic,
                 ),
               ),
@@ -344,6 +347,14 @@ void main() {
     await settleReader(tester);
     expectChapter(tester, 2);
     expectPage(tester, 1);
+  });
+
+  testWidgets('补页后优先原图 ID 并保存重排后的页码', (tester) async {
+    await pumpReader(tester, width: 1200, initialPage: 2, initialImageId: 3);
+    expectPage(tester, 4);
+    expect(positionOf(tester).imageId, 3);
+    await openReaderSettings(tester);
+    expect(find.text('3.jpg'), findsOneWidget);
   });
 
   testWidgets('目录恢复后当前图片仍归属于原章节', (tester) async {
@@ -1579,6 +1590,7 @@ class _ProgressClient extends ApiClient {
     required int chapterId,
     required int pageNumber,
     required int expectedRevision,
+    int? imageId,
   }) async {
     if (expectedRevision != (revisions[comicId] ?? 0)) {
       throw StateError('版本冲突');

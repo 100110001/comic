@@ -36,6 +36,8 @@ class ReaderScreen extends ConsumerStatefulWidget {
   final int chapterId;
   final String title;
   final int? initialPage;
+  final int? initialImageId;
+  final int? initialRevision;
   final LibraryReadingSession? readingSession;
   final Future<Comic?> Function()? onNextComic;
   final Future<Comic?> Function()? onPrevComic;
@@ -46,6 +48,8 @@ class ReaderScreen extends ConsumerStatefulWidget {
     required this.chapterId,
     required this.title,
     this.initialPage,
+    this.initialImageId,
+    this.initialRevision,
     this.readingSession,
     this.onNextComic,
     this.onPrevComic,
@@ -62,6 +66,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   late ApiClient _progressClient;
   late Future<void> Function() _checkpointCallback;
   Comic? _comic;
+  int? _baseRevision;
+  int? _retryImage;
+  int? _retryPage;
   bool _saveErrorVisible = false;
   late int _comicId;
   late int _chapterId;
@@ -218,6 +225,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     _progressQueue.checkpointActiveReader = _checkpointCallback;
     WidgetsBinding.instance.addObserver(this);
     _comicId = widget.comicId;
+    _baseRevision = widget.initialRevision;
     _chapterId = widget.chapterId;
     _title = widget.title;
     _scrollController.addListener(_onScroll);
@@ -376,16 +384,22 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       final idx = detail.chapters.indexWhere((c) => c.id == widget.chapterId);
       setState(() {
         _comic = detail.comic;
+        _baseRevision ??= detail.progress?.revision ?? 0;
         _chapters = detail.chapters;
         _chapterIndex = idx < 0 ? 0 : idx;
       });
       await _loadChapter(
-        _chapters[_chapterIndex].id,
+        widget.chapterId,
         initialPage: widget.initialPage,
+        initialImageId: widget.initialImageId,
       );
     } catch (_) {
       // 章节列表加载失败时仍直接加载当前章节
-      await _loadChapter(widget.chapterId, initialPage: widget.initialPage);
+      await _loadChapter(
+        widget.chapterId,
+        initialPage: widget.initialPage,
+        initialImageId: widget.initialImageId,
+      );
     }
   }
 
@@ -531,6 +545,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     setState(() {
       _comic = detail.comic;
       _comicId = comic.id;
+      _baseRevision = detail.progress?.revision ?? 0;
       _title = comic.title;
       _chapters = detail.chapters;
       _chapterIndex = 0;
@@ -539,7 +554,15 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     if (mounted) setState(() => _switchingComic = false);
   }
 
-  Future<void> _loadChapter(int chapterId, {int? initialPage}) async {
+  Future<void> _loadChapter(
+    int chapterId, {
+    int? initialPage,
+    int? initialImageId,
+  }) async {
+    _retryImage = initialImageId;
+    _retryPage = initialPage;
+    if (initialImageId != null)
+      ref.invalidate(chapterImagesProvider(chapterId));
     _flowGeneration++;
     _decodedRatios.clear();
     _layoutAnchor = null;
@@ -569,15 +592,24 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     try {
       final images = await ref.read(chapterImagesProvider(chapterId).future);
       if (!mounted || generation != _jumpGeneration) return;
+      final match = initialImageId == null
+          ? -1
+          : images.indexWhere((i) => i.id == initialImageId);
+      if (images.isNotEmpty &&
+          ((initialImageId != null && match < 0) ||
+              (match < 0 && (initialPage ?? 0) >= images.length))) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('原位置已失效，已定位到最近可用页')));
+      }
       setState(() {
         _images = images;
         _flow.append(_chapterIndex, images);
-        _currentPage =
-            initialPage != null &&
-                initialPage >= 0 &&
-                initialPage < images.length
-            ? initialPage
-            : 0;
+        _currentPage = match >= 0
+            ? match
+            : images.isEmpty
+            ? 0
+            : (initialPage ?? 0).clamp(0, images.length - 1);
         _pendingJumpPage = _currentPage;
         _loading = false;
       });
@@ -598,7 +630,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   Future<void> _reloadChapter() async {
     final chapterId = _chapterId;
     ref.invalidate(chapterImagesProvider(chapterId));
-    await _loadChapter(chapterId);
+    await _loadChapter(
+      chapterId,
+      initialPage: _retryPage,
+      initialImageId: _retryImage,
+    );
   }
 
   ImageProvider<Object> _imageProvider(ImageItem item) => displayImageProvider(
@@ -1015,6 +1051,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       chapterId: _chapterId,
       chapterTitle: _currentChapter?.title ?? _title,
       pageNumber: _currentPage,
+      imageId: _images[_currentPage].id > 0 ? _images[_currentPage].id : null,
+      baseRevision: _baseRevision,
     );
     try {
       await _progressQueue.record(entry);
