@@ -223,6 +223,16 @@ class _FavoriteReads {
 
 // ---- 首页分页（排序与 seed 独立持有，收藏变更不重排） ----
 
+class LibraryNavigation extends Notifier<int> {
+  @override
+  int build() => 0;
+  void home() => state++;
+}
+
+final libraryNavigationProvider = NotifierProvider<LibraryNavigation, int>(
+  LibraryNavigation.new,
+);
+
 enum LibrarySort { random, recent, updated }
 
 class LibrarySortNotifier extends Notifier<LibrarySort> {

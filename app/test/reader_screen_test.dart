@@ -3,6 +3,7 @@ import 'package:comic/platform.dart';
 import 'package:comic/models/reading_progress_entry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:comic/providers/settings_provider.dart';
+import 'package:comic/providers/personal_library.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -10,6 +11,7 @@ import 'package:comic/models/chapter.dart';
 import 'package:comic/models/comic.dart';
 import 'package:comic/models/image_item.dart';
 import 'package:comic/widgets/loading_placeholders.dart';
+import 'package:comic/widgets/reader_images.dart';
 import 'package:comic/widgets/reader_progress_bar.dart';
 import 'package:comic/providers/comics_providers.dart';
 import 'package:comic/providers/reader_providers.dart';
@@ -133,6 +135,7 @@ void main() {
     double textScale = 1,
     MemoryProgressStorage? progressStorage,
     bool routed = false,
+    bool viaDetail = false,
     ReaderPreferences preferences = const ReaderPreferences(),
   }) async {
     final client = apiClient ?? _ProgressClient();
@@ -205,6 +208,18 @@ void main() {
         ),
       ),
     );
+    if (viaDetail) {
+      unawaited(
+        tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .push<void>(
+              MaterialPageRoute(
+                builder: (_) => const Scaffold(body: Text('详情入口')),
+              ),
+            ),
+      );
+      await tester.pumpAndSettle();
+    }
     if (routed) {
       unawaited(
         tester
@@ -583,6 +598,226 @@ void main() {
     final after = c.read(localReadingProgressProvider(1))!;
     await t.pumpWidget(const SizedBox.shrink());
     expect(after.entry.imageId, 95);
+  });
+  ScrollPosition top(WidgetTester t) => t
+      .state<ScrollableState>(
+        find
+            .byWidgetPredicate(
+              (w) =>
+                  w is Scrollable &&
+                  axisDirectionToAxis(w.axisDirection) == Axis.vertical,
+            )
+            .first,
+      )
+      .position;
+
+  testWidgets('新增长图尚在顶部不能标记已查看', (t) async {
+    SharedPreferences.setMockInitialValues({
+      'comic.personal.v1:http://example.com': '{"book:1":{"seen":1}}',
+    });
+    await pumpReader(
+      t,
+      width: 700,
+      pageCount: 1,
+      initialChapter: 2,
+      chapters: const [
+        Chapter(id: 1, title: '旧话', sortOrder: 0),
+        Chapter(id: 2, title: '新话', sortOrder: 1),
+      ],
+    );
+    final c = ProviderScope.containerOf(t.element(find.byType(ReaderScreen)));
+    final seen = c
+        .read(personalProvider('http://example.com'))
+        .requireValue
+        .book(1)['seen'];
+    expect(top(t).pixels, 0);
+    expect(top(t).maxScrollExtent, greaterThan(200));
+    expect(seen, 1);
+    top(t).jumpTo(top(t).maxScrollExtent);
+    await t.pump(const Duration(milliseconds: 600));
+    await settleReader(t);
+    expect(
+      c
+          .read(personalProvider('http://example.com'))
+          .requireValue
+          .book(1)['seen'],
+      2,
+    );
+  });
+
+  testWidgets(
+    '在桌面跨过720宽度保留图内比例',
+    (t) async {
+      await pumpReader(
+        t,
+        width: 400,
+        preferences: const ReaderPreferences(mode: ReaderMode.continuous),
+      );
+      top(t).jumpTo(1500);
+      await settleReader(t);
+
+      t.view.physicalSize = const Size(800, 800);
+      await settleReader(t);
+
+      expect(top(t).pixels, closeTo(3000, 1));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets('章节目录加载失败不应显示全书已读', (t) async {
+    await pumpReader(
+      t,
+      loadDetail: () async => throw StateError('目录断网'),
+      pageCount: 1,
+    );
+    expect(find.text('标记本书已读'), findsNothing);
+    expect(find.text('重试加载目录'), findsOneWidget);
+  });
+
+  testWidgets('同一张图内书签跳转后读取其实际偏移', (t) async {
+    await pumpReader(t, width: 400);
+    top(t).jumpTo(1500);
+    await settleReader(t);
+    await openReaderSettings(t);
+    await t.ensureVisible(find.text('添加本机书签'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('添加本机书签'));
+    await t.pumpAndSettle();
+    final mark = find.textContaining('50%');
+
+    await t.ensureVisible(mark.last);
+    await t.pumpAndSettle();
+    await t.tap(mark.last);
+    await settleReader(t);
+
+    expect(top(t).pixels, closeTo(1500, 1));
+  });
+
+  testWidgets('读完返回书库越过详情并通知首页', (t) async {
+    await pumpReader(t, routed: true, viaDetail: true, pageCount: 1);
+    final c = ProviderScope.containerOf(t.element(find.byType(ReaderScreen)));
+    await t.ensureVisible(find.text('返回书库'));
+    await t.tap(find.text('返回书库'));
+    await settleReader(t);
+    await t.pumpAndSettle();
+    expect(find.text('阅读入口'), findsOneWidget);
+    expect(c.read(libraryNavigationProvider), 1);
+  });
+  testWidgets(
+    '桌面分页适宽长图滚到底才清除提醒',
+    (t) async {
+      SharedPreferences.setMockInitialValues({
+        'comic.personal.v1:http://example.com': '{"book:1":{"seen":0}}',
+      });
+      await pumpReader(
+        t,
+        width: 1200,
+        pageCount: 1,
+        preferences: const ReaderPreferences(fit: ReaderFit.fitWidth),
+      );
+      final c = ProviderScope.containerOf(t.element(find.byType(ReaderScreen)));
+      int seen() => c
+          .read(personalProvider('http://example.com'))
+          .requireValue
+          .book(1)['seen'];
+      expect(seen(), 0);
+      expect(top(t).maxScrollExtent, greaterThan(0));
+      top(t).jumpTo(top(t).maxScrollExtent);
+      await settleReader(t);
+      expect(seen(), 1);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    '两本偏好随换书切换，关闭覆盖后使用最新全局模式',
+    (t) async {
+      SharedPreferences.setMockInitialValues({
+        'comic.personal.v1:http://example.com':
+            '{"book:1":{"prefs":{"mode":"continuous"}},"book:2":{"prefs":{"mode":"single","fit":"fitWidth"}}}',
+      });
+      var book = 1;
+      await pumpReader(
+        t,
+        width: 1200,
+        onNextComic: () async => Comic(id: ++book, title: '书$book'),
+        loadDetail: () async => ComicDetail(
+          comic: Comic(id: book, title: '书$book'),
+          chapters: [Chapter(id: book, title: '章节', sortOrder: 0)],
+          favorited: false,
+          authorFavorited: false,
+        ),
+      );
+      final c = ProviderScope.containerOf(t.element(find.byType(ReaderScreen)));
+      expect(find.byType(ReaderPagedView), findsNothing);
+      await c
+          .read(readerPreferencesProvider.notifier)
+          .update((p) => p.copyWith(mode: ReaderMode.doublePage));
+      await settleReader(t);
+      expect(find.byType(ReaderPagedView), findsNothing);
+      await openReaderMenu(t);
+      await t.tap(find.text('下一本'));
+      await settleReader(t);
+      expect(
+        t.widget<ReaderPagedView>(find.byType(ReaderPagedView)).spreadCount,
+        1,
+      );
+      expect(
+        t.widget<ReaderPageImage>(find.byType(ReaderPageImage)).fit,
+        BoxFit.fitWidth,
+      );
+      await openReaderSettings(t);
+      await t.ensureVisible(find.text('单独保存本书设置'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('单独保存本书设置'));
+      await settleReader(t);
+      expect(
+        t.widget<ReaderPagedView>(find.byType(ReaderPagedView)).spreadCount,
+        2,
+      );
+      final library = c
+          .read(personalProvider('http://example.com'))
+          .requireValue;
+      expect(library.book(1)['prefs']['mode'], 'continuous');
+      expect(library.book(2)['prefs'], isNull);
+      expect(
+        (await c.read(personalProvider('http://another.test').future)).book(1),
+        isEmpty,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets('书签跨章优先补页后的原图，同页多点分开，失效章节保留原位置', (t) async {
+    SharedPreferences.setMockInitialValues({
+      'comic.personal.v1:http://example.com':
+          '{"book:1":{"marks":[{"chapter":2,"title":"后章","image":3,"page":2,"fraction":0.25},{"chapter":2,"title":"后章","image":3,"page":2,"fraction":0.75},{"chapter":99,"title":"失效","image":3,"page":2,"fraction":0.5}]}}',
+    });
+    await pumpReader(
+      t,
+      chapters: const [
+        Chapter(id: 1, title: '前章', sortOrder: 0),
+        Chapter(id: 2, title: '后章', sortOrder: 1),
+      ],
+    );
+    await openReaderSettings(t);
+    Future<void> select(String text) async {
+      final mark = find.textContaining(text).last;
+      await t.ensureVisible(mark);
+      await t.pumpAndSettle();
+      await t.tap(mark);
+      await settleReader(t);
+    }
+
+    await select('失效 ·');
+    expect(find.text('书签章节已失效，请刷新目录'), findsOneWidget);
+    expectChapter(t, 1);
+    await select('25%');
+    expectChapter(t, 2);
+    expect(top(t).pixels, closeTo(1950, 1));
+    await openReaderSettings(t);
+    await select('75%');
+    expect(top(t).pixels, closeTo(2250, 1));
   });
   testWidgets('补页后优先原图 ID 并保存重排后的页码', (tester) async {
     await pumpReader(tester, width: 1200, initialPage: 2, initialImageId: 3);

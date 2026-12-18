@@ -99,6 +99,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Widget build(BuildContext context) {
     final desktop = isDesktopAt(MediaQuery.of(context).size.width);
     final inset = ComicGrid.horizontalPadding(context);
+    ref.listen(libraryNavigationProvider, (_, _) {
+      searchController.clear();
+      if (submittedKeyword.isNotEmpty) submitSearch('');
+    });
     final sort = ref.watch(librarySortProvider);
     final isRecent = sort != LibrarySort.random;
     final sortLabel = sort == LibrarySort.updated ? '最近更新' : '最近入库';
