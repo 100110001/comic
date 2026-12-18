@@ -98,7 +98,9 @@ void main() {
     expect((await store.list(server)).single.images, isEmpty);
   });
   test('按服务器隔离，取消可续传，版本漂移和容量不足不发布，损坏后能重下并单独删除', () async {
-    final dir = await Directory.systemTemp.createTemp('comic-store-');
+    final dir = await Directory.systemTemp.createTemp(
+      'comic-store-${'x' * 72}',
+    );
     addTearDown(() => dir.delete(recursive: true));
     const url = 'http://example.com';
     final bytes = base64Decode(

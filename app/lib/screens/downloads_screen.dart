@@ -30,8 +30,11 @@ import 'reader_screen.dart';
   return (revision: d.revision, page: null, image: null);
 }
 
+final downloadStoreProvider = Provider<Downloads>((_) => downloads!);
 final _saved = FutureProvider.autoDispose<List<Download>>(
-  (ref) => downloads!.list(ref.watch(serverSessionProvider).url),
+  (ref) => ref
+      .watch(downloadStoreProvider)
+      .list(ref.watch(serverSessionProvider).url),
   retry: (_, _) => null,
 );
 
@@ -142,7 +145,7 @@ class DownloadsScreen extends ConsumerWidget {
                     );
                     if (ok != true || !context.mounted) return;
                     try {
-                      await downloads!.remove(url, d.key);
+                      await ref.read(downloadStoreProvider).remove(url, d.key);
                       if (context.mounted) ref.invalidate(_saved);
                     } catch (_) {
                       if (context.mounted) {

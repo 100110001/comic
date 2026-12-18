@@ -10,7 +10,20 @@ import '../models/image_item.dart';
 import 'downloads.dart';
 
 Downloads createDownloads() => DiskDownloads();
-ImageProvider<Object> localImage(String file) => FileImage(File(file));
+// Windows 引擎的图片文件映射需要显式长路径，下载目录包含两个摘要。
+String _imagePath(String file) {
+  if (!Platform.isWindows) return file;
+  if (file.startsWith('\\\\?\\')) return file;
+  final path = File(file).absolute.path.replaceAll('/', '\\');
+  // 为漫画、章节、版本摘要、文件名和临时后缀预留 110 个字符。
+  if (path.length + 110 < 260) return path;
+  return path.startsWith('\\\\')
+      ? '\\\\?\\UNC\\${path.substring(2)}'
+      : '\\\\?\\$path';
+}
+
+ImageProvider<Object> localImage(String file) =>
+    FileImage(File(_imagePath(file)));
 
 class DiskDownloads implements Downloads {
   DiskDownloads({
@@ -30,7 +43,11 @@ class DiskDownloads implements Downloads {
   );
   Future<Directory> folder(String server) async {
     final parent = await root();
-    final dir = Directory('${parent.path}/chapters-${digest(server)}');
+    final dir = Directory(
+      _imagePath(
+        '${parent.path}${Platform.pathSeparator}chapters-${digest(server)}',
+      ),
+    );
     await dir.create(recursive: true);
     if (await FileSystemEntity.isLink(dir.path)) {
       throw const FileSystemException('下载目录无效');
@@ -40,7 +57,7 @@ class DiskDownloads implements Downloads {
 
   // 逐页解码缩小后的首帧，避免只凭 MIME 和文件摘要发布损坏的源图。
   Future<void> _verifyFrame(File file) async {
-    final buffer = await ui.ImmutableBuffer.fromFilePath(file.path);
+    final buffer = await ui.ImmutableBuffer.fromFilePath(_imagePath(file.path));
     try {
       final descriptor = await ui.ImageDescriptor.encoded(buffer);
       try {
@@ -79,7 +96,7 @@ class DiskDownloads implements Downloads {
     final dir = await folder(server);
     await for (final child in dir.list(followLinks: false)) {
       if (child is! Directory) continue;
-      final key = child.uri.pathSegments.where((s) => s.isNotEmpty).last;
+      final key = child.path.split(Platform.pathSeparator).last;
       if (!RegExp(r'^\d+-\d+-[a-f0-9]{64}$').hasMatch(key)) continue;
       final items = <ImageItem>[];
       var bytes = 0;
@@ -90,7 +107,9 @@ class DiskDownloads implements Downloads {
       String title = '未完成下载', name = '请重新下载或清理';
       int? revision;
       try {
-        final manifest = File('${child.path}/chapter.json');
+        final manifest = File(
+          '${child.path}${Platform.pathSeparator}chapter.json',
+        );
         if (await FileSystemEntity.isLink(manifest.path)) {
           throw const FormatException();
         }
@@ -110,7 +129,7 @@ class DiskDownloads implements Downloads {
         }
         for (final page in pages) {
           final id = page['id'] as int;
-          final file = File('${child.path}/$id.img');
+          final file = File('${child.path}${Platform.pathSeparator}$id.img');
           if (await FileSystemEntity.isLink(file.path) ||
               await checksum(file) != page['hash']) {
             throw const FormatException();
@@ -152,13 +171,13 @@ class DiskDownloads implements Downloads {
       throw StateError('下载任务忙或标识无效');
     }
     final parent = await folder(server);
-    final dir = Directory('${parent.path}/$key');
+    final dir = Directory('${parent.path}${Platform.pathSeparator}$key');
     if (await FileSystemEntity.isLink(dir.path)) throw StateError('无效的下载目录');
     await for (final file in dir.list(followLinks: false)) {
       if (file is File &&
           RegExp(
             r'^(chapter\.json|\d+\.(img|hash))(\.tmp)?$',
-          ).hasMatch(file.uri.pathSegments.last)) {
+          ).hasMatch(file.path.split(Platform.pathSeparator).last)) {
         await file.delete();
       }
     }
@@ -180,7 +199,7 @@ class DiskDownloads implements Downloads {
       final parent = await folder(server);
       final version = fingerprint(chapter.images);
       final key = '${chapter.comicId}-${chapter.chapterId}-$version';
-      final dir = Directory('${parent.path}/$key');
+      final dir = Directory('${parent.path}${Platform.pathSeparator}$key');
       await dir.create();
       if (await FileSystemEntity.isLink(dir.path)) throw StateError('下载目录无效');
       var used = 0;
@@ -198,8 +217,12 @@ class DiskDownloads implements Downloads {
             !uri.path.startsWith('/static/')) {
           throw StateError('原图来源不匹配');
         }
-        final file = File('${dir.path}/${image.id}.img');
-        final hash = File('${dir.path}/${image.id}.hash');
+        final file = File(
+          '${dir.path}${Platform.pathSeparator}${image.id}.img',
+        );
+        final hash = File(
+          '${dir.path}${Platform.pathSeparator}${image.id}.hash',
+        );
         if (await FileSystemEntity.isLink(file.path) ||
             await FileSystemEntity.isLink(hash.path)) {
           throw StateError('无效文件');
@@ -280,7 +303,7 @@ class DiskDownloads implements Downloads {
         throw StateError('已取消或原图版本已变化');
       }
       await _write(
-        File('${dir.path}/chapter.json'),
+        File('${dir.path}${Platform.pathSeparator}chapter.json'),
         jsonEncode({
           'title': chapter.title,
           'name': chapter.name,
