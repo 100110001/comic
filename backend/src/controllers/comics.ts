@@ -67,6 +67,8 @@ export interface ComicListLocals {
     keyword: string;
     random: boolean;
     recent: boolean;
+    updated: boolean;
+    author?: string;
   };
 }
 
@@ -84,7 +86,7 @@ export function validateComicListQuery(
   if (!filters.success)
     return fail(
       res,
-      "keyword 必须为单个字符串，random 仅允许 0/1，sort 仅允许 title/recent",
+      "keyword 必须为单个字符串，random 仅允许 0/1，author 需为非空作者名，sort 仅允许 title/recent/updated",
     );
   const { keyword } = filters.data;
   const random = filters.data.random === "1";
@@ -107,6 +109,8 @@ export function validateComicListQuery(
     keyword,
     random,
     recent,
+    updated: !random && filters.data.sort === "updated",
+    author: filters.data.author,
   };
   next();
 }
@@ -116,8 +120,16 @@ export async function getComicsController(
   res: Response<unknown, ComicListLocals>,
 ) {
   try {
-    const { pageOffset, pageSize, seed, keyword, random, recent } =
-      res.locals.comicList;
+    const {
+      pageOffset,
+      pageSize,
+      seed,
+      keyword,
+      random,
+      recent,
+      updated,
+      author,
+    } = res.locals.comicList;
 
     const { rows, total } = await getComics({
       pageOffset,
@@ -125,6 +137,8 @@ export async function getComicsController(
       keyword,
       random,
       recent,
+      updated,
+      author,
       seed,
     });
     apiOk("GET /api/comics", res, rows.map(comicResponse), {

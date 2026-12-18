@@ -30,6 +30,7 @@ export function comicQuery() {
       "comics.author",
       "comics.cover_path",
       "comics.created_at",
+      db.raw("MAX(chapters.created_at) as latest_chapter_at"),
       db.raw("COUNT(DISTINCT chapters.id) as chapter_count"),
       db.raw("COUNT(DISTINCT images.id) as image_count"),
       db.raw("COUNT(DISTINCT favorites.comic_id) > 0 as favorited"),
@@ -78,6 +79,8 @@ export interface ComicListOptions {
   keyword: string;
   random: boolean;
   recent: boolean;
+  updated?: boolean;
+  author?: string;
   seed?: number;
 }
 
@@ -91,6 +94,8 @@ export async function getComics({
   keyword,
   random,
   recent,
+  updated,
+  author,
   seed,
 }: ComicListOptions) {
   let query = comicQuery();
@@ -114,6 +119,12 @@ export async function getComics({
       );
     });
   }
+  if (author) {
+    query = query.whereRaw("BINARY comics.author = BINARY ?", [author]);
+    totalQuery = totalQuery.whereRaw("BINARY comics.author = BINARY ?", [
+      author,
+    ]);
+  }
   const total = await totalQuery
     .countDistinct({ total: "comics.id" })
     .first()
@@ -122,9 +133,13 @@ export async function getComics({
     ? seed !== undefined
       ? query.orderByRaw("RAND(?)", [seed])
       : query.orderByRaw("RAND()")
-    : recent
-      ? query.orderBy("comics.created_at", "desc").orderBy("comics.id", "desc")
-      : query.orderBy("comics.title");
+    : updated
+      ? query.orderBy("latest_chapter_at", "desc").orderBy("comics.id", "desc")
+      : recent
+        ? query
+            .orderBy("comics.created_at", "desc")
+            .orderBy("comics.id", "desc")
+        : query.orderBy("comics.title").orderBy("comics.id");
   const rows = await ordered
     .limit(pageSize)
     .offset((pageOffset - 1) * pageSize);

@@ -31,7 +31,8 @@ export const randomSeedSchema = z
 export const listFiltersSchema = z.object({
   keyword: z.string().trim().default(""),
   random: z.enum(["0", "1"]).default("0"),
-  sort: z.enum(["title", "recent"]).default("title"),
+  author: z.string().trim().min(1).max(200).optional(),
+  sort: z.enum(["title", "recent", "updated"]).default("title"),
 });
 
 export const favoriteAuthorBodySchema = z.object({

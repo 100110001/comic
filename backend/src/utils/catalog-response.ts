@@ -45,6 +45,7 @@ export function comicResponse(row: Row): Comic {
       ...comicSummary(row),
       createdAt: date(row.created_at),
       chapterCount: responseInteger(row.chapter_count),
+      latestChapterAt: date(row.latest_chapter_at),
       imageCount: responseInteger(row.image_count),
       favorited: responseBoolean(row.favorited),
     },

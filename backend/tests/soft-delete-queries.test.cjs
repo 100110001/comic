@@ -19,7 +19,7 @@ function fixture(moduleName) {
     query.then = (resolve, reject) => {
       const sql = query.toSQL();
       queries.push(sql);
-      const result = sql.method === "first" ? undefined :
+      const result = sql.method === "first" ? (sql.sql.startsWith("select count(distinct") ? { total: 0 } : undefined) :
         sql.sql.includes("`deleted_at` is not null") ? [{ id: 99 }] : [];
       return Promise.resolve(result).then(resolve, reject);
     };
@@ -56,9 +56,9 @@ function fixture(moduleName) {
   loadModule(filename);
   return {
     queries,
-    async request(key, body = {}) {
+    async request(key, body = {},query={}) {
       let response, status = 200;
-      const req = { params: { id: "99" }, query: {}, body, route: { path: key.slice(key.indexOf(" ") + 1) } };
+      const req = { params: { id: "99" }, query, body, route: { path: key.slice(key.indexOf(" ") + 1) } };
       const res = {
         locals: {},
         setHeader() {},
@@ -90,6 +90,15 @@ test("旧详情、打开目录、收藏与进度入口拒绝软删除漫画且�
   h.queries.length = 0;
   assert.equal((await h.request("get /random")).status, 200);
   assert.match(h.queries[0].sql, /`comics`\.`deleted_at` is null/);
+});
+
+test("新章时间与漫画 ID 稳定排序，作者精确约束列表和总数",async()=>{
+ const h=fixture("comics");
+ const {status}=await h.request("get /",{},{sort:"updated",author:"张三"});
+ assert.equal(status,200);
+ assert.equal(h.queries.length,2);
+ for(const q of h.queries)assert.match(q.sql,/BINARY comics.author = BINARY/);
+ assert.match(h.queries[1].sql,/MAX\(chapters.created_at\).*order by `latest_chapter_at` desc, `comics`\.`id` desc/i);
 });
 
 test("最近阅读隐藏删除漫画并附带删除 ID，收藏查询保持过滤", async () => {

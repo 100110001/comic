@@ -13,6 +13,7 @@ export interface ComicSummary {
 export interface ComicFields extends ComicSummary {
   createdAt: string | null;
   chapterCount: number;
+  latestChapterAt: string | null;
   imageCount: number;
   favorited: boolean;
 }

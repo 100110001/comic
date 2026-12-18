@@ -149,7 +149,8 @@ export type ChapterOrderResult = {
 export type ComicListQuery = {
   keyword?: string | undefined;
   random?: "0" | "1" | undefined;
-  sort?: "title" | "recent" | undefined;
+  author?: string | undefined;
+  sort?: "title" | "recent" | "updated" | undefined;
   pageOffset?: string | undefined;
   pageSize?: string | undefined;
   seed?: string | undefined;
@@ -299,6 +300,7 @@ export interface ComicSummary {
 export interface ComicFields extends ComicSummary {
   createdAt: string | null;
   chapterCount: number;
+  latestChapterAt: string | null;
   imageCount: number;
   favorited: boolean;
 }
