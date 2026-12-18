@@ -7,11 +7,11 @@ scope: feature
 
 ## 职责
 
-为React后台提供受保护的缺失预览、目录整理预览、同步与章节排序修复，不执行文件移动。HTTP响应遵守code/message/data，保留Flutter接口。写操作复用CLI业务入口及维护锁，并协调当前主进程缓存。
+为React后台提供受保护的书库健康检查、缺失预览、目录整理预览、同步与章节排序修复，不执行文件移动。HTTP响应遵守code/message/data，保留Flutter接口。写操作复用CLI业务入口及维护锁，并协调当前主进程缓存。
 
 ## 接口与访问
 
-- `POST /api/admin/maintenance/jobs` 接受严格正文：预览 `{ operation: "preview-missing" | "preview-organize" }`；同步 `{ operation: "sync", previewId: UUID, confirmed: true }`；排序修复 `{ operation: "fix-chapter-order", confirmed: true }`，不接受路径、命令、环境或其他字段；成功202，data为任务快照。`GET .../jobs` 返回最多20条摘要（无result），`GET .../jobs/:id` 返回单个任务详情。未知或淘汰任务404，非法UUID/正文400，本实例忙或停机409，未知故障固定500。
+- `POST /api/admin/maintenance/jobs` 接受严格正文：预览 `{ operation: "preview-missing" | "preview-organize" | "library-health" }`；同步 `{ operation: "sync", previewId: UUID, confirmed: true }`；排序修复 `{ operation: "fix-chapter-order", confirmed: true }`，不接受路径、命令、环境或其他字段；成功202，data为任务快照。`GET .../jobs` 返回最多20条摘要（无result），`GET .../jobs/:id` 返回单个任务详情。未知或淘汰任务404，非法UUID/正文400，本实例忙或停机409，未知故障固定500。
 - 三入口均no-store。MAINTENANCE_TOKEN需32至256字符，否则503；Authorization使用Bearer凭据，固定长度摘要比较，不接受URL凭据。缺失或错误401；有Origin时必须等于请求协议与Host组成的源，否则403，无Origin的持有凭据客户端可调用。不是完整账号或网络隔离机制，反向代理需保持同源判定一致；旧Flutter接口不新增凭据要求。
 - 管理凭据不进入响应、请求路径或日志。页面不能读取服务端凭据，需要用户输入，组件卸载或断开后清除，不写浏览器持久存储。
 
@@ -25,6 +25,7 @@ scope: feature
 
 ## 业务边界
 
+- 书库健康检查在维护锁内只读。报告未入库图片、失效索引、空索引章节、异常层级、疑似重复目录及纯数字文件名跳号。遇到链接、超过 12 层或无法读取的子目录，列为无法检查，其下索引不推断为缺失。根目录不可用则检查失败或明确报告无法检查。返回各组计数、总异常数、磁盘图片数及最多 200 条相对路径与建议，同一文件可产生多项异常。不生成同步凭据、不执行修复。
 - 缺失预览复用导出的previewMissing，在同一维护锁内读取，成功关闭连接后才返回。使用scanComics，不保存scan.json、不导入、不软删除、不保存同步历史、不清Redis。confirmation仍从完整候选生成，展示截断不改变它；blocked表示数量保护，不表示预览执行失败。
 - 同步只接受本实例仍保留的成功缺失预览，且数量保护必须未阻止；父进程从记录取校验码，不接受客户端校验码或阈值覆盖。worker在维护锁内复核完整候选，变化时拒绝；保留已提交批次与原ID、收藏、进度语义。失败结果保留database/cache/阶段，失败不承诺回滚。排序修复复用既有持锁入口，不移动原文件。
 - 写任务发送前暂停当前主服务缓存；worker所有退出路径（含失败、强制终止、无结果）在close后进入finalizing，整体失效最多3秒，失败或超时永久旁路，迟到成功不解禁。槽位在收尾完成前不释放；未确认worker退出则持续暂停。既有缓存禁用不重置，跨维护周期的旧读取由epoch拒绝，旧generation回填不进入新空间。缓存结果不改变数据库任务状态。多后端实例、独立CLI在线维护以及已经发出的HTTP响应不在本进程协调保证内。
