@@ -24,6 +24,8 @@ class PersonalLibrary {
         (started ? ReadingState.reading : ReadingState.unread);
   }
 
+  String groupId(String kind, String name) =>
+      _data['ids:$kind']?[name] as String? ?? 'legacy:$name';
   Map<String, List<int>> groups(String kind) => Map<String, dynamic>.from(
     _data[kind] ?? {},
   ).map((k, v) => MapEntry(k, List<int>.from(v)));
@@ -123,21 +125,35 @@ class PersonalStore extends AsyncNotifier<PersonalLibrary> {
     int? toggle,
     bool delete = false,
   }) => _change((data) {
-    final groups = PersonalLibrary(data).groups(kind);
+    final library = PersonalLibrary(data);
+    final groups = library.groups(kind);
+    final ids = Map<String, String>.from(data['ids:$kind'] ?? {});
     final target = (rename ?? name).trim();
     if (target.isEmpty || target.runes.length > 40) {
       throw const FormatException('名称需为 1 到 40 字');
     }
     if (delete) {
       groups.remove(name);
+      ids.remove(name);
     } else if (toggle != null) {
       final members = groups[name];
       if (members == null) throw StateError('分类已变化');
       if (!members.remove(toggle)) members.add(toggle);
     } else {
       if (groups.containsKey(target)) throw const FormatException('名称已存在');
-      groups[target] = rename == null ? <int>[] : groups.remove(name)!;
+      if (rename != null) {
+        if (!groups.containsKey(name)) throw StateError('分类已变化');
+        ids[target] = library.groupId(kind, name);
+        ids.remove(name);
+        groups[target] = groups.remove(name)!;
+      } else {
+        final serial = (data['groupSerial'] as int? ?? 0) + 1;
+        data['groupSerial'] = serial;
+        ids[target] = 'group:$serial';
+        groups[target] = <int>[];
+      }
     }
+    data['ids:$kind'] = ids;
     data[kind] = groups;
     return true;
   });

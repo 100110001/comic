@@ -45,6 +45,11 @@ class _DiscoveryState extends ConsumerState<DiscoveryScreen> {
   Widget build(BuildContext context) {
     final author = widget.author;
     final source = ref.watch(serverSessionProvider);
+    ref.listen(serverSessionProvider, (old, next) {
+      if (old?.url != next.url) {
+        shelf = tag = null;
+      }
+    });
     final data = ref.watch(personalProvider(source.url));
     final library = data.value ?? const PersonalLibrary();
     final catalog = ref.watch(_catalog(author));
@@ -54,9 +59,20 @@ class _DiscoveryState extends ConsumerState<DiscoveryScreen> {
         : ref.watch(currentFavoriteAuthorsProvider);
     final saved = authors?.value?.any((e) => e.author == author) ?? false;
     final shelves = library.groups('收藏夹'), tags = library.groups('标签');
+    Map<String, String> names(String kind, Iterable<String> keys) => {
+      for (final name in keys) library.groupId(kind, name): name,
+    };
+    final shelfNames = names('收藏夹', shelves.keys),
+        tagNames = names('标签', tags.keys);
+    if (data.hasValue) {
+      if (!shelfNames.containsKey(shelf)) shelf = null;
+      if (!tagNames.containsKey(tag)) tag = null;
+    }
     final since = DateTime.now().subtract(Duration(days: days));
     final books =
-        catalog.value
+        catalog
+            .unwrapPrevious()
+            .value
             ?.where(
               (book) =>
                   (status == null ||
@@ -66,8 +82,10 @@ class _DiscoveryState extends ConsumerState<DiscoveryScreen> {
                           ) ==
                           status) &&
                   (shelf == null ||
-                      (shelves[shelf]?.contains(book.id) ?? false)) &&
-                  (tag == null || (tags[tag]?.contains(book.id) ?? false)) &&
+                      (shelves[shelfNames[shelf]]?.contains(book.id) ??
+                          false)) &&
+                  (tag == null ||
+                      (tags[tagNames[tag]]?.contains(book.id) ?? false)) &&
                   book.chapterCount >= min &&
                   (days == 0 ||
                       (book.latestChapterAt?.isAfter(since) ?? false)),
@@ -150,13 +168,19 @@ class _DiscoveryState extends ConsumerState<DiscoveryScreen> {
                   if (shelves.isNotEmpty)
                     choices(
                       '收藏夹',
-                      shelves.keys,
+                      shelfNames.keys,
                       shelf,
-                      (s) => s,
+                      (s) => shelfNames[s]!,
                       (v) => shelf = v,
                     ),
                   if (tags.isNotEmpty)
-                    choices('标签', tags.keys, tag, (s) => s, (v) => tag = v),
+                    choices(
+                      '标签',
+                      tagNames.keys,
+                      tag,
+                      (s) => tagNames[s]!,
+                      (v) => tag = v,
+                    ),
                   choices(
                     '章节数',
                     [5, 10, 30, 100],

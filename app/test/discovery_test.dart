@@ -119,6 +119,28 @@ void main() {
         expect(find.text('甲作品101'), findsOneWidget);
       }
     }
+    for (final kind in ['标签', '收藏夹']) {
+      final selected = find.text('特别$kind');
+      await tester.ensureVisible(selected);
+      await tester.tap(selected);
+      await tester.pumpAndSettle();
+      expect(find.text('1 部作品'), findsOneWidget);
+      await store.group(kind, '特别$kind', rename: '改名$kind');
+      await tester.pumpAndSettle();
+      expect(find.text('1 部作品'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilterChip>(find.widgetWithText(FilterChip, '改名$kind'))
+            .selected,
+        isTrue,
+      );
+      await store.group(kind, '改名$kind', delete: true);
+      await tester.pumpAndSettle();
+      expect(find.text('101 部作品'), findsOneWidget);
+      await store.group(kind, '改名$kind');
+      await tester.pumpAndSettle();
+      expect(find.text('101 部作品'), findsOneWidget);
+    }
     await open('甲');
     expect(requests.last['author'], '甲');
     expect(find.text('1 部作品'), findsOneWidget);
