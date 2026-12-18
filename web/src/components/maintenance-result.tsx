@@ -16,7 +16,7 @@ export function MaintenanceResult({ job }: { job: Job }) {
       <div className="mt-4 space-y-3">
         <p>
           已检查 {job.result.images} 张图片，共 {job.result.total} 项需核对
-          {job.result.truncated ? "，仅展示前 200 项" : ""}。
+          {job.result.truncated ? `，仅展示 ${job.result.items.length} 项样例` : ""}。
         </p>
         <p className="muted">{job.result.groups.map((g) => g.kind + " " + g.count).join(" · ")}</p>
         {job.result.total > 0 && (
