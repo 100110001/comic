@@ -1,17 +1,24 @@
 import 'comic.dart';
 import 'reading_progress_entry.dart';
 
+/// 仅用于同一个阅读器、同一本书内连续提交，不跨重新打开或重启复制。
+class ProgressSession {
+  int? confirmed;
+}
+
 /// 仅保存尚未由服务器确认的阅读断点。
 class PendingReadingProgress {
   const PendingReadingProgress({
     required this.entry,
     required this.revision,
     this.baseline,
+    this.session,
   });
 
   final ReadingProgressEntry entry;
   final int revision;
   final int? baseline;
+  final ProgressSession? session;
 
   String get serverUrl => entry.comic.serverUrl;
   String get key => '$serverUrl\u0000${entry.comic.id}';

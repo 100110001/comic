@@ -10,7 +10,7 @@ const { createRequire } = require("node:module");
 const knex = require("knex");
 
 // 使用真实查询构造器和路由回调，执行仅返回夹具数据。
-function fixture(moduleName) {
+function fixture(moduleName, firstRows = {}) {
   const builder = knex({ client: "mysql2" });
   const queries = [];
   const handlers = new Map();
@@ -19,7 +19,7 @@ function fixture(moduleName) {
     query.then = (resolve, reject) => {
       const sql = query.toSQL();
       queries.push(sql);
-      const result = sql.method === "first" ? (sql.sql.startsWith("select count(distinct") ? { total: 0 } : undefined) :
+      const result = sql.method === "first" ? (sql.sql.startsWith("select count(distinct") ? { total: 0 } : firstRows[table]) :
         sql.sql.includes("`deleted_at` is not null") ? [{ id: 99 }] : [];
       return Promise.resolve(result).then(resolve, reject);
     };
@@ -90,6 +90,27 @@ test("旧详情、打开目录、收藏与进度入口拒绝软删除漫画且�
   h.queries.length = 0;
   assert.equal((await h.request("get /random")).status, 200);
   assert.match(h.queries[0].sql, /`comics`\.`deleted_at` is null/);
+});
+
+test("补页后进度按图片的当前下标入库，回传原请求下标，拒绝跨章或版本冲突", async () => {
+  const rows = {comics:{id:99}, chapters:{id:5}, images:{page_number:3}, reading_progress:{revision:7}};
+  const h=fixture("comics",rows);
+  const put=body=>h.request("put /:id/progress",{chapterId:5,pageNumber:2,expectedRevision:7,...body});
+  const saved=await put({imageId:4});
+  assert.equal(saved.status,200);
+  assert.equal(saved.response.data.requestedPageNumber,2);
+  assert.equal(saved.response.data.pageNumber,3);
+  assert.equal(saved.response.data.imageId,4);
+  assert.equal(saved.response.data.revision,8);
+  assert(h.queries.some(q=>/from `images`.*`chapter_id`.*for update/.test(q.sql)));
+  assert.equal((await put({expectedRevision:6})).status,409);
+  delete rows.images;
+  assert.equal((await put({imageId:4})).status,404);
+  assert.equal((await put({imageId:0})).status,400);
+  const legacy=await put({});
+  assert.equal(legacy.response.data.imageId,null);
+  assert.equal(legacy.response.data.pageNumber,2);
+  assert.equal(h.queries.filter(q=>q.method==="insert").length,2);
 });
 
 test("新章时间与漫画 ID 稳定排序，作者精确约束列表和总数",async()=>{

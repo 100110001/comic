@@ -515,6 +515,75 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('异版本离线打开不能在未操作时把原待传图改为另一张', (t) async {
+    const origin = 'http://example.com';
+    final storage = MemoryProgressStorage();
+    final c = ProviderContainer(
+      overrides: [
+        serverSessionProvider.overrideWith(
+          () => ServerSessionNotifier(initialUrl: origin),
+        ),
+        apiClientProvider.overrideWithValue(_ProgressClient()),
+        progressStorageProvider.overrideWithValue(storage),
+      ],
+    );
+    addTearDown(c.dispose);
+    final q = c.read(readingProgressQueueProvider.notifier);
+    await q.record(
+      const ReadingProgressEntry(
+        comic: Comic(id: 1, title: 'book', serverUrl: origin),
+        chapterId: 2,
+        chapterTitle: 'c',
+        pageNumber: 0,
+        imageId: 95,
+        baseRevision: 7,
+      ),
+    );
+    final before = c.read(localReadingProgressProvider(1))!;
+    const download = Download(
+      key: 'old',
+      comicId: 1,
+      chapterId: 2,
+      title: 'book',
+      name: 'c',
+      images: [
+        ImageItem(
+          id: 15,
+          filename: 'a',
+          pageNumber: 0,
+          url: 'unused.img',
+          width: 8,
+          height: 12,
+        ),
+      ],
+      bytes: 1,
+      revision: 2,
+    );
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: ReaderScreen(
+            comicId: 1,
+            chapterId: 2,
+            title: 'book',
+            offline: download,
+            initialRevision: before.baseline,
+            initialImageId: before.entry.imageId,
+            initialPage: 0,
+          ),
+        ),
+      ),
+    );
+    for (int i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await q.checkpointAndFlush();
+    final after = c.read(localReadingProgressProvider(1))!;
+    await t.pumpWidget(const SizedBox.shrink());
+    expect(after.entry.imageId, 95);
+  });
   testWidgets('补页后优先原图 ID 并保存重排后的页码', (tester) async {
     await pumpReader(tester, width: 1200, initialPage: 2, initialImageId: 3);
     expectPage(tester, 4);

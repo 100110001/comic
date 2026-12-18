@@ -16,6 +16,7 @@ import '../providers/reading_progress_provider.dart';
 import '../providers/server_provider.dart';
 import '../services/api_client.dart';
 import '../services/downloads.dart';
+import '../models/pending_reading_progress.dart';
 import '../services/library_reading_session.dart';
 import '../platform.dart';
 import '../providers/comics_providers.dart';
@@ -71,6 +72,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   late Future<void> Function() _checkpointCallback;
   Comic? _comic;
   int? _baseRevision;
+  var _progressSession = ProgressSession();
+  bool _fallbackOnly = false;
   int? _retryImage;
   int? _retryPage;
   bool _saveErrorVisible = false;
@@ -627,6 +630,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   void _goToPage(int page) {
     if (_images.isEmpty) return;
     final target = page.clamp(0, _images.length - 1).toInt();
+    _fallbackOnly = false;
     if (_scrollReading) {
       _jumpToPage(target);
       return;
@@ -732,6 +736,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     setState(() {
       _comic = detail.comic;
       _comicId = comic.id;
+      _progressSession = ProgressSession();
       _baseRevision = detail.progress?.revision ?? 0;
       _title = comic.title;
       _chapters = detail.chapters;
@@ -788,12 +793,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       final match = initialImageId == null
           ? -1
           : images.indexWhere((i) => i.id == initialImageId);
-      if (images.isNotEmpty &&
-          ((initialImageId != null && match < 0) ||
-              (match < 0 && (initialPage ?? 0) >= images.length))) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('原位置已失效，已定位到最近可用页')));
+      _fallbackOnly =
+          images.isNotEmpty &&
+          match < 0 &&
+          (initialImageId != null || (initialPage ?? 0) >= images.length);
+      if (_fallbackOnly) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('当前版本找不到原位置，已保留断点。翻页或在阅读设置中确认后保存')),
+        );
       }
       setState(() {
         _images = images;
@@ -1164,6 +1171,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       return;
     }
     final offset = _scrollController.offset;
+    if (_fallbackOnly &&
+        (offset - _extents[_flowPage(_currentPage)]).abs() > 1) {
+      _fallbackOnly = false;
+    }
     _scrollSave?.cancel();
     _scrollSave = Timer(const Duration(milliseconds: 450), () {
       if (mounted && !_loading && !_initialJumping) _recordPosition();
@@ -1245,7 +1256,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   }
 
   Future<void> _checkpoint() async {
-    if (_images.isEmpty || _loading || _loadFailed) return;
+    if (_fallbackOnly || _images.isEmpty || _loading || _loadFailed) return;
     final anchor =
         _scrollReading && !_initialJumping && _pendingJumpPage == null
         ? _location
@@ -1276,7 +1287,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       baseRevision: _baseRevision,
     );
     try {
-      await _progressQueue.record(entry);
+      await _progressQueue.record(entry, session: _progressSession);
       if (mounted) {
         await store.updateBook(entry.comic.id, (b) {
           var changed = false;
@@ -1754,6 +1765,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                   ? '正在取消'
                   : '取消下载 · $_downloaded/${_images.length}',
             ),
+          ),
+        if (image != null && _fallbackOnly)
+          TextButton(
+            onPressed: () {
+              setState(() => _fallbackOnly = false);
+              _recordPosition();
+            },
+            child: const Text('使用当前页替换原断点'),
           ),
         if (image != null) ...[
           OutlinedButton.icon(

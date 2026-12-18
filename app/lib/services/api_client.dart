@@ -455,7 +455,13 @@ class ApiClient {
           data['chapterId'] is! int ||
           data['chapterId'] != chapterId ||
           data['pageNumber'] is! int ||
-          data['pageNumber'] != pageNumber ||
+          data['pageNumber'] < 0 ||
+          data['pageNumber'] > 65535 ||
+          (data['pageNumber'] != pageNumber &&
+              (imageId == null ||
+                  data['imageId'] != imageId ||
+                  data['requestedPageNumber'] is! int ||
+                  data['requestedPageNumber'] != pageNumber)) ||
           (data.containsKey('imageId') &&
               (data['imageId'] != imageId ||
                   (imageId != null && data['imageId'] is! int))) ||

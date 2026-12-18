@@ -398,6 +398,7 @@ export interface ProgressVersion extends ComicIdentity {
 }
 
 export interface ProgressResult extends ComicIdentity, ReadingPosition {
+  requestedPageNumber: number;
   revision: number;
 }
 

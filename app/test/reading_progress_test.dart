@@ -548,12 +548,76 @@ void main() {
     await queue.resolve(client, pending, 3, local: false);
     expect(c.read(localReadingProgressProvider(1)), isNull);
     expect(writes, 0);
-    await queue.record(position(20));
+    // 用户从已核对的版本 3 主动翻页。
+    await queue.record(
+      const ReadingProgressEntry(
+        comic: Comic(id: 1, title: '漫画', serverUrl: origin),
+        chapterId: 10,
+        chapterTitle: '章节',
+        pageNumber: 20,
+        baseRevision: 3,
+      ),
+    );
     await queue.sync(client);
     expect(c.read(localReadingProgressProvider(1)), isNotNull);
     await queue.sync(client);
     expect(writes, 1);
     expect(c.read(localReadingProgressProvider(1)), isNull);
+  });
+
+  test('采用远端后重新打开早期下载不允许旧版本直接覆盖较新进度', () async {
+    const origin = 'http://example.com';
+    var writes = 0;
+    final client = ApiClient(
+      baseUrl: origin,
+      generation: 0,
+      client: MockClient((req) async {
+        if (req.method == 'GET') {
+          return http.Response(
+            '{"code":0,"data":{"comicId":1,"revision":2,"position":{"chapterId":10,"pageNumber":79,"imageId":72}}}',
+            200,
+          );
+        }
+        writes++;
+        return http.Response(
+          '{"code":0,"data":{"comicId":1,"revision":3,"chapterId":10,"pageNumber":19,"imageId":12}}',
+          200,
+        );
+      }),
+    );
+    final c = ProviderContainer(
+      overrides: [
+        serverSessionProvider.overrideWith(
+          () => ServerSessionNotifier(initialUrl: origin),
+        ),
+        apiClientProvider.overrideWithValue(client),
+        progressStorageProvider.overrideWithValue(MemoryProgressStorage()),
+      ],
+    );
+    addTearDown(c.dispose);
+    final q = c.read(readingProgressQueueProvider.notifier);
+    const stale = ReadingProgressEntry(
+      comic: Comic(id: 1, title: 'book', serverUrl: origin),
+      chapterId: 10,
+      chapterTitle: 'c',
+      pageNumber: 19,
+      imageId: 12,
+      baseRevision: 1,
+    );
+    await q.record(stale);
+    await q.sync(client);
+    expect(writes, 0);
+    await q.resolve(
+      client,
+      c.read(localReadingProgressProvider(1))!,
+      2,
+      local: false,
+    );
+    expect(c.read(localReadingProgressProvider(1)), isNull);
+    await q.record(stale);
+    await q.sync(client);
+
+    expect(writes, 0);
   });
 
   test('损坏的单条断点不丢弃其他已保存位置', () async {

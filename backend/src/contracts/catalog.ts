@@ -86,6 +86,7 @@ export interface ProgressVersion extends ComicIdentity {
   revision: number;
 }
 export interface ProgressResult extends ComicIdentity, ReadingPosition {
+  requestedPageNumber: number;
   revision: number;
 }
 export type FavoriteResult<Identity> = Identity & { favorited: boolean };

@@ -178,6 +178,7 @@ export async function updateComicProgress(
   expectedRevision?: number,
   imageId?: number,
 ): Promise<ProgressResult> {
+  const requestedPageNumber = pageNumber;
   const revision = await db.transaction(async (trx) => {
     // 锁已存在的漫画行，首次还没有进度时也能串行化同一本漫画的写入。
     const comic = await trx("comics")
@@ -190,13 +191,14 @@ export async function updateComicProgress(
       .where({ id: chapterId, comic_id: id })
       .first();
     if (!chapter) throw new ServiceError("not_found", "Chapter not found");
-    if (
-      imageId !== undefined &&
-      !(await trx("images")
+    if (imageId !== undefined) {
+      const image = await trx("images")
+        .select("page_number")
         .where({ id: imageId, chapter_id: chapterId })
-        .first())
-    ) {
-      throw new ServiceError("not_found", "图片不属于目标章节");
+        .forUpdate()
+        .first();
+      if (!image) throw new ServiceError("not_found", "图片不属于目标章节");
+      pageNumber = responseInteger(image.page_number, 0, 65535);
     }
     const progress = await trx("reading_progress")
       .where({ comic_id: id })
@@ -239,6 +241,7 @@ export async function updateComicProgress(
     chapterId,
     pageNumber,
     imageId: imageId ?? null,
+    requestedPageNumber,
     revision: responseInteger(revision, 0, 4294967295),
   };
 }

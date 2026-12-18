@@ -25,7 +25,6 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
   Future<void> _uploads = Future.value();
   final _inFlight = <(String, int), Future<void>>{};
   int _revision = 0;
-  final _confirmed = <String, int>{};
 
   /// 活跃阅读器提供当前位置；原生关闭和应用后台事件先完成此写入。
   Future<void> Function()? checkpointActiveReader;
@@ -80,32 +79,32 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
     return operation;
   }
 
-  Future<void> record(ReadingProgressEntry entry) => _enqueue(() async {
-    if (state.hasError) ref.invalidateSelf();
-    await future;
-    if (!ref.mounted) return;
-    final entries = state.requireValue;
-    final key = '${entry.comic.serverUrl}\u0000${entry.comic.id}';
-    final old = entries.where((p) => p.key == key).firstOrNull;
-    if (old != null &&
-        old.entry.chapterId == entry.chapterId &&
-        old.entry.pageNumber == entry.pageNumber &&
-        old.entry.imageId == entry.imageId) {
-      return;
-    }
-    final baseline = old != null
-        ? old.baseline
-        : (entry.baseRevision == null
-              ? _confirmed[key]
-              : max(_confirmed[key] ?? 0, entry.baseRevision!));
-    _revision = max(_revision + 1, DateTime.now().microsecondsSinceEpoch);
-    final pending = PendingReadingProgress(
-      entry: entry,
-      revision: _revision,
-      baseline: baseline,
-    );
-    await _write([...entries.where((p) => p.key != key), pending]);
-  });
+  Future<void> record(ReadingProgressEntry entry, {ProgressSession? session}) =>
+      _enqueue(() async {
+        if (state.hasError) ref.invalidateSelf();
+        await future;
+        if (!ref.mounted) return;
+        final entries = state.requireValue;
+        final key = '${entry.comic.serverUrl}\u0000${entry.comic.id}';
+        final old = entries.where((p) => p.key == key).firstOrNull;
+        if (old != null &&
+            old.entry.chapterId == entry.chapterId &&
+            old.entry.pageNumber == entry.pageNumber &&
+            old.entry.imageId == entry.imageId) {
+          return;
+        }
+        final baseline = old != null
+            ? old.baseline
+            : session?.confirmed ?? entry.baseRevision;
+        _revision = max(_revision + 1, DateTime.now().microsecondsSinceEpoch);
+        final pending = PendingReadingProgress(
+          entry: entry,
+          revision: _revision,
+          baseline: baseline,
+          session: session,
+        );
+        await _write([...entries.where((p) => p.key != key), pending]);
+      });
 
   Future<void> checkpointAndFlush() async {
     await checkpointActiveReader?.call();
@@ -160,9 +159,10 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
               entry: p.entry,
               revision: ++_revision,
               baseline: revision,
+              session: p.session,
             ),
       ]);
-      _confirmed[pending.key] = revision;
+
       ref.invalidate(recentReadingProvider);
       ref.invalidate(comicDetailProvider(id));
     });
@@ -196,7 +196,9 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
             remote.revision == expectedRevision &&
             remote.chapterId == pending.entry.chapterId &&
             remote.imageId == pending.entry.imageId &&
-            remote.pageNumber == pending.entry.pageNumber;
+            (remote.pageNumber == pending.entry.pageNumber ||
+                (remote.imageId != null &&
+                    expectedRevision != pending.baseline));
         if (!same && remote != null && expectedRevision != pending.baseline) {
           // 无基准的旧断点同样保留，等待用户核对，不以当前版本盲写。
           continue;
@@ -219,7 +221,7 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
       await _enqueue(() async {
         if (!_isCurrent(client)) return;
         final entries = state.requireValue;
-        _confirmed[pending.key] = confirmed;
+        pending.session?.confirmed = confirmed;
         if (entries.any((p) => p.key == pending.key)) {
           await _write([
             for (final p in entries)
@@ -229,7 +231,10 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
                 PendingReadingProgress(
                   entry: p.entry,
                   revision: p.revision,
-                  baseline: confirmed,
+                  baseline: identical(p.session, pending.session)
+                      ? confirmed
+                      : p.baseline,
+                  session: p.session,
                 ),
           ]);
         }
