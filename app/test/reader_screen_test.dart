@@ -19,6 +19,9 @@ import 'package:comic/providers/server_provider.dart';
 import 'package:comic/screens/reader_screen.dart';
 import 'package:comic/services/api_client.dart';
 import 'package:comic/services/downloads.dart';
+import 'package:comic/services/downloads_io.dart' show DiskDownloads;
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:comic/theme.dart';
 import 'package:comic/utils/display_image_provider.dart';
 import 'package:flutter/material.dart';
@@ -385,16 +388,14 @@ void main() {
     });
   }
 
-  testWidgets('已下载的章节从磁盘独立打开并记录本机断点', (tester) async {
+  testWidgets('下载后重建存储，离线读图再联网处理冲突，清理下载保留断点', (tester) async {
     final dir = (await tester.runAsync(
       () => Directory.systemTemp.createTemp('comic-offline-'),
     ))!;
     addTearDown(() => dir.delete(recursive: true));
-    final file = File('${dir.path}/1.img');
-    await tester.runAsync(
-      () => file.writeAsBytes(_FakeHttpClientResponse._png),
-    );
-    final item = Download(
+    const server = 'http://example.com';
+    const chapter = Download(
+      revision: 1,
       key: 'sample',
       comicId: 1,
       chapterId: 2,
@@ -405,20 +406,63 @@ void main() {
           id: 9,
           filename: '1.png',
           pageNumber: 0,
-          url: file.path,
+          url: '$server/static/1.png?v=1',
           width: 8,
           height: 12,
         ),
       ],
       bytes: 1,
     );
-    final client = _ProgressClient();
+    final item = (await tester.runAsync(() async {
+      final store = DiskDownloads(
+        root: () async => dir,
+        createClient: () => MockClient(
+          (_) async => http.Response.bytes(
+            _FakeHttpClientResponse._png,
+            200,
+            headers: {'content-type': 'image/png'},
+          ),
+        ),
+      );
+      await store.save(
+        server,
+        chapter,
+        () => false,
+        (_) {},
+        () async => chapter.images,
+      );
+      return (await DiskDownloads(root: () async => dir).list(server)).single;
+    }))!;
+    final storage = MemoryProgressStorage();
+    var online = false;
+    var writes = 0;
+    final client = ApiClient(
+      baseUrl: server,
+      generation: 0,
+      client: MockClient((req) async {
+        if (!online) throw http.ClientException('离线');
+        if (req.method == 'GET') {
+          return http.Response(
+            '{"code":0,"data":{"comicId":1,"revision":2,"position":{"chapterId":2,"pageNumber":6,"imageId":15}}}',
+            200,
+          );
+        }
+        writes++;
+        return http.Response(
+          '{"code":0,"data":{"comicId":1,"revision":3,"chapterId":2,"pageNumber":0,"imageId":9}}',
+          200,
+        );
+      }),
+    );
     addTearDown(client.close);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           apiClientProvider.overrideWithValue(client),
-          progressStorageProvider.overrideWithValue(MemoryProgressStorage()),
+          progressStorageProvider.overrideWithValue(storage),
+          serverSessionProvider.overrideWith(
+            () => ServerSessionNotifier(initialUrl: server),
+          ),
           comicDetailProvider.overrideWithBuild(
             (_, _) async => throw StateError('离线不能请求详情'),
           ),
@@ -433,6 +477,7 @@ void main() {
             chapterId: 2,
             title: '书',
             offline: item,
+            initialRevision: item.revision,
           ),
         ),
       ),
@@ -448,6 +493,25 @@ void main() {
           .any((w) => w.image is FileImage),
       isTrue,
     );
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(ReaderScreen)),
+    );
+    final queue = c.read(readingProgressQueueProvider.notifier);
+    await queue.sync(client);
+    final pending = c.read(localReadingProgressProvider(1))!;
+    expect(pending.baseline, 1);
+    online = true;
+    await queue.sync(client);
+    expect(writes, 0);
+    await tester.runAsync(() async {
+      final store = DiskDownloads(root: () async => dir);
+      await store.remove(server, item.key);
+      expect(await store.list(server), isEmpty);
+    });
+    expect(c.read(localReadingProgressProvider(1)), pending);
+    await queue.resolve(client, pending, 2, local: true);
+    expect(writes, 1);
+    expect(c.read(localReadingProgressProvider(1)), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
