@@ -15,6 +15,7 @@
     "setup": "npm run db:init && npm run comics:sync",
     "db:init": "ts-node src/db/init.ts",
     "comics:sync": "ts-node src/scripts/sync.ts",
+    "comics:rename": "ts-node src/scripts/rename-comic.ts",
     "comics:health": "ts-node src/scripts/library-health.ts",
     "comics:preview-missing": "ts-node src/scripts/preview-missing.ts",
     "comics:organize": "ts-node src/scripts/organize.ts",

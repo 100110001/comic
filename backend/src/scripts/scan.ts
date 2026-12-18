@@ -33,7 +33,7 @@ export interface Comic {
 }
 
 // "[作者] 漫画名" → { author, title }
-function parseFolderName(name: string): {
+export function parseFolderName(name: string): {
   author: string | null;
   title: string;
 } {
