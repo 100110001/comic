@@ -404,13 +404,26 @@ class ApiClient {
       _versions.remove(comicId);
       final position = data['position'];
       if (position is Map) {
+        final chapter = position['chapterId'];
+        final page = position['pageNumber'];
+        final image = position['imageId'];
+        if (chapter is! int ||
+            chapter <= 0 ||
+            page is! int ||
+            page < 0 ||
+            page > 65535 ||
+            (image != null &&
+                (image is! int || image <= 0 || image > 4294967295))) {
+          throw const FormatException('无效的进度位置');
+        }
         _versions[comicId] = (
           revision: revision,
           chapterId: position['chapterId'] as int,
           pageNumber: position['pageNumber'] as int,
           imageId: position['imageId'] as int?,
         );
-      } else if (data.containsKey('position') && revision != 0) {
+      } else if (data.containsKey('position') &&
+          (position != null || revision != 0)) {
         throw const FormatException('无效的进度位置');
       }
       return revision;
@@ -443,7 +456,9 @@ class ApiClient {
           data['chapterId'] != chapterId ||
           data['pageNumber'] is! int ||
           data['pageNumber'] != pageNumber ||
-          (data.containsKey('imageId') && data['imageId'] != imageId) ||
+          (data.containsKey('imageId') &&
+              (data['imageId'] != imageId ||
+                  (imageId != null && data['imageId'] is! int))) ||
           data['revision'] is! int ||
           data['revision'] != expectedRevision + 1 ||
           data['revision'] > 4294967295) {

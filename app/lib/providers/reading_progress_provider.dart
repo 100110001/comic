@@ -253,6 +253,17 @@ final localReadingProgressProvider =
       return null;
     });
 
+// 各卡片只订阅自己的状态，整份最近阅读每次变化只建立一次索引。
+final startedComicIdsProvider = Provider<Set<int>>(
+  (ref) =>
+      ref
+          .watch(currentRecentReadingWithLocalProvider)
+          .value
+          ?.map((entry) => entry.comic.id)
+          .toSet() ??
+      const <int>{},
+);
+
 /// 远端查询仍独立缓存，本机位置变化只重新合并，不重新请求 API。
 class RecentReadingWithLocal
     extends ServerQueryNotifier<List<ReadingProgressEntry>> {

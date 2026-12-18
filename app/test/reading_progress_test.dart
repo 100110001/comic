@@ -502,6 +502,60 @@ void main() {
     expect(c.read(localReadingProgressProvider(1)), isNull);
   });
 
+  test('无基准不盲写，重复冲突要重新核对，采用远端和响应丢失均无需再次提交', () async {
+    final c = container(MemoryProgressStorage());
+    addTearDown(c.dispose);
+    final queue = c.read(readingProgressQueueProvider.notifier);
+    var rev = 2, remotePage = 79, writes = 0;
+    final client = ApiClient(
+      baseUrl: origin,
+      generation: 0,
+      client: MockClient((req) async {
+        if (req.method == 'PUT') {
+          writes++;
+          remotePage = jsonDecode(req.body)['pageNumber'];
+          rev++;
+          throw http.ClientException('响应丢失');
+        }
+        return http.Response(
+          jsonEncode({
+            'code': 0,
+            'data': {
+              'comicId': 1,
+              'revision': rev,
+              'position': {
+                'chapterId': 10,
+                'pageNumber': remotePage,
+                'imageId': null,
+              },
+            },
+          }),
+          200,
+        );
+      }),
+    );
+    addTearDown(client.close);
+    await queue.record(position(19));
+    await queue.sync(client);
+    final pending = c.read(localReadingProgressProvider(1))!;
+    expect(writes, 0);
+    rev++;
+    await expectLater(
+      queue.resolve(client, pending, 2, local: false),
+      throwsStateError,
+    );
+    expect(c.read(localReadingProgressProvider(1)), pending);
+    await queue.resolve(client, pending, 3, local: false);
+    expect(c.read(localReadingProgressProvider(1)), isNull);
+    expect(writes, 0);
+    await queue.record(position(20));
+    await queue.sync(client);
+    expect(c.read(localReadingProgressProvider(1)), isNotNull);
+    await queue.sync(client);
+    expect(writes, 1);
+    expect(c.read(localReadingProgressProvider(1)), isNull);
+  });
+
   test('损坏的单条断点不丢弃其他已保存位置', () async {
     final storage = MemoryProgressStorage();
     final previous = container(storage);

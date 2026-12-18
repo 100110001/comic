@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/personal_library.dart';
 import '../providers/server_provider.dart';
+import '../providers/reading_progress_provider.dart';
 import '../providers/comics_providers.dart';
 
 class PersonalButton extends ConsumerWidget {
@@ -101,7 +102,11 @@ class PersonalPanel extends ConsumerWidget {
       }
     }
 
-    final current = data.status(id, started: detail.progress != null);
+    final pending = ref.watch(localReadingProgressProvider(id))?.entry;
+    final current = data.status(
+      id,
+      started: pending != null || detail.progress != null,
+    );
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -125,8 +130,7 @@ class PersonalPanel extends ConsumerWidget {
                       store.mark(
                         id,
                         s,
-                        detail.progress?.chapterId ??
-                            detail.chapters.lastOrNull?.id,
+                        pending?.chapterId ?? detail.progress?.chapterId,
                         detail.chapters.length,
                       ),
                     ),

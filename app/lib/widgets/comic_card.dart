@@ -4,6 +4,7 @@ import '../models/comic.dart';
 import '../theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/personal_library.dart';
+import '../providers/reading_progress_provider.dart';
 
 class ComicCard extends StatefulWidget {
   final Comic comic;
@@ -96,10 +97,18 @@ class _ComicCardState extends State<ComicCard> {
                                   comic.favorited &&
                                   seen != null &&
                                   comic.chapterCount > seen;
+                              final started = ref.watch(
+                                startedComicIdsProvider.select(
+                                  (ids) => ids.contains(comic.id),
+                                ),
+                              );
                               final status = ref.watch(
-                                personalProvider(
-                                  comic.serverUrl,
-                                ).select((s) => s.value?.status(comic.id)),
+                                personalProvider(comic.serverUrl).select(
+                                  (s) => s.value?.status(
+                                    comic.id,
+                                    started: started,
+                                  ),
+                                ),
                               );
                               if (status == null ||
                                   (!fresh && status == ReadingState.unread)) {

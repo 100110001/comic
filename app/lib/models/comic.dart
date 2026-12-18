@@ -35,8 +35,16 @@ class Comic {
     author: j['author'],
     coverPath: j['coverPath'] ?? j['cover_path'],
     coverResource: j['coverUrl'] is String ? j['coverUrl'] as String : null,
-    chapterCount: int.tryParse(j['chapter_count']?.toString() ?? '0') ?? 0,
-    imageCount: int.tryParse(j['image_count']?.toString() ?? '0') ?? 0,
+    chapterCount:
+        int.tryParse(
+          (j['chapterCount'] ?? j['chapter_count'])?.toString() ?? '0',
+        ) ??
+        0,
+    imageCount:
+        int.tryParse(
+          (j['imageCount'] ?? j['image_count'])?.toString() ?? '0',
+        ) ??
+        0,
     favorited: j['favorited'] == true || j['favorited'] == 1,
     serverUrl: serverUrl,
   );

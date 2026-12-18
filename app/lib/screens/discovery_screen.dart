@@ -48,13 +48,7 @@ class _DiscoveryState extends ConsumerState<DiscoveryScreen> {
     final data = ref.watch(personalProvider(source.url));
     final library = data.value ?? const PersonalLibrary();
     final catalog = ref.watch(_catalog(author));
-    final started =
-        ref
-            .watch(currentRecentReadingWithLocalProvider)
-            .value
-            ?.map((e) => e.comic.id)
-            .toSet() ??
-        {};
+    final started = ref.watch(startedComicIdsProvider);
     final authors = author == null
         ? null
         : ref.watch(currentFavoriteAuthorsProvider);
@@ -209,7 +203,7 @@ class _DiscoveryState extends ConsumerState<DiscoveryScreen> {
                   )
                 : ComicGrid(
                     comics: books,
-                    loading: catalog.isLoading,
+                    loading: catalog.isLoading || data.isLoading,
                     emptyMessage: '没有符合条件的作品',
                     onTap: (comic) => Navigator.push(
                       context,
