@@ -253,6 +253,8 @@ class ApiClient {
     bool random = false,
     int? seed,
     bool recent = false,
+    bool updated = false,
+    String? author,
   }) async {
     final query = <String, String>{
       'pageOffset': '$pageOffset',
@@ -261,6 +263,8 @@ class ApiClient {
       if (random) 'random': '1',
       if (seed != null) 'seed': '$seed',
       if (recent) 'sort': 'recent',
+      if (updated) 'sort': 'updated',
+      'author': ?author,
     };
     final path = Uri(path: '/api/comics', queryParameters: query).toString();
     final data = await _request('GET', path);
@@ -427,7 +431,7 @@ class ApiClient {
         'chapterId': chapterId,
         'pageNumber': pageNumber,
         'expectedRevision': expectedRevision,
-        if (imageId != null) 'imageId': imageId,
+        'imageId': ?imageId,
       },
     );
     _parse(() {

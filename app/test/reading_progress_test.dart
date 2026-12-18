@@ -467,7 +467,7 @@ void main() {
       baseUrl: origin,
       generation: 0,
       client: MockClient((request) async {
-        if (request.method == 'GET')
+        if (request.method == 'GET') {
           return http.Response(
             jsonEncode({
               'code': 0,
@@ -479,6 +479,7 @@ void main() {
             }),
             200,
           );
+        }
         final body = jsonDecode(request.body);
         expect(body['expectedRevision'], 2);
         writes.add(body['pageNumber'] as int);

@@ -56,8 +56,9 @@ class PersonalStore extends AsyncNotifier<PersonalLibrary> {
       if (!await writePreference(
         prefs,
         () => prefs.setString(_key, jsonEncode(copy)),
-      ))
+      )) {
         throw StateError('保存失败');
+      }
       if (ref.mounted) state = AsyncData(PersonalLibrary(copy));
     });
     _tail = next.catchError((_) {});
@@ -71,6 +72,17 @@ class PersonalStore extends AsyncNotifier<PersonalLibrary> {
         data['book:$id'] = book;
         return true;
       });
+  Future<void> observe(Map<int, int> counts) => _change((data) {
+    var changed = false;
+    for (final e in counts.entries) {
+      final book = PersonalLibrary(data).book(e.key);
+      if (book['seen'] == null) {
+        data['book:${e.key}'] = {...book, 'seen': e.value};
+        changed = true;
+      }
+    }
+    return changed;
+  });
   Future<void> start(int id) => updateBook(id, (book) {
     if (book['state'] != null && book['state'] != 'unread') return false;
     book['state'] = 'reading';
@@ -83,8 +95,9 @@ class PersonalStore extends AsyncNotifier<PersonalLibrary> {
     int chapterCount,
   ) => updateBook(id, (book) {
     if (book['state'] == status.name &&
-        (status != ReadingState.done || book['seen'] == chapterCount))
+        (status != ReadingState.done || book['seen'] == chapterCount)) {
       return false;
+    }
     book['state'] = status.name;
     if (status == ReadingState.done) {
       book['seen'] = chapterCount;
@@ -108,8 +121,9 @@ class PersonalStore extends AsyncNotifier<PersonalLibrary> {
   }) => _change((data) {
     final groups = PersonalLibrary(data).groups(kind);
     final target = (rename ?? name).trim();
-    if (target.isEmpty || target.runes.length > 40)
+    if (target.isEmpty || target.runes.length > 40) {
       throw const FormatException('名称需为 1 到 40 字');
+    }
     if (delete) {
       groups.remove(name);
     } else if (toggle != null) {

@@ -90,8 +90,9 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
     if (old != null &&
         old.entry.chapterId == entry.chapterId &&
         old.entry.pageNumber == entry.pageNumber &&
-        old.entry.imageId == entry.imageId)
+        old.entry.imageId == entry.imageId) {
       return;
+    }
     final baseline = old != null
         ? old.baseline
         : (entry.baseRevision == null
@@ -143,8 +144,9 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
     final id = pending.entry.comic.id;
     if (!_isCurrent(client) ||
         pending.serverUrl != client.baseUrl ||
-        await client.getProgressRevision(id) != revision)
+        await client.getProgressRevision(id) != revision) {
       throw StateError('进度已变化');
+    }
     await _enqueue(() async {
       if (!_isCurrent(client)) throw StateError('来源已切换');
       final entries = state.requireValue;
@@ -200,7 +202,7 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
           continue;
         }
         confirmed = same ? expectedRevision : expectedRevision + 1;
-        if (!same)
+        if (!same) {
           await client.updateProgress(
             comicId: pending.entry.comic.id,
             chapterId: pending.entry.chapterId,
@@ -208,6 +210,7 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
             imageId: pending.entry.imageId,
             expectedRevision: expectedRevision,
           );
+        }
       } catch (_) {
         // 包括版本冲突：保留最新断点，下次触发重新核对，不盲重放本轮快照。
         continue;
@@ -217,7 +220,7 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
         if (!_isCurrent(client)) return;
         final entries = state.requireValue;
         _confirmed[pending.key] = confirmed;
-        if (entries.any((p) => p.key == pending.key))
+        if (entries.any((p) => p.key == pending.key)) {
           await _write([
             for (final p in entries)
               if (p.key != pending.key)
@@ -229,6 +232,7 @@ class ReadingProgressQueue extends AsyncNotifier<List<PendingReadingProgress>> {
                   baseline: confirmed,
                 ),
           ]);
+        }
         if (!_isCurrent(client)) return;
         ref.invalidate(recentReadingProvider);
         ref.invalidate(comicDetailProvider(pending.entry.comic.id));

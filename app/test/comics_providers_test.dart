@@ -49,6 +49,8 @@ class _DelayedClient extends ApiClient {
     bool random = false,
     int? seed,
     bool recent = false,
+    bool updated = false,
+    String? author,
   }) {
     final request = _Request(pageOffset, pageSize, keyword, seed, recent);
     requests.add(request);

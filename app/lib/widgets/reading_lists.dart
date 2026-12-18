@@ -8,7 +8,8 @@ import '../providers/comics_providers.dart';
 import '../providers/reading_progress_provider.dart';
 import '../providers/server_provider.dart';
 import '../screens/detail_screen.dart';
-import '../screens/search_screen.dart';
+import '../screens/discovery_screen.dart';
+import '../providers/personal_library.dart';
 import '../theme.dart';
 import '../utils/user_error.dart';
 import 'status_views.dart';
@@ -128,6 +129,19 @@ class _FavoritesListState extends ConsumerState<FavoritesList> {
     final async = ref.watch(currentFavoritesProvider);
     final mutations = ref.watch(favoriteMutationsProvider);
     final items = async.value ?? const <Comic>[];
+    final url = ref.watch(serverSessionProvider).url;
+    final library = ref.watch(personalProvider(url)).value;
+    if (library != null &&
+        items.any((c) => library.book(c.id)['seen'] == null)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ref.read(serverSessionProvider).url == url) {
+          ref
+              .read(personalProvider(url).notifier)
+              .observe({for (final c in items) c.id: c.chapterCount})
+              .catchError((_) {});
+        }
+      });
+    }
     final inset = ComicGrid.horizontalPadding(context);
     final loading = async.isLoading && !async.hasValue;
 
@@ -467,9 +481,7 @@ class _AuthorCard extends ConsumerWidget {
     final books = ref.watch(favoriteAuthorBooksProvider(author.author));
     void openWorks() => Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => SearchScreen(initialKeyword: author.author),
-      ),
+      MaterialPageRoute(builder: (_) => DiscoveryScreen(author: author.author)),
     );
     return Material(
       color: c.surface1,

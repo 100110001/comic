@@ -40,19 +40,20 @@ class PersonalPanel extends ConsumerWidget {
     final state = ref.watch(personalProvider(server));
     final data = state.value;
     final store = ref.read(personalProvider(server).notifier);
-    if (data == null)
+    if (data == null) {
       return SafeArea(
         child: ListTile(
           title: Text(state.hasError ? '读取失败，点击重试' : '正在读取'),
           onTap: () => ref.invalidate(personalProvider(server)),
         ),
       );
+    }
     final id = detail.comic.id;
     Future<void> save(Future<void> task) async {
       try {
         await task;
       } catch (e) {
-        if (context.mounted)
+        if (context.mounted) {
           await showDialog<void>(
             context: context,
             builder: (ctx) => AlertDialog(
@@ -65,6 +66,7 @@ class PersonalPanel extends ConsumerWidget {
               ],
             ),
           );
+        }
       }
     }
 
@@ -92,10 +94,11 @@ class PersonalPanel extends ConsumerWidget {
           ],
         ),
       );
-      if (value != null)
+      if (value != null) {
         await save(
           store.group(kind, name ?? value, rename: name == null ? null : value),
         );
+      }
     }
 
     final current = data.status(id, started: detail.progress != null);
@@ -131,6 +134,18 @@ class PersonalPanel extends ConsumerWidget {
               ],
             ),
             const Text('重读时可改为阅读中，保留原进度和完成历史。'),
+            if ((data.book(id)['seen'] as int? ?? detail.chapters.length) <
+                detail.chapters.length)
+              TextButton.icon(
+                onPressed: () => save(
+                  store.updateBook(id, (b) {
+                    b['seen'] = detail.chapters.length;
+                    return true;
+                  }),
+                ),
+                icon: const Icon(Icons.done_all),
+                label: const Text('清除新章提示'),
+              ),
             if (data.history(id).isNotEmpty)
               ExpansionTile(
                 title: const Text('完成记录'),
@@ -197,8 +212,9 @@ class PersonalPanel extends ConsumerWidget {
                           ],
                         ),
                       );
-                      if (ok == true)
+                      if (ok == true) {
                         await save(store.group(kind, entry.key, delete: true));
+                      }
                     },
                     itemBuilder: (_) => [
                       for (final v in ['改名', '删除'])

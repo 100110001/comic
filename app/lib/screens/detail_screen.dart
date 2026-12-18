@@ -14,7 +14,7 @@ import '../widgets/loading_placeholders.dart';
 import 'reader_screen.dart';
 import '../widgets/personal_panel.dart';
 import '../services/library_reading_session.dart';
-import 'search_screen.dart';
+import 'discovery_screen.dart';
 
 class DetailScreen extends ConsumerStatefulWidget {
   final int comicId;
@@ -155,13 +155,15 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
         await queue.resolve(client, pending, rev, local: local);
       }
       if (mounted &&
-          ref.read(localReadingProgressProvider(widget.comicId)) != null)
+          ref.read(localReadingProgressProvider(widget.comicId)) != null) {
         throw StateError('未同步');
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('同步失败或进度已变化，请重新核对')));
+      }
     }
   }
 
@@ -261,7 +263,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                   onAuthorTap: (author) => Navigator.push(
                     ctx,
                     MaterialPageRoute(
-                      builder: (_) => SearchScreen(initialKeyword: author),
+                      builder: (_) => DiscoveryScreen(author: author),
                     ),
                   ),
                   onOpenDirectory: _directoryBusy ? null : _openDirectory,

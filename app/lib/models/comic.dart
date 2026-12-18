@@ -9,6 +9,7 @@ class Comic {
   final int chapterCount;
   final int imageCount;
   final bool favorited;
+  final DateTime? latestChapterAt;
   final String serverUrl;
 
   const Comic({
@@ -20,6 +21,7 @@ class Comic {
     this.chapterCount = 0,
     this.imageCount = 0,
     this.favorited = false,
+    this.latestChapterAt,
     this.serverUrl = defaultServerUrl,
   });
 
@@ -28,6 +30,7 @@ class Comic {
     String serverUrl = defaultServerUrl,
   }) => Comic(
     id: j['id'],
+    latestChapterAt: DateTime.tryParse(j['latestChapterAt'] ?? ''),
     title: j['title'],
     author: j['author'],
     coverPath: j['coverPath'] ?? j['cover_path'],
@@ -40,6 +43,7 @@ class Comic {
 
   Comic withFavorited(bool value) => Comic(
     id: id,
+    latestChapterAt: latestChapterAt,
     title: title,
     author: author,
     coverPath: coverPath,

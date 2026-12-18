@@ -19,6 +19,7 @@ import '../widgets/status_views.dart';
 import 'detail_screen.dart';
 import 'reader_screen.dart';
 import 'search_screen.dart';
+import 'discovery_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -97,7 +98,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final desktop = isDesktopAt(MediaQuery.of(context).size.width);
     final inset = ComicGrid.horizontalPadding(context);
     final sort = ref.watch(librarySortProvider);
-    final isRecent = sort == LibrarySort.recent;
+    final isRecent = sort != LibrarySort.random;
+    final sortLabel = sort == LibrarySort.updated ? '最近更新' : '最近入库';
     final randomAsync = ref.watch(currentRandomLibraryProvider);
     final searchAsync = ref.watch(searchResults);
     final recentAsync = ref.watch(currentRecentReadingWithLocalProvider);
@@ -229,18 +231,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   ),
                   child: PageHeading(
                     title: submittedKeyword.isEmpty
-                        ? (isRecent ? '最近入库' : '随便看看')
+                        ? (isRecent ? sortLabel : '随便看看')
                         : '搜索结果',
                     subtitle: submittedKeyword.isEmpty
                         ? random == null
                               ? '发现下一本想读的漫画'
-                              : '${random.total} 部漫画 · ${isRecent ? '最新入库的漫画排在前面' : '发现下一本想读的故事'}'
+                              : '${random.total} 部漫画 · ${sort == LibrarySort.updated
+                                    ? '最近新增章节的漫画排在前面'
+                                    : isRecent
+                                    ? '最新入库的漫画排在前面'
+                                    : '发现下一本想读的故事'}'
                         : '“$submittedKeyword” · ${search?.total ?? 0} 部漫画',
                     action: Wrap(
                       spacing: AppSpacing.xs,
                       runSpacing: AppSpacing.xs,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        IconButton(
+                          tooltip: '筛选书库',
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const DiscoveryScreen(),
+                            ),
+                          ),
+                          icon: const Icon(Icons.filter_list),
+                        ),
                         if (submittedKeyword.isEmpty)
                           PopupMenuButton<LibrarySort>(
                             tooltip: '漫画排序',
@@ -258,6 +274,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                               PopupMenuItem(
                                 value: LibrarySort.random,
                                 child: Text('随机推荐'),
+                              ),
+                              PopupMenuItem(
+                                value: LibrarySort.updated,
+                                child: Text('最近更新'),
                               ),
                               PopupMenuItem(
                                 value: LibrarySort.recent,
@@ -279,7 +299,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                       children: [
                                         const Icon(Icons.sort, size: 18),
                                         const SizedBox(width: AppSpacing.xs),
-                                        Text(isRecent ? '最近入库' : '随机推荐'),
+                                        Text(isRecent ? sortLabel : '随机推荐'),
                                         const Icon(Icons.arrow_drop_down),
                                       ],
                                     ),

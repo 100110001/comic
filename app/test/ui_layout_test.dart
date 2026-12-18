@@ -2,7 +2,7 @@ import 'package:comic/widgets/reading_lists.dart';
 import 'package:comic/models/chapter.dart';
 import 'package:comic/models/comic.dart';
 import 'package:comic/models/favorite_author.dart';
-import 'package:comic/screens/search_screen.dart';
+import 'package:comic/screens/discovery_screen.dart';
 import 'package:comic/models/reading_progress_entry.dart';
 import 'package:comic/providers/comics_providers.dart';
 import 'package:comic/providers/reader_providers.dart';
@@ -142,7 +142,7 @@ void main() {
         await tester.tap(find.text('查看全部作品'));
         await tester.pumpAndSettle();
         expect(
-          tester.widget<SearchScreen>(find.byType(SearchScreen)).initialKeyword,
+          tester.widget<DiscoveryScreen>(find.byType(DiscoveryScreen)).author,
           '测试作者',
         );
         expect(tester.takeException(), isNull);

@@ -86,14 +86,25 @@ class _ComicCardState extends State<ComicCard> {
                           left: 8,
                           child: Consumer(
                             builder: (context, ref, _) {
+                              final seen = ref.watch(
+                                personalProvider(comic.serverUrl).select(
+                                  (s) =>
+                                      s.value?.book(comic.id)['seen'] as int?,
+                                ),
+                              );
+                              final fresh =
+                                  comic.favorited &&
+                                  seen != null &&
+                                  comic.chapterCount > seen;
                               final status = ref.watch(
                                 personalProvider(
                                   comic.serverUrl,
                                 ).select((s) => s.value?.status(comic.id)),
                               );
                               if (status == null ||
-                                  status == ReadingState.unread)
+                                  (!fresh && status == ReadingState.unread)) {
                                 return const SizedBox.shrink();
+                              }
                               return DecoratedBox(
                                 decoration: BoxDecoration(
                                   color: Colors.black.withValues(alpha: .7),
@@ -105,7 +116,7 @@ class _ComicCardState extends State<ComicCard> {
                                     vertical: 3,
                                   ),
                                   child: Text(
-                                    status.label,
+                                    fresh ? '新章节' : status.label,
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 14,

@@ -562,8 +562,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   }) async {
     _retryImage = initialImageId;
     _retryPage = initialPage;
-    if (initialImageId != null)
+    if (initialImageId != null) {
       ref.invalidate(chapterImagesProvider(chapterId));
+    }
     _flowGeneration++;
     _decodedRatios.clear();
     _layoutAnchor = null;
@@ -1057,13 +1058,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     );
     try {
       await _progressQueue.record(entry);
-      if (mounted)
+      if (mounted) {
         unawaited(
           ref
               .read(personalProvider(entry.comic.serverUrl).notifier)
               .start(entry.comic.id)
               .catchError((_) {}),
         );
+      }
     } catch (_) {
       if (mounted && !_saveErrorVisible) {
         _saveErrorVisible = true;

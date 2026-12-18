@@ -223,7 +223,7 @@ class _FavoriteReads {
 
 // ---- 首页分页（排序与 seed 独立持有，收藏变更不重排） ----
 
-enum LibrarySort { random, recent }
+enum LibrarySort { random, recent, updated }
 
 class LibrarySortNotifier extends Notifier<LibrarySort> {
   @override
@@ -311,6 +311,7 @@ class RandomLibraryNotifier extends ServerQueryNotifier<RandomLibraryState> {
       pageSize: s.pageSize,
       seed: s.seed,
       recent: s.sort == LibrarySort.recent,
+      updated: s.sort == LibrarySort.updated,
     );
   }
 
@@ -351,6 +352,7 @@ class RandomLibraryNotifier extends ServerQueryNotifier<RandomLibraryState> {
         random: sort == LibrarySort.random,
         seed: sort == LibrarySort.random ? seed : null,
         recent: sort == LibrarySort.recent,
+        updated: sort == LibrarySort.updated,
         pageOffset: pageOffset,
         pageSize: pageSize,
       ),
