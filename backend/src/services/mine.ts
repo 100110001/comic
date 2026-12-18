@@ -14,6 +14,8 @@ export async function getRecentComics() {
       "rp.chapter_id",
       "ch.title as chapter_title",
       "rp.page_number",
+      "rp.image_id",
+      "rp.revision",
       "rp.updated_at",
     )
     .orderBy("rp.updated_at", "desc");

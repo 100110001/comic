@@ -2,6 +2,7 @@ import { z } from "zod";
 import { positiveIdSchema } from "../utils/route-input";
 import { dimensionsSchema } from "../utils/image-input";
 export const progressBodySchema = z.object({
+  imageId: z.int().positive().max(4294967295).optional(),
   expectedRevision: z.int().min(0).max(4294967295).optional(),
   chapterId: z.union([z.int().positive(), positiveIdSchema]),
   // JSON 整数与完整十进制数字字符串均兼容，页码允许从 0 开始。

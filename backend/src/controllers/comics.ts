@@ -190,15 +190,17 @@ export async function updateComicProgressController(
     if (!parsedBody.success)
       return fail(
         res,
-        "chapterId 必须为正安全整数，pageNumber 必须为 0～65535 的整数；expectedRevision 须为 0～4294967295 的 JSON 整数",
+        "imageId 可省略或为正整数，chapterId 必须为正安全整数，pageNumber 必须为 0～65535 的整数；expectedRevision 须为 0～4294967295 的 JSON 整数",
       );
-    const { chapterId, pageNumber, expectedRevision } = parsedBody.data;
+    const { chapterId, pageNumber, expectedRevision, imageId } =
+      parsedBody.data;
 
     const result = await updateComicProgress(
       id,
       chapterId,
       pageNumber,
       expectedRevision,
+      imageId,
     );
     apiOk("PUT /api/comics/:id/progress", res, result);
   } catch (err) {

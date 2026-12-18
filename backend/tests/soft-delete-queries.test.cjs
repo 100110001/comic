@@ -150,8 +150,8 @@ test("旧数据库幂等补充软删除及进度版本字段，迁移失败也�
   }, { filename });
   await module.exports.init();
   await module.exports.init();
-  assert.deepEqual([...columns].sort(), ["deleted_at", "revision", "source_root"]);
-  assert.equal(statements.filter(sql => sql.includes("ADD COLUMN")).length, 3);
+  assert.deepEqual([...columns].sort(), ["deleted_at", "image_id", "revision", "source_root"]);
+  assert.equal(statements.filter(sql => sql.includes("ADD COLUMN")).length, 4);
   assert.equal(statements.filter(sql => sql === "ALTER TABLE reading_progress ADD COLUMN revision INT UNSIGNED NOT NULL DEFAULT 0").length, 1);
   assert(!statements.some(sql => sql.replace(/--[^\n]*/g, "").split(";").some(statement => /^\s*(DROP|TRUNCATE|DELETE)\b/i.test(statement))));
   fail = true;

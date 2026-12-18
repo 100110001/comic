@@ -64,6 +64,8 @@ export async function getComicDetail(id: number) {
       ? {
           chapterId: progress.chapter_id,
           pageNumber: progress.page_number,
+          imageId: progress.image_id,
+          revision: progress.revision,
         }
       : null,
     chapters,
@@ -140,6 +142,16 @@ export async function getComicProgressVersion(
   const progress = await db("reading_progress").where({ comic_id: id }).first();
   return {
     comicId: id,
+    position: progress
+      ? {
+          chapterId: responseInteger(progress.chapter_id, 1),
+          pageNumber: responseInteger(progress.page_number, 0, 65535),
+          imageId:
+            progress.image_id == null
+              ? null
+              : responseInteger(progress.image_id, 1),
+        }
+      : null,
     revision: progress ? responseInteger(progress.revision, 0, 4294967295) : 0,
   };
 }
@@ -149,6 +161,7 @@ export async function updateComicProgress(
   chapterId: number,
   pageNumber: number,
   expectedRevision?: number,
+  imageId?: number,
 ): Promise<ProgressResult> {
   const revision = await db.transaction(async (trx) => {
     // 锁已存在的漫画行，首次还没有进度时也能串行化同一本漫画的写入。
@@ -162,6 +175,14 @@ export async function updateComicProgress(
       .where({ id: chapterId, comic_id: id })
       .first();
     if (!chapter) throw new ServiceError("not_found", "Chapter not found");
+    if (
+      imageId !== undefined &&
+      !(await trx("images")
+        .where({ id: imageId, chapter_id: chapterId })
+        .first())
+    ) {
+      throw new ServiceError("not_found", "图片不属于目标章节");
+    }
     const progress = await trx("reading_progress")
       .where({ comic_id: id })
       .forUpdate()
@@ -184,12 +205,14 @@ export async function updateComicProgress(
         comic_id: id,
         chapter_id: chapterId,
         page_number: pageNumber,
+        image_id: imageId ?? null,
         revision: next,
       })
       .onConflict("comic_id")
       .merge({
         chapter_id: chapterId,
         page_number: pageNumber,
+        image_id: imageId ?? null,
         revision: next,
       });
     return next;
@@ -200,6 +223,7 @@ export async function updateComicProgress(
     comicId: id,
     chapterId,
     pageNumber,
+    imageId: imageId ?? null,
     revision: responseInteger(revision, 0, 4294967295),
   };
 }

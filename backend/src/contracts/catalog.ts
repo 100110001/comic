@@ -34,15 +34,17 @@ export interface ComicChapterFields {
 export type ComicChapter = ComicChapterFields &
   Legacy<ComicChapterFields, { sort_order: "sortOrder" }>;
 export interface ReadingPosition {
+  imageId: number | null;
   chapterId: number;
   pageNumber: number;
 }
 export interface ComicDetail extends Comic {
   authorFavorited: boolean;
-  progress: ReadingPosition | null;
+  progress: (ReadingPosition & { revision: number }) | null;
   chapters: ComicChapter[];
 }
 export interface RecentComicFields extends ComicSummary, ReadingPosition {
+  revision: number;
   chapterTitle: string;
   updatedAt: string | null;
 }
@@ -79,9 +81,12 @@ export interface ComicIdentity {
   comicId: number;
 }
 export interface ProgressVersion extends ComicIdentity {
+  position: ReadingPosition | null;
   revision: number;
 }
-export interface ProgressResult extends ProgressVersion, ReadingPosition {}
+export interface ProgressResult extends ComicIdentity, ReadingPosition {
+  revision: number;
+}
 export type FavoriteResult<Identity> = Identity & { favorited: boolean };
 export type ComicFavoriteResult = FavoriteResult<ComicIdentity>;
 export type AuthorFavoriteResult = FavoriteResult<{ author: string }>;

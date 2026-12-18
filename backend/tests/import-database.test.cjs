@@ -128,6 +128,23 @@ function fixture({ comics = [], chapters = [], images = [], env = {}, fail } = {
   };
 }
 
+test("中途补页时原图 ID 稳定，旧数组下标不再指向原图", async () => {
+  const h = fixture();
+  const input = book(4);
+  const pages = input.chapters[0].images;
+  const page = n => ({ filename: n+".jpg", path: "/book/0/"+n+".jpg" });
+  pages.splice(0,4,...["001","002","004","005"].map(page));
+  await h.seed([input]);
+  const original = h.state.images.find(row => row.filename === "004.jpg");
+  const id = original.id;
+  await h.seed([input]);
+  assert.equal(original.page_number,2);
+  pages.splice(2,0,page("003"));
+  await h.seed([input]);
+  assert.equal(h.state.images.find(row=>row.id===id).page_number,3);
+  assert.equal(h.state.images.find(row=>row.page_number===2).filename,"003.jpg");
+});
+
 function book(count, chapterCount = 1) {
   return { title: "漫画", author: null, path: "/book", name: "漫画",
     chapters: Array.from({ length: chapterCount }, (_, c) => ({
