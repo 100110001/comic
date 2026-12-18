@@ -14,6 +14,7 @@
 | 配置管理端、维护书库 | [后台维护使用说明](后台维护使用说明.md) | [Web 开发说明](../web/README.md) · [初始化与同步](../Readme.md#书库初始化与同步) |
 | 升级数据库或演练恢复 | [数据库维护与恢复](数据库维护与恢复.md) | [隔离恢复](数据库维护与恢复.md#隔离恢复顺序) · [Redis 恢复](数据库维护与恢复.md#redis-恢复) |
 | 更换盘符、漫画目录或挂载点 | [书库路径迁移](书库路径迁移.md) | [导入与缺失保护](../specs/import-pipeline.spec.md) |
+| 复测首页、长章和导入 | [性能基线](性能基线.md) | [路线图](Comic发展路线图.md) |
 | 排查异常、测量慢查询 | [本地日志与排错](本地日志与排错.md) | [慢查询定位](本地日志与排错.md#慢查询定位) · [原图传输](../specs/image-loading.convention.md#后端原图传输) |
 | 发布客户端 | [版本与更新规范](../specs/versioning.convention.md) | [Android 签名](android-signing.md) · [变更记录](../CHANGELOG.md) |
 

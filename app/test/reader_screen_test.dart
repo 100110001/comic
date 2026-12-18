@@ -349,6 +349,41 @@ void main() {
     expectPage(tester, 1);
   });
 
+  if (const bool.fromEnvironment('COMIC_BENCHMARK')) {
+    testWidgets('基线：长章节滚动', (tester) async {
+      for (var pass = 0; pass < 4; pass++) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        final watch = Stopwatch()..start();
+        await pumpReader(tester, initialPage: 950, pageCount: 1000);
+        final opening = watch.elapsedMilliseconds;
+        final scroll = tester.state<ScrollableState>(
+          find
+              .byWidgetPredicate(
+                (w) =>
+                    w is Scrollable &&
+                    axisDirectionToAxis(w.axisDirection) == Axis.vertical,
+              )
+              .first,
+        );
+        final times = <int>[];
+        var peak = ProcessInfo.currentRss;
+        for (var step = 1; step <= 20; step++) {
+          final start = watch.elapsedMicroseconds;
+          scroll.position.jumpTo((950 + step) * 600.0);
+          await settleReader(tester);
+          times.add(watch.elapsedMicroseconds - start);
+          if (ProcessInfo.currentRss > peak) peak = ProcessInfo.currentRss;
+        }
+        expectPage(tester, 971);
+        await tester.pumpWidget(const SizedBox.shrink());
+        times.sort();
+        debugPrint(
+          'BENCH reader $pass $opening ${(times[9] + times[10]) / 2000} ${times[18] / 1000} $peak ${ProcessInfo.currentRss}',
+        );
+      }
+    });
+  }
+
   testWidgets('补页后优先原图 ID 并保存重排后的页码', (tester) async {
     await pumpReader(tester, width: 1200, initialPage: 2, initialImageId: 3);
     expectPage(tester, 4);

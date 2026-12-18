@@ -907,8 +907,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     if (!mounted ||
         !_scrollReading ||
         !ratio.isFinite ||
-        ratio <= 0 ||
-        !_scrollImages.any((item) => item.url == image.url)) {
+        ratio <= 0) {
       return;
     }
     final previous =
@@ -917,6 +916,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
             ? image.height! / image.width!
             : null);
     if (previous != null && (previous - ratio).abs() < 0.0001) return;
+    if (!_scrollImages.any((item) => item.url == image.url)) return;
     _captureLayoutAnchor();
     setState(() {
       // 当前列表中的比例保留至离开该内容，避免来回滚动反复修正高度。

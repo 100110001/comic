@@ -155,6 +155,28 @@ function book(count, chapterCount = 1) {
 }
 
 // 四本仍在扫描中的可见存量，让缺失一本恰好占 20%，继续覆盖原软删除与回滚行为。
+if(process.env.COMIC_BENCHMARK==="1")test("基线：独立样本扫描和导入",async t=>{
+  const {scanComics}=require("../dist/scripts/scan");
+  const root=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"comic-sample-"));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const dir=path.join(root,"Sample","Part");
+  fs.mkdirSync(dir,{recursive:true});
+  for(let i=0;i<500;i++)fs.writeFileSync(path.join(dir,String(i).padStart(4,"0")+".jpg"),"");
+  for(let i=0;i<5;i++){
+    const h=fixture();
+    const addition=path.join(dir,"0500.jpg");
+    for(const kind of ["首次","不变","新增"]){
+      if(kind==="新增")fs.writeFileSync(addition,"");
+      const start=performance.now(), data=scanComics(root), scan=performance.now();
+      await h.seed(data,root);
+      const end=performance.now();
+      console.log("BENCH",i,kind,(scan-start).toFixed(2),(end-scan).toFixed(2));
+      assert.equal(h.state.images.length,kind==="新增"?501:500);
+    }
+    fs.unlinkSync(addition);
+  }
+});
+
 function retainedBooks(root) {
   const comics = Array.from({ length: 4 }, (_, i) => ({
     id: 100 + i, title: `保留${i}`, author: null, cover_path: null, source_root: root, deleted_at: null,
