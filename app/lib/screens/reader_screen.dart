@@ -15,6 +15,7 @@ import '../models/reading_progress_entry.dart';
 import '../providers/reading_progress_provider.dart';
 import '../providers/server_provider.dart';
 import '../services/api_client.dart';
+import '../services/downloads.dart';
 import '../services/library_reading_session.dart';
 import '../platform.dart';
 import '../providers/comics_providers.dart';
@@ -39,6 +40,7 @@ class ReaderScreen extends ConsumerStatefulWidget {
   final int? initialPage;
   final int? initialImageId;
   final int? initialRevision;
+  final Download? offline;
   final LibraryReadingSession? readingSession;
   final Future<Comic?> Function()? onNextComic;
   final Future<Comic?> Function()? onPrevComic;
@@ -51,6 +53,7 @@ class ReaderScreen extends ConsumerStatefulWidget {
     this.initialPage,
     this.initialImageId,
     this.initialRevision,
+    this.offline,
     this.readingSession,
     this.onNextComic,
     this.onPrevComic,
@@ -212,10 +215,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     try {
       await task;
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('本机保存失败，请重试')));
+      }
     }
   }
 
@@ -224,8 +228,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         !_scrollController.hasClients ||
         _extentWidth == null ||
         _loading ||
-        _images.isEmpty)
+        _images.isEmpty) {
       return 0;
+    }
     final page = _flowPage(_currentPage);
     if (page >= _extents.length) return 0;
     return ((_scrollController.offset - _extents[page]) /
@@ -252,8 +257,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
               m['image'] == location['image'] &&
               m['chapter'] == location['chapter'] &&
               m['fraction'] == location['fraction'],
-        ))
+        )) {
           return false;
+        }
         marks.insert(0, location);
       }
       b['marks'] = marks;
@@ -284,10 +290,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final store = _personal;
     await _checkpoint();
     await store.mark(id, ReadingState.done, chapter, count);
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('已标记读完')));
+    }
   }
 
   bool get _rightToLeft =>
@@ -481,11 +488,83 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     }
   }
 
+  int? _downloaded;
+  bool _cancelDownload = false;
+  Future<void> _download() async {
+    if (_downloaded != null) {
+      setState(() => _cancelDownload = true);
+      return;
+    }
+    final id = _chapterId;
+    final chapter = Download(
+      key: '',
+      comicId: _comicId,
+      title: _comic?.title ?? _title,
+      chapterId: id,
+      name: _currentChapter?.title ?? _title,
+      images: _images,
+      revision: _baseRevision,
+      bytes: 0,
+    );
+    setState(() {
+      _downloaded = 0;
+      _cancelDownload = false;
+    });
+    try {
+      await downloads!.save(
+        _progressClient.baseUrl,
+        chapter,
+        () =>
+            !mounted ||
+            _cancelDownload ||
+            ref.read(apiClientProvider) != _progressClient,
+        (count) {
+          if (mounted) setState(() => _downloaded = count);
+        },
+        () => _progressClient.getChapterImages(id),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('下载完成，可在首页离线章节中阅读')));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _cancelDownload ? '下载已取消，可重新下载续传' : '下载未完成，请检查存储空间或重新打开章节重试',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _downloaded = null);
+    }
+  }
+
   Future<void> _init() async {
     try {
       await ref.read(personalProvider(_progressClient.baseUrl).future);
     } catch (_) {}
     if (!mounted) return;
+    final offline = widget.offline;
+    if (offline != null) {
+      _chapters = [
+        Chapter(id: offline.chapterId, title: offline.name, sortOrder: 0),
+      ];
+      _comic = Comic(
+        id: _comicId,
+        title: offline.title,
+        serverUrl: _progressClient.baseUrl,
+      );
+      await _loadChapter(
+        offline.chapterId,
+        initialPage: widget.initialPage,
+        initialImageId: widget.initialImageId,
+      );
+      return;
+    }
     try {
       final detail = await ref.read(comicDetailProvider(_comicId).future);
       if (!mounted) return;
@@ -701,7 +780,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     });
     final generation = _jumpGeneration;
     try {
-      final images = await ref.read(chapterImagesProvider(chapterId).future);
+      final offline = widget.offline;
+      final images = offline != null
+          ? offline.images
+          : await ref.read(chapterImagesProvider(chapterId).future);
       if (!mounted || generation != _jumpGeneration) return;
       final match = initialImageId == null
           ? -1
@@ -757,12 +839,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     );
   }
 
-  ImageProvider<Object> _imageProvider(ImageItem item) => displayImageProvider(
-    item.url,
-    logicalSize: _imageViewport!,
-    devicePixelRatio: _imagePixelRatio,
-    fit: _pageFit,
-  );
+  ImageProvider<Object> _imageProvider(ImageItem item) => widget.offline != null
+      ? localImage(item.url)
+      : displayImageProvider(
+          item.url,
+          logicalSize: _imageViewport!,
+          devicePixelRatio: _imagePixelRatio,
+          fit: _pageFit,
+        );
 
   void _updateImageLayout(Size size, {required bool desktop}) {
     final ratio = MediaQuery.devicePixelRatioOf(context);
@@ -796,7 +880,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   /// 显示与相邻页预加载使用同一尺寸缓存，布局确定前不预加载原图。
   void _precacheAround(int page) {
     if (_images.isEmpty) return;
-    unawaited(_refreshWindowDimensions(page));
+    if (widget.offline == null) unawaited(_refreshWindowDimensions(page));
     if (_imageViewport == null) return;
     for (var i = page - 1; i <= page + 2; i++) {
       if (i < 0 || i >= _images.length) continue;
@@ -904,10 +988,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   }
 
   void _imageDecoded(ImageItem image, double ratio) {
-    if (!mounted ||
-        !_scrollReading ||
-        !ratio.isFinite ||
-        ratio <= 0) {
+    if (!mounted || !_scrollReading || !ratio.isFinite || ratio <= 0) {
       return;
     }
     final previous =
@@ -1170,7 +1251,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         ? _location
         : null;
     final store = _personal;
-    final last = !_hasNext && _currentPage + _spreadCount >= _images.length;
+    final offlineLocation = widget.offline != null ? _location : null;
+    final last =
+        widget.offline == null &&
+        !_hasNext &&
+        _currentPage + _spreadCount >= _images.length;
     final total = _chapters.length;
     final metadata = _comic;
     final entry = ReadingProgressEntry(
@@ -1195,6 +1280,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       if (mounted) {
         await store.updateBook(entry.comic.id, (b) {
           var changed = false;
+          if (offlineLocation != null) {
+            b['offline:${entry.chapterId}'] = offlineLocation;
+            changed = true;
+          }
           if (b['state'] == null || b['state'] == 'unread') {
             b['state'] = 'reading';
             changed = true;
@@ -1654,6 +1743,18 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
           onChanged: (yes) =>
               _localAction(_saveBookPrefs(yes ? _preferences : null)),
         ),
+        if (image != null && widget.offline == null && downloads != null)
+          OutlinedButton.icon(
+            onPressed: _download,
+            icon: const Icon(Icons.download_outlined),
+            label: Text(
+              _downloaded == null
+                  ? '下载当前章节'
+                  : _cancelDownload
+                  ? '正在取消'
+                  : '取消下载 · $_downloaded/${_images.length}',
+            ),
+          ),
         if (image != null) ...[
           OutlinedButton.icon(
             onPressed: () => _localAction(_bookmark(null)),
@@ -1679,7 +1780,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                 onPressed: () => _localAction(_bookmark(mark)),
               ),
             ),
-          if (!_hasNext && _currentPage + _spreadCount >= _images.length)
+          if (widget.offline == null &&
+              !_hasNext &&
+              _currentPage + _spreadCount >= _images.length)
             Wrap(
               children: [
                 TextButton(
@@ -1860,11 +1963,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                   )
                                 else ...[
                                   const Text('已读完'),
-                                  TextButton(
-                                    onPressed: () =>
-                                        _localAction(_finishBook()),
-                                    child: const Text('标记本书已读'),
-                                  ),
+                                  if (widget.offline == null)
+                                    TextButton(
+                                      onPressed: () =>
+                                          _localAction(_finishBook()),
+                                      child: const Text('标记本书已读'),
+                                    ),
                                   TextButton(
                                     onPressed: _exitReader,
                                     child: const Text('返回上一页'),

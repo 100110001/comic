@@ -18,6 +18,7 @@ import 'helpers/progress_storage.dart';
 import 'package:comic/providers/server_provider.dart';
 import 'package:comic/screens/reader_screen.dart';
 import 'package:comic/services/api_client.dart';
+import 'package:comic/services/downloads.dart';
 import 'package:comic/theme.dart';
 import 'package:comic/utils/display_image_provider.dart';
 import 'package:flutter/material.dart';
@@ -383,6 +384,72 @@ void main() {
       }
     });
   }
+
+  testWidgets('已下载的章节从磁盘独立打开并记录本机断点', (tester) async {
+    final dir = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('comic-offline-'),
+    ))!;
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/1.img');
+    await tester.runAsync(
+      () => file.writeAsBytes(_FakeHttpClientResponse._png),
+    );
+    final item = Download(
+      key: 'sample',
+      comicId: 1,
+      chapterId: 2,
+      title: '书',
+      name: '章节',
+      images: [
+        ImageItem(
+          id: 9,
+          filename: '1.png',
+          pageNumber: 0,
+          url: file.path,
+          width: 8,
+          height: 12,
+        ),
+      ],
+      bytes: 1,
+    );
+    final client = _ProgressClient();
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(client),
+          progressStorageProvider.overrideWithValue(MemoryProgressStorage()),
+          comicDetailProvider.overrideWithBuild(
+            (_, _) async => throw StateError('离线不能请求详情'),
+          ),
+          chapterImagesProvider.overrideWith(
+            (_, _) async => throw StateError('离线不能请求章节'),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: ReaderScreen(
+            comicId: 1,
+            chapterId: 2,
+            title: '书',
+            offline: item,
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    expect(positionOf(tester).imageId, 9);
+    expect(_imageRequests, isEmpty);
+    expect(
+      tester
+          .widgetList<Image>(find.byType(Image))
+          .any((w) => w.image is FileImage),
+      isTrue,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('补页后优先原图 ID 并保存重排后的页码', (tester) async {
     await pumpReader(tester, width: 1200, initialPage: 2, initialImageId: 3);

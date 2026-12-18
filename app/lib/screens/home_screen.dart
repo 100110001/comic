@@ -20,6 +20,8 @@ import 'detail_screen.dart';
 import 'reader_screen.dart';
 import 'search_screen.dart';
 import 'discovery_screen.dart';
+import '../services/downloads.dart';
+import 'downloads_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -203,18 +205,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 ),
               )
             : const Text('漫画书库'),
-        actions: desktop
-            ? null
-            : [
-                IconButton(
-                  icon: Icon(Icons.search, color: c.text2),
-                  tooltip: '搜索',
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SearchScreen()),
-                  ),
-                ),
-              ],
+        actions: [
+          if (downloads != null)
+            IconButton(
+              tooltip: '离线章节',
+              icon: const Icon(Icons.download_done_outlined),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const DownloadsScreen()),
+              ),
+            ),
+          IconButton(
+            tooltip: '筛选书库',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const DiscoveryScreen()),
+            ),
+            icon: const Icon(Icons.filter_list),
+          ),
+          if (!desktop)
+            IconButton(
+              icon: Icon(Icons.search, color: c.text2),
+              tooltip: '搜索',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SearchScreen()),
+              ),
+            ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: _refresh,
@@ -247,16 +265,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       runSpacing: AppSpacing.xs,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        IconButton(
-                          tooltip: '筛选书库',
-                          onPressed: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const DiscoveryScreen(),
-                            ),
-                          ),
-                          icon: const Icon(Icons.filter_list),
-                        ),
                         if (submittedKeyword.isEmpty)
                           PopupMenuButton<LibrarySort>(
                             tooltip: '漫画排序',

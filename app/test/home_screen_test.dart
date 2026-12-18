@@ -14,6 +14,7 @@ import 'package:comic/widgets/comic_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _EmptyLibrary extends RandomLibraryNotifier {
   @override
@@ -42,6 +43,7 @@ class _SmallLibrary extends RandomLibraryNotifier {
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   if (const bool.fromEnvironment('COMIC_BENCHMARK')) {
     testWidgets('基线：首页网格', (tester) async {
       for (var i = 0; i < 5; i++) {
