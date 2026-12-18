@@ -9,7 +9,7 @@ export interface ApiResponse<T> {
 }
 
 export type MaintenanceInput =
-  | { operation: "preview-missing" | "preview-organize" }
+  | { operation: "preview-missing" | "preview-organize" | "library-health" }
   | { operation: "sync"; previewId: string; confirmed: true }
   | { operation: "fix-chapter-order"; confirmed: true };
 
@@ -21,6 +21,7 @@ export type MaintenanceJob = {
 }[keyof MaintenanceResults];
 
 export interface MaintenanceResults {
+  "library-health": HealthResult;
   "preview-missing": MissingPreviewResult;
   "preview-organize": OrganizePreviewResult;
   sync: SyncResult;
@@ -33,6 +34,15 @@ export interface MaintenanceHeaders {
 
 export type MaintenanceSummary = MaintenanceJobBase & {
   operation: keyof MaintenanceResults;
+};
+
+export type HealthResult = {
+  readOnly: true;
+  images: number;
+  total: number;
+  truncated: boolean;
+  groups: { kind: string; count: number }[];
+  items: { kind: string; file: string; advice: string }[];
 };
 
 export type MaintenanceJobBase = {

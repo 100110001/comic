@@ -102,7 +102,31 @@ export const chapterOrderResultSchema = z
     database: z.literal("completed"),
   })
   .strict();
+export const healthSchema = z
+  .object({
+    readOnly: z.literal(true),
+    images: z.int().nonnegative(),
+    total: z.int().nonnegative(),
+    truncated: z.boolean(),
+    groups: z.array(
+      z.object({ kind: z.string(), count: z.int().nonnegative() }).strict(),
+    ),
+    items: z
+      .array(
+        z
+          .object({
+            kind: z.string(),
+            file: z.string().max(250),
+            advice: z.string(),
+          })
+          .strict(),
+      )
+      .max(200),
+  })
+  .strict();
+export type HealthResult = z.infer<typeof healthSchema>;
 export const maintenanceResultSchemas = {
+  "library-health": healthSchema,
   "preview-missing": missingPreviewSchema,
   "preview-organize": organizePreviewSchema,
   sync: syncResultSchema,
@@ -145,6 +169,11 @@ const common = {
     .default(null),
 };
 export const maintenanceJobSchema = z.discriminatedUnion("operation", [
+  z.object({
+    ...common,
+    operation: z.literal("library-health"),
+    result: healthSchema.nullable().default(null),
+  }),
   z.object({
     ...common,
     operation: z.literal("preview-missing"),

@@ -11,6 +11,7 @@ export type {
   MaintenanceSummary,
 } from "./maintenance";
 export type {
+  HealthResult,
   MaintenanceJobBase,
   SyncResult,
   MissingPreviewResult,

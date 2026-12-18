@@ -1,6 +1,7 @@
 import type { MaintenanceInput } from "../utils/maintenance-input";
 import type { ApiResponse } from "../utils/response";
 import type {
+  HealthResult,
   MaintenanceJobBase,
   SyncResult,
   MissingPreviewResult,
@@ -10,6 +11,7 @@ import type {
 export type {
   MaintenanceInput,
   ApiResponse,
+  HealthResult,
   MaintenanceJobBase,
   SyncResult,
   MissingPreviewResult,
@@ -17,6 +19,7 @@ export type {
   ChapterOrderResult,
 };
 export interface MaintenanceResults {
+  "library-health": HealthResult;
   "preview-missing": MissingPreviewResult;
   "preview-organize": OrganizePreviewResult;
   sync: SyncResult;

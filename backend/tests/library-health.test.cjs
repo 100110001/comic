@@ -1,0 +1,25 @@
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"), path=require("node:path"),os=require("node:os");
+const {auditLibrary}=require("../dist/scripts/library-health");
+const {LibraryPaths}=require("../dist/utils/library-paths");
+test("只读核对嵌套目录、空章节、跳号、缺失、截断与无法检查",t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"comic-audit-"));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const dir=path.join(root,"Book","Ch","original");
+ fs.mkdirSync(dir,{recursive:true});
+ for(const i of [1,3,...Array.from({length:210},(_,i)=>i+4)])fs.writeFileSync(path.join(dir,i+".jpg"),"");
+ const library=new LibraryPaths(root);
+ const rows=[null,path.join(root,"Book","Ch","missing.jpg")].map((file,i)=>({title:"Book",name:"Ch",source:root,path:file,chapter:i}));
+ const result=auditLibrary(library,rows);
+ assert.equal(result.truncated,true);
+ assert.equal(result.items.length,200);
+ assert.equal(result.images,212);
+ assert.equal(fs.readdirSync(dir).length,212);
+ assert.deepEqual(Object.fromEntries(result.groups.map(x=>[x.kind,x.count])),{"异常目录":212,"疑似缺页":1,"空章节":1,"未入库图片":212,"失效索引":1});
+ const real=fs.readdirSync;
+ t.mock.method(fs,"readdirSync",function(file,...args){if(file===path.dirname(dir)) throw Error("不可读");return real(file,...args);});
+ const partial=auditLibrary(library,rows);
+ assert(partial.groups.some(x=>x.kind==="无法检查"));
+ assert(!partial.groups.some(x=>x.kind==="失效索引"));
+});

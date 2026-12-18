@@ -3,7 +3,13 @@ export const maintenanceIdSchema = z.uuid();
 export type MaintenanceIdParams = { id: z.input<typeof maintenanceIdSchema> };
 
 const preview = z
-  .object({ operation: z.enum(["preview-missing", "preview-organize"]) })
+  .object({
+    operation: z.enum([
+      "preview-missing",
+      "preview-organize",
+      "library-health",
+    ]),
+  })
   .strict();
 export const maintenanceInput = z.discriminatedUnion("operation", [
   preview,
