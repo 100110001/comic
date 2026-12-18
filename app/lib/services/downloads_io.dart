@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'dart:convert';
 import 'dart:async';
 import 'package:crypto/crypto.dart';
@@ -35,6 +36,32 @@ class DiskDownloads implements Downloads {
       throw const FileSystemException('下载目录无效');
     }
     return dir;
+  }
+
+  // 逐页解码缩小后的首帧，避免只凭 MIME 和文件摘要发布损坏的源图。
+  Future<void> _verifyFrame(File file) async {
+    final buffer = await ui.ImmutableBuffer.fromFilePath(file.path);
+    try {
+      final descriptor = await ui.ImageDescriptor.encoded(buffer);
+      try {
+        final codec = await descriptor.instantiateCodec(
+          targetWidth: 1,
+          targetHeight: 1,
+        );
+        try {
+          final frame = await codec.getNextFrame();
+          frame.image.dispose();
+        } finally {
+          codec.dispose();
+        }
+      } finally {
+        descriptor.dispose();
+      }
+    } catch (_) {
+      throw const FormatException('原图无法解码');
+    } finally {
+      buffer.dispose();
+    }
   }
 
   Future<String> checksum(File file) async =>
@@ -88,6 +115,7 @@ class DiskDownloads implements Downloads {
               await checksum(file) != page['hash']) {
             throw const FormatException();
           }
+          if (json['decoded'] != true) await _verifyFrame(file);
           items.add(
             ImageItem(
               id: id,
@@ -179,7 +207,8 @@ class DiskDownloads implements Downloads {
         String? checked;
         if (await file.exists() && await hash.exists()) {
           final stored = await hash.readAsString();
-          if (await checksum(file) == stored) checked = stored;
+          final digest = await checksum(file);
+          if (stored == 'decoded:$digest') checked = digest;
         }
         if (checked == null) {
           if (await file.exists()) {
@@ -225,9 +254,11 @@ class DiskDownloads implements Downloads {
                     response.contentLength != bytes)) {
               throw StateError('传输不完整');
             }
+            await _verifyFrame(temp);
+            if (cancelled()) throw StateError('已取消');
             checked = await checksum(temp);
             await temp.rename(file.path);
-            await _write(hash, checked);
+            await _write(hash, 'decoded:$checked');
             used += bytes;
           } finally {
             if (await temp.exists()) await temp.delete();
@@ -254,6 +285,7 @@ class DiskDownloads implements Downloads {
           'title': chapter.title,
           'name': chapter.name,
           'revision': chapter.revision,
+          'decoded': true,
           'pages': pages,
         }),
       );

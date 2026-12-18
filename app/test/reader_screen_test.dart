@@ -19,6 +19,7 @@ import 'package:comic/providers/reading_progress_provider.dart';
 import 'helpers/progress_storage.dart';
 import 'package:comic/providers/server_provider.dart';
 import 'package:comic/screens/reader_screen.dart';
+import 'package:comic/screens/downloads_screen.dart';
 import 'package:comic/services/api_client.dart';
 import 'package:comic/services/downloads.dart';
 import 'package:comic/services/downloads_io.dart' show DiskDownloads;
@@ -402,6 +403,26 @@ void main() {
       }
     });
   }
+
+  test('不同版本共存时，旧分章记录不能借用较新下载的版本', () {
+    const d = Download(
+      revision: 7,
+      key: '',
+      comicId: 1,
+      chapterId: 3,
+      title: '书',
+      name: '章',
+      images: [],
+      bytes: 0,
+    );
+    expect(offlineStart(d, null, null).revision, 7);
+    expect(offlineStart(d, null, {'page': 2, 'image': 15}).revision, isNull);
+    expect(offlineStart(d, null, {'page': 2, 'image': 15, 'baseline': 1}), (
+      revision: 1,
+      page: 2,
+      image: 15,
+    ));
+  });
 
   testWidgets('下载后重建存储，离线读图再联网处理冲突，清理下载保留断点', (tester) async {
     final dir = (await tester.runAsync(

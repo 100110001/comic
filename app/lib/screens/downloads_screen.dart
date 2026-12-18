@@ -1,10 +1,34 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/downloads.dart';
+import '../models/pending_reading_progress.dart';
 import '../providers/server_provider.dart';
 import '../providers/reading_progress_provider.dart';
 import '../providers/personal_library.dart';
 import 'reader_screen.dart';
+
+// 旧快照的未知基准也要保留，不能借用另一份下载的较新版本。
+({int? revision, int? page, int? image}) offlineStart(
+  Download d,
+  PendingReadingProgress? pending,
+  Notes? last,
+) {
+  if (pending != null) {
+    return (
+      revision: pending.baseline,
+      page: pending.entry.pageNumber,
+      image: pending.entry.imageId,
+    );
+  }
+  if (last != null) {
+    return (
+      revision: last['baseline'] as int?,
+      page: last['page'] as int?,
+      image: last['image'] as int?,
+    );
+  }
+  return (revision: d.revision, page: null, image: null);
+}
 
 final _saved = FutureProvider.autoDispose<List<Download>>(
   (ref) => downloads!.list(ref.watch(serverSessionProvider).url),
@@ -79,6 +103,7 @@ class DownloadsScreen extends ConsumerWidget {
                         final last = library.book(
                           d.comicId,
                         )['offline:${d.chapterId}'];
+                        final start = offlineStart(d, p, last);
                         Navigator.push(
                           context,
                           MaterialPageRoute(
@@ -87,10 +112,9 @@ class DownloadsScreen extends ConsumerWidget {
                               chapterId: d.chapterId,
                               title: d.title,
                               offline: d,
-                              initialRevision: p?.baseline ?? d.revision,
-                              initialPage: p?.entry.pageNumber ?? last?['page'],
-                              initialImageId:
-                                  p?.entry.imageId ?? last?['image'],
+                              initialRevision: start.revision,
+                              initialPage: start.page,
+                              initialImageId: start.image,
                             ),
                           ),
                         );

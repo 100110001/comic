@@ -1324,7 +1324,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         ? _location
         : null;
     final store = _personal;
-    final offlineLocation = widget.offline != null ? _location : null;
+    final offlineLocation = widget.offline != null
+        ? {
+            ..._location,
+            'baseline': _progressSession.confirmed ?? _baseRevision,
+          }
+        : null;
     final last = _atBookEnd;
     final total = _chapters.length;
     final metadata = _comic;
