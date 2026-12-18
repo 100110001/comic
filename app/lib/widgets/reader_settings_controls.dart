@@ -6,7 +6,14 @@ import '../platform.dart';
 
 /// 两处入口共用选项与保存路径，compact 只改变排版。
 class ReaderSettingsControls extends ConsumerStatefulWidget {
-  const ReaderSettingsControls({super.key, this.compact = false});
+  const ReaderSettingsControls({
+    super.key,
+    this.compact = false,
+    this.bookPreferences,
+    this.saveBook,
+  });
+  final ReaderPreferences? bookPreferences;
+  final Future<void> Function(ReaderPreferences)? saveBook;
   final bool compact;
 
   @override
@@ -33,12 +40,17 @@ class _ReaderSettingsControlsState
     }
   }
 
-  void _update(ReaderPreferences Function(ReaderPreferences) change) =>
-      _save(() => ref.read(readerPreferencesProvider.notifier).update(change));
+  void _update(ReaderPreferences Function(ReaderPreferences) change) => _save(
+    () => widget.bookPreferences != null
+        ? widget.saveBook!(change(widget.bookPreferences!))
+        : ref.read(readerPreferencesProvider.notifier).update(change),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final prefs = ref.watch(readerPreferencesProvider);
+    final prefs =
+        widget.bookPreferences ??
+        ref.watch<ReaderPreferences>(readerPreferencesProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

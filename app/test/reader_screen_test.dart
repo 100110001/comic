@@ -1192,6 +1192,43 @@ void main() {
     expect(find.byType(PopupMenuButton<String>), findsNothing);
   });
 
+  testWidgets('本书设置与书签可添加、删除，操作不改变阅读页', (tester) async {
+    await pumpReader(tester, initialPage: 2, width: 1200);
+    await openReaderSettings(tester);
+    for (final label in ['单独保存本书设置', '添加本机书签']) {
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    expectPage(tester, 3);
+    final remove = find.byTooltip('删除书签');
+    await tester.ensureVisible(remove);
+    await tester.pumpAndSettle();
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(remove, findsNothing);
+    expectPage(tester, 3);
+  });
+  testWidgets('连续阅读重开同一张图恢复页内 50% 位置', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'comic.personal.v1:http://example.com':
+          '{"book:1":{"anchor":{"chapter":1,"image":2,"fraction":0.5}}}',
+    });
+    await pumpReader(tester, initialPage: 2, initialImageId: 2);
+    final scroll = tester.state<ScrollableState>(
+      find
+          .byWidgetPredicate(
+            (w) =>
+                w is Scrollable &&
+                axisDirectionToAxis(w.axisDirection) == Axis.vertical,
+          )
+          .first,
+    );
+    expect(scroll.position.pixels, closeTo(1500, 1));
+    expectPage(tester, 3);
+  });
+
   testWidgets('移动端初始定位到指定页且滚动偏移与页码一致', (tester) async {
     await pumpReader(tester, initialPage: 5);
 
