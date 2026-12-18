@@ -4,7 +4,9 @@ import { invalidateApiCache } from "../db/redis";
 export async function getFavoriteAuthors() {
   const rows = await db("favorite_authors as fa")
     .leftJoin("comics as c", function () {
-      this.on("c.author", "=", "fa.author").onNull("c.deleted_at");
+      this.on(db.raw("BINARY c.author = BINARY fa.author")).onNull(
+        "c.deleted_at",
+      );
     })
     .select(
       "fa.author",
@@ -23,7 +25,9 @@ export async function favoriteAuthor(author: string) {
 }
 
 export async function unfavoriteAuthor(author: string) {
-  await db("favorite_authors").where({ author }).del();
+  await db("favorite_authors")
+    .whereRaw("BINARY author = BINARY ?", [author])
+    .del();
   await invalidateApiCache(["authors", "author-details"]);
   return { author, favorited: false };
 }

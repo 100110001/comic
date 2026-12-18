@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS reading_progress (
 -- 收藏作者（作者按名字去重）
 CREATE TABLE IF NOT EXISTS favorite_authors (
   id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  author     VARCHAR(100) NOT NULL,
+  author     VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
   UNIQUE KEY uq_favorite_authors_author (author)

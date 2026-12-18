@@ -59,6 +59,15 @@ export async function init() {
       }
     }
 
+    const [authorColumns] = await conn.execute<mysql.RowDataPacket[]>(
+      "SELECT COLLATION_NAME AS collation_name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'favorite_authors' AND COLUMN_NAME = 'author'",
+    );
+    if (authorColumns[0]?.collation_name !== "utf8mb4_bin") {
+      await conn.query(
+        "ALTER TABLE favorite_authors MODIFY COLUMN author VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL",
+      );
+    }
+
     // 对已存在的旧表补充新增的唯一约束（schema.sql 的 CREATE TABLE 只对全新库生效）
     await ensureUniqueKey(
       conn,

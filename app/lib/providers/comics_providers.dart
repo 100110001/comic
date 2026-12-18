@@ -98,7 +98,7 @@ final favoriteAuthorBooksProvider = FutureProvider.autoDispose
     .family<List<Comic>, String>((ref, author) async {
       final result = await ref
           .watch(apiClientProvider)
-          .getComics(keyword: author, pageSize: 8);
+          .getComics(author: author, pageSize: 8);
       return result.list
           .where((comic) => comic.author == author)
           .take(2)

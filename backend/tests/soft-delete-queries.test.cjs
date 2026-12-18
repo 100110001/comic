@@ -135,7 +135,7 @@ test("最近阅读隐藏删除漫画并附带删除 ID，收藏查询保持过�
 test("作者作品数只统计可见漫画，LEFT JOIN 保留零作品的收藏作者", async () => {
   const h = fixture("favorite-authors");
   await h.request("get /");
-  assert.match(h.queries[0].sql, /left join `comics` as `c` on `c`\.`author` = `fa`\.`author` and `c`\.`deleted_at` is null/);
+  assert.match(h.queries[0].sql, /left join `comics` as `c` on BINARY c\.author = BINARY fa\.author and `c`\.`deleted_at` is null/);
   assert.doesNotMatch(h.queries[0].sql, /where/);
 });
 
@@ -158,6 +158,7 @@ test("旧数据库幂等补充软删除及进度版本字段，迁移失败也�
       return [[]];
     },
     async execute(sql, params) {
+      if (sql.includes("COLLATION_NAME")) return [[{ collation_name: statements.some(s => s.startsWith("ALTER TABLE favorite_authors")) ? "utf8mb4_bin" : "utf8mb4_unicode_ci" }]];
       return [[{ cnt: sql.includes("COLUMNS") ? Number(columns.has(params[0])) : 1 }]];
     },
     async end() { closed++; },
@@ -180,6 +181,7 @@ test("旧数据库幂等补充软删除及进度版本字段，迁移失败也�
   }, { filename });
   await module.exports.init();
   await module.exports.init();
+  assert.equal(statements.filter(sql => sql.startsWith("ALTER TABLE favorite_authors") && sql.includes("utf8mb4_bin")).length, 1);
   assert.deepEqual([...columns].sort(), ["deleted_at", "image_id", "revision", "source_root"]);
   assert.equal(statements.filter(sql => sql.includes("ADD COLUMN")).length, 4);
   assert.equal(statements.filter(sql => sql === "ALTER TABLE reading_progress ADD COLUMN revision INT UNSIGNED NOT NULL DEFAULT 0").length, 1);

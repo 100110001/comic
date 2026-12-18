@@ -11,13 +11,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 typedef _Page = ({List<Comic> list, int total});
 
 class _Request {
-  _Request(this.page, this.size, this.keyword, this.seed, this.recent);
+  _Request(
+    this.page,
+    this.size,
+    this.keyword,
+    this.seed,
+    this.recent,
+    this.updated,
+    this.author,
+  );
 
   final int page;
   final int size;
   final String keyword;
   final int? seed;
-  final bool recent;
+  final bool recent, updated;
+  final String? author;
   final result = Completer<_Page>();
 
   void complete({int total = 90, int firstId = 0}) {
@@ -52,7 +61,15 @@ class _DelayedClient extends ApiClient {
     bool updated = false,
     String? author,
   }) {
-    final request = _Request(pageOffset, pageSize, keyword, seed, recent);
+    final request = _Request(
+      pageOffset,
+      pageSize,
+      keyword,
+      seed,
+      recent,
+      updated,
+      author,
+    );
     requests.add(request);
     return request.result.future;
   }
@@ -83,6 +100,35 @@ void main() {
     return container.read(randomLibraryProvider.notifier);
   }
 
+  test('最近更新在分页、刷新和切换排序后的原阅读序列中保持不变', () async {
+    final sort = container.read(librarySortProvider.notifier);
+    sort.select(LibrarySort.updated);
+    final notifier = await randomLibrary();
+    expect(client.requests.last.updated, isTrue);
+    final more = notifier.loadMore();
+    expect(client.requests.last.page, 2);
+    expect(client.requests.last.updated, isTrue);
+    client.requests.last.complete();
+    await more;
+    final refresh = notifier.reshuffle();
+    expect(client.requests.last.updated, isTrue);
+    expect(client.requests.last.page, 1);
+    client.requests.last.complete(firstId: 100);
+    await refresh;
+    final session = notifier.readingSession();
+    sort.select(LibrarySort.recent);
+    final ready = container.read(randomLibraryProvider.future);
+    expect(client.requests.last.recent, isTrue);
+    expect(client.requests.last.updated, isFalse);
+    client.requests.last.complete();
+    await ready;
+    final next = session.next(129);
+    expect(client.requests.last.updated, isTrue);
+    expect(client.requests.last.page, 2);
+    client.requests.last.complete(firstId: 100);
+    expect((await next)?.id, 130);
+  });
+
   test('作者封面只展示精确作者作品且不改变搜索查询', () async {
     final subscription = container.listen(
       favoriteAuthorBooksProvider('作者'),
@@ -90,7 +136,8 @@ void main() {
     );
     addTearDown(subscription.close);
     final ready = container.read(favoriteAuthorBooksProvider('作者').future);
-    expect(client.requests.single.keyword, '作者');
+    expect(client.requests.single.author, '作者');
+    expect(client.requests.single.keyword, isEmpty);
     client.requests.single.result.complete((
       list: const [
         Comic(id: 1, title: '标题命中作者', author: '其他人'),

@@ -55,7 +55,9 @@ export async function getComicDetail(id: number) {
   const progress = await db("reading_progress").where({ comic_id: id }).first();
   const authorFav =
     comic.author != null
-      ? await db("favorite_authors").where({ author: comic.author }).first()
+      ? await db("favorite_authors")
+          .whereRaw("BINARY author = BINARY ?", [comic.author])
+          .first()
       : null;
   return {
     ...comic,
