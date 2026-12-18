@@ -9,7 +9,7 @@ export interface ApiResponse<T> {
 }
 
 export type MaintenanceInput =
-  | { operation: "preview-missing" | "preview-organize" }
+  | { operation: "preview-missing" | "preview-organize" | "library-health" }
   | { operation: "sync"; previewId: string; confirmed: true }
   | { operation: "fix-chapter-order"; confirmed: true };
 
@@ -21,6 +21,7 @@ export type MaintenanceJob = {
 }[keyof MaintenanceResults];
 
 export interface MaintenanceResults {
+  "library-health": HealthResult;
   "preview-missing": MissingPreviewResult;
   "preview-organize": OrganizePreviewResult;
   sync: SyncResult;
@@ -33,6 +34,15 @@ export interface MaintenanceHeaders {
 
 export type MaintenanceSummary = MaintenanceJobBase & {
   operation: keyof MaintenanceResults;
+};
+
+export type HealthResult = {
+  readOnly: true;
+  images: number;
+  total: number;
+  truncated: boolean;
+  groups: { kind: string; count: number }[];
+  items: { kind: string; file: string; advice: string }[];
 };
 
 export type MaintenanceJobBase = {
@@ -139,7 +149,8 @@ export type ChapterOrderResult = {
 export type ComicListQuery = {
   keyword?: string | undefined;
   random?: "0" | "1" | undefined;
-  sort?: "title" | "recent" | undefined;
+  author?: string | undefined;
+  sort?: "title" | "recent" | "updated" | undefined;
   pageOffset?: string | undefined;
   pageSize?: string | undefined;
   seed?: string | undefined;
@@ -150,6 +161,7 @@ export type RandomComicsQuery = { pageSize?: string | undefined };
 export type ProgressBody = {
   chapterId: string | number;
   pageNumber: string | number;
+  imageId?: number | undefined;
   expectedRevision?: number | undefined;
 };
 
@@ -288,6 +300,7 @@ export interface ComicSummary {
 export interface ComicFields extends ComicSummary {
   createdAt: string | null;
   chapterCount: number;
+  latestChapterAt: string | null;
   imageCount: number;
   favorited: boolean;
 }
@@ -318,17 +331,23 @@ export type ComicChapter = ComicChapterFields &
   >;
 
 export interface ReadingPosition {
+  imageId: number | null;
   chapterId: number;
   pageNumber: number;
 }
 
 export interface ComicDetail extends Comic {
   authorFavorited: boolean;
-  progress: ReadingPosition | null;
+  progress:
+    | (ReadingPosition & {
+        revision: number;
+      })
+    | null;
   chapters: ComicChapter[];
 }
 
 export interface RecentComicFields extends ComicSummary, ReadingPosition {
+  revision: number;
   chapterTitle: string;
   updatedAt: string | null;
 }
@@ -374,10 +393,14 @@ export interface ComicIdentity {
 }
 
 export interface ProgressVersion extends ComicIdentity {
+  position: ReadingPosition | null;
   revision: number;
 }
 
-export interface ProgressResult extends ProgressVersion, ReadingPosition {}
+export interface ProgressResult extends ComicIdentity, ReadingPosition {
+  requestedPageNumber: number;
+  revision: number;
+}
 
 export type FavoriteResult<Identity> = Identity & {
   favorited: boolean;

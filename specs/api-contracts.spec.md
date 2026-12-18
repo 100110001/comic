@@ -34,6 +34,8 @@ scope: feature
 
 响应模型的可空字段始终存在，以 null 表示暂无值；输入可选字段仍可省略，摘要投影不携带详情 result。已知布尔状态使用 true/false。内部未赋值状态在出口归一化，不将 undefined 暴露为响应契约。
 
+漫画查询支持精确 author 和 sort=updated，漫画响应新增可空 latestChapterAt。进度 position 包含 chapterId、pageNumber 和可空 imageId。版本查询无记录时 position 为 null。详情与最近阅读携带阅读版本。旧请求省略 imageId 时清空原图关联。维护任务新增只读 library-health，分组与样例见[维护任务](maintenance-tasks.spec.md)。
+
 ComicSummary 复用漫画身份、标题、作者、封面。出口验证整数范围、布尔、文本与时间，非法值进入安全错误响应；不把坏值强转为 0、false、NaN 或占位字符串。阅读进度 revision 从数据库读取后先验证并转为数字，再比较及递增；只有不存在进度记录时默认 0。
 
 生成器使用后端已有格式化依赖，Web Oxfmt 排除 types.ts，Oxlint 和 TypeScript 检查仍覆盖它。

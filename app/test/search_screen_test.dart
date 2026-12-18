@@ -29,6 +29,8 @@ class _SearchClient extends ApiClient {
     bool random = false,
     int? seed,
     bool recent = false,
+    bool updated = false,
+    String? author,
   }) async {
     keywords.add(keyword);
     if (fail) throw Exception('测试搜索失败');

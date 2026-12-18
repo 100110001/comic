@@ -14,7 +14,7 @@ typedef _Detail = ({
   List<Chapter> chapters,
   bool favorited,
   bool authorFavorited,
-  ({int chapterId, int pageNumber})? progress,
+  ({int chapterId, int pageNumber, int? imageId, int? revision})? progress,
 });
 
 class _FavoriteClient extends ApiClient {

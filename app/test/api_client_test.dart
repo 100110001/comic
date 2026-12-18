@@ -19,6 +19,36 @@ void main() {
     timeout: timeout,
   );
 
+  test('仅在原图和请求页均一致时接受补页后的校正页码', () async {
+    var requested = 2;
+    final api = clientWith(
+      (_) async => http.Response(
+        jsonEncode({
+          'code': 0,
+          'data': {
+            'comicId': 1,
+            'chapterId': 5,
+            'pageNumber': 3,
+            'imageId': 4,
+            'requestedPageNumber': requested,
+            'revision': 8,
+          },
+        }),
+        200,
+      ),
+    );
+    Future<void> save() => api.updateProgress(
+      comicId: 1,
+      chapterId: 5,
+      pageNumber: 2,
+      imageId: 4,
+      expectedRevision: 7,
+    );
+    await save();
+    requested = 1;
+    await expectLater(save(), throwsA(isA<UserVisibleException>()));
+  });
+
   test('前后端分别检查门槛，旧后端仅在没有最低要求时放行', () {
     const data = {'version': '1.2.10', 'minimumSupportedVersion': '1.2.3'};
     checkServerVersion(data, '1.2.3', '1.2.2');

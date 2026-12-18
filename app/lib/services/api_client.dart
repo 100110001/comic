@@ -253,6 +253,8 @@ class ApiClient {
     bool random = false,
     int? seed,
     bool recent = false,
+    bool updated = false,
+    String? author,
   }) async {
     final query = <String, String>{
       'pageOffset': '$pageOffset',
@@ -261,6 +263,8 @@ class ApiClient {
       if (random) 'random': '1',
       if (seed != null) 'seed': '$seed',
       if (recent) 'sort': 'recent',
+      if (updated) 'sort': 'updated',
+      'author': ?author,
     };
     final path = Uri(path: '/api/comics', queryParameters: query).toString();
     final data = await _request('GET', path);
@@ -291,7 +295,7 @@ class ApiClient {
       List<Chapter> chapters,
       bool favorited,
       bool authorFavorited,
-      ({int chapterId, int pageNumber})? progress,
+      ({int chapterId, int pageNumber, int? imageId, int? revision})? progress,
     })
   >
   getComic(int id) async {
@@ -315,6 +319,8 @@ class ApiClient {
             ? (
                 chapterId: progress['chapterId'] as int,
                 pageNumber: progress['pageNumber'] as int,
+                imageId: progress['imageId'] as int?,
+                revision: progress['revision'] as int?,
               )
             : null,
       );
@@ -375,6 +381,12 @@ class ApiClient {
     );
   }
 
+  final _versions =
+      <int, ({int revision, int chapterId, int pageNumber, int? imageId})>{};
+  ({int revision, int chapterId, int pageNumber, int? imageId})? serverPosition(
+    int id,
+  ) => _versions[id];
+
   Future<int> getProgressRevision(int comicId) async {
     // 写入前提单独读取，不复用其他读取任务的在途结果。
     final envelope = await _sendRequest('GET', '/api/comics/$comicId/progress');
@@ -389,6 +401,31 @@ class ApiClient {
       if (revision is! int || revision < 0 || revision > 4294967295) {
         throw const FormatException('无效的进度版本');
       }
+      _versions.remove(comicId);
+      final position = data['position'];
+      if (position is Map) {
+        final chapter = position['chapterId'];
+        final page = position['pageNumber'];
+        final image = position['imageId'];
+        if (chapter is! int ||
+            chapter <= 0 ||
+            page is! int ||
+            page < 0 ||
+            page > 65535 ||
+            (image != null &&
+                (image is! int || image <= 0 || image > 4294967295))) {
+          throw const FormatException('无效的进度位置');
+        }
+        _versions[comicId] = (
+          revision: revision,
+          chapterId: position['chapterId'] as int,
+          pageNumber: position['pageNumber'] as int,
+          imageId: position['imageId'] as int?,
+        );
+      } else if (data.containsKey('position') &&
+          (position != null || revision != 0)) {
+        throw const FormatException('无效的进度位置');
+      }
       return revision;
     });
   }
@@ -398,6 +435,7 @@ class ApiClient {
     required int chapterId,
     required int pageNumber,
     required int expectedRevision,
+    int? imageId,
   }) async {
     final envelope = await _request(
       'PUT',
@@ -406,6 +444,7 @@ class ApiClient {
         'chapterId': chapterId,
         'pageNumber': pageNumber,
         'expectedRevision': expectedRevision,
+        'imageId': ?imageId,
       },
     );
     _parse(() {
@@ -416,7 +455,16 @@ class ApiClient {
           data['chapterId'] is! int ||
           data['chapterId'] != chapterId ||
           data['pageNumber'] is! int ||
-          data['pageNumber'] != pageNumber ||
+          data['pageNumber'] < 0 ||
+          data['pageNumber'] > 65535 ||
+          (data['pageNumber'] != pageNumber &&
+              (imageId == null ||
+                  data['imageId'] != imageId ||
+                  data['requestedPageNumber'] is! int ||
+                  data['requestedPageNumber'] != pageNumber)) ||
+          (data.containsKey('imageId') &&
+              (data['imageId'] != imageId ||
+                  (imageId != null && data['imageId'] is! int))) ||
           data['revision'] is! int ||
           data['revision'] != expectedRevision + 1 ||
           data['revision'] > 4294967295) {

@@ -45,6 +45,7 @@ export function comicResponse(row: Row): Comic {
       ...comicSummary(row),
       createdAt: date(row.created_at),
       chapterCount: responseInteger(row.chapter_count),
+      latestChapterAt: date(row.latest_chapter_at),
       imageCount: responseInteger(row.image_count),
       favorited: responseBoolean(row.favorited),
     },
@@ -70,6 +71,8 @@ export function comicDetailResponse(row: Row): ComicDetail {
   const progress = row.progress as {
     chapterId: number;
     pageNumber: number;
+    imageId?: number;
+    revision: number;
   } | null;
   return {
     ...comicResponse(row),
@@ -77,6 +80,11 @@ export function comicDetailResponse(row: Row): ComicDetail {
     chapters,
     progress: progress
       ? {
+          imageId:
+            progress.imageId == null
+              ? null
+              : responseInteger(progress.imageId, 1),
+          revision: responseInteger(progress.revision, 0, 4294967295),
           chapterId: responseInteger(progress.chapterId, 1),
           pageNumber: responseInteger(progress.pageNumber, 0, 65535),
         }
@@ -87,8 +95,10 @@ export function recentComicResponse(row: Row): RecentComic {
   return legacy(
     {
       ...comicSummary(row),
+      revision: responseInteger(row.revision, 0, 4294967295),
       chapterId: responseInteger(row.chapter_id, 1),
       chapterTitle: responseText(row.chapter_title),
+      imageId: row.image_id == null ? null : responseInteger(row.image_id, 1),
       pageNumber: responseInteger(row.page_number, 0, 65535),
       updatedAt: date(row.updated_at),
     },

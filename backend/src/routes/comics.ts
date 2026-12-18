@@ -32,6 +32,8 @@ comicsRouter.get(
         res.locals.comicList.pageOffset,
         res.locals.comicList.pageSize,
         keyword,
+        res.locals.comicList.author ?? null,
+        res.locals.comicList.updated,
         recent,
         random,
         random ? seed : null,

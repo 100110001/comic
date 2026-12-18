@@ -30,6 +30,7 @@ export function comicQuery() {
       "comics.author",
       "comics.cover_path",
       "comics.created_at",
+      db.raw("MAX(chapters.created_at) as latest_chapter_at"),
       db.raw("COUNT(DISTINCT chapters.id) as chapter_count"),
       db.raw("COUNT(DISTINCT images.id) as image_count"),
       db.raw("COUNT(DISTINCT favorites.comic_id) > 0 as favorited"),
@@ -54,7 +55,9 @@ export async function getComicDetail(id: number) {
   const progress = await db("reading_progress").where({ comic_id: id }).first();
   const authorFav =
     comic.author != null
-      ? await db("favorite_authors").where({ author: comic.author }).first()
+      ? await db("favorite_authors")
+          .whereRaw("BINARY author = BINARY ?", [comic.author])
+          .first()
       : null;
   return {
     ...comic,
@@ -64,6 +67,8 @@ export async function getComicDetail(id: number) {
       ? {
           chapterId: progress.chapter_id,
           pageNumber: progress.page_number,
+          imageId: progress.image_id,
+          revision: progress.revision,
         }
       : null,
     chapters,
@@ -76,6 +81,8 @@ export interface ComicListOptions {
   keyword: string;
   random: boolean;
   recent: boolean;
+  updated?: boolean;
+  author?: string;
   seed?: number;
 }
 
@@ -89,6 +96,8 @@ export async function getComics({
   keyword,
   random,
   recent,
+  updated,
+  author,
   seed,
 }: ComicListOptions) {
   let query = comicQuery();
@@ -112,6 +121,12 @@ export async function getComics({
       );
     });
   }
+  if (author) {
+    query = query.whereRaw("BINARY comics.author = BINARY ?", [author]);
+    totalQuery = totalQuery.whereRaw("BINARY comics.author = BINARY ?", [
+      author,
+    ]);
+  }
   const total = await totalQuery
     .countDistinct({ total: "comics.id" })
     .first()
@@ -120,9 +135,13 @@ export async function getComics({
     ? seed !== undefined
       ? query.orderByRaw("RAND(?)", [seed])
       : query.orderByRaw("RAND()")
-    : recent
-      ? query.orderBy("comics.created_at", "desc").orderBy("comics.id", "desc")
-      : query.orderBy("comics.title");
+    : updated
+      ? query.orderBy("latest_chapter_at", "desc").orderBy("comics.id", "desc")
+      : recent
+        ? query
+            .orderBy("comics.created_at", "desc")
+            .orderBy("comics.id", "desc")
+        : query.orderBy("comics.title").orderBy("comics.id");
   const rows = await ordered
     .limit(pageSize)
     .offset((pageOffset - 1) * pageSize);
@@ -140,6 +159,16 @@ export async function getComicProgressVersion(
   const progress = await db("reading_progress").where({ comic_id: id }).first();
   return {
     comicId: id,
+    position: progress
+      ? {
+          chapterId: responseInteger(progress.chapter_id, 1),
+          pageNumber: responseInteger(progress.page_number, 0, 65535),
+          imageId:
+            progress.image_id == null
+              ? null
+              : responseInteger(progress.image_id, 1),
+        }
+      : null,
     revision: progress ? responseInteger(progress.revision, 0, 4294967295) : 0,
   };
 }
@@ -149,7 +178,9 @@ export async function updateComicProgress(
   chapterId: number,
   pageNumber: number,
   expectedRevision?: number,
+  imageId?: number,
 ): Promise<ProgressResult> {
+  const requestedPageNumber = pageNumber;
   const revision = await db.transaction(async (trx) => {
     // 锁已存在的漫画行，首次还没有进度时也能串行化同一本漫画的写入。
     const comic = await trx("comics")
@@ -162,6 +193,15 @@ export async function updateComicProgress(
       .where({ id: chapterId, comic_id: id })
       .first();
     if (!chapter) throw new ServiceError("not_found", "Chapter not found");
+    if (imageId !== undefined) {
+      const image = await trx("images")
+        .select("page_number")
+        .where({ id: imageId, chapter_id: chapterId })
+        .forUpdate()
+        .first();
+      if (!image) throw new ServiceError("not_found", "图片不属于目标章节");
+      pageNumber = responseInteger(image.page_number, 0, 65535);
+    }
     const progress = await trx("reading_progress")
       .where({ comic_id: id })
       .forUpdate()
@@ -184,12 +224,14 @@ export async function updateComicProgress(
         comic_id: id,
         chapter_id: chapterId,
         page_number: pageNumber,
+        image_id: imageId ?? null,
         revision: next,
       })
       .onConflict("comic_id")
       .merge({
         chapter_id: chapterId,
         page_number: pageNumber,
+        image_id: imageId ?? null,
         revision: next,
       });
     return next;
@@ -200,6 +242,8 @@ export async function updateComicProgress(
     comicId: id,
     chapterId,
     pageNumber,
+    imageId: imageId ?? null,
+    requestedPageNumber,
     revision: responseInteger(revision, 0, 4294967295),
   };
 }

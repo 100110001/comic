@@ -14,6 +14,7 @@ import 'package:comic/widgets/comic_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _EmptyLibrary extends RandomLibraryNotifier {
   @override
@@ -42,6 +43,33 @@ class _SmallLibrary extends RandomLibraryNotifier {
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+  if (const bool.fromEnvironment('COMIC_BENCHMARK')) {
+    testWidgets('基线：首页网格', (tester) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        final watch = Stopwatch()..start();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              progressStorageProvider.overrideWithValue(
+                MemoryProgressStorage(),
+              ),
+              randomLibraryProvider.overrideWith(_SmallLibrary.new),
+              recentReadingProvider.overrideWith((ref) async => []),
+            ],
+            child: MaterialApp(
+              theme: buildAppTheme(Brightness.light),
+              home: const HomeScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('第一本'), findsOneWidget);
+        debugPrint('BENCH home $i ${watch.elapsedMilliseconds}');
+      }
+    });
+  }
   testWidgets('首页合并发现，最近排序开读及章节入口保留列表会话', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;

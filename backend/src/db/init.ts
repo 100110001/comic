@@ -44,13 +44,27 @@ export async function init() {
       }
     }
 
-    const [progressColumns] = await conn.execute<mysql.RowDataPacket[]>(
-      "SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reading_progress' AND COLUMN_NAME = ?",
-      ["revision"],
+    for (const [field, definition] of [
+      ["revision", "INT UNSIGNED NOT NULL DEFAULT 0"],
+      ["image_id", "INT UNSIGNED DEFAULT NULL"],
+    ] as const) {
+      const [progressColumns] = await conn.execute<mysql.RowDataPacket[]>(
+        "SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reading_progress' AND COLUMN_NAME = ?",
+        [field],
+      );
+      if (Number(progressColumns[0]!.cnt) === 0) {
+        await conn.query(
+          `ALTER TABLE reading_progress ADD COLUMN ${field} ${definition}`,
+        );
+      }
+    }
+
+    const [authorColumns] = await conn.execute<mysql.RowDataPacket[]>(
+      "SELECT COLLATION_NAME AS collation_name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'favorite_authors' AND COLUMN_NAME = 'author'",
     );
-    if (Number(progressColumns[0]!.cnt) === 0) {
+    if (authorColumns[0]?.collation_name !== "utf8mb4_bin") {
       await conn.query(
-        "ALTER TABLE reading_progress ADD COLUMN revision INT UNSIGNED NOT NULL DEFAULT 0",
+        "ALTER TABLE favorite_authors MODIFY COLUMN author VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL",
       );
     }
 

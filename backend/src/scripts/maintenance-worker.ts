@@ -27,7 +27,10 @@ async function run(input: unknown) {
       (typeof maintenanceResultSchemas)[keyof typeof maintenanceResultSchemas]
     >;
     let ok = true;
-    if (operation === "preview-missing") {
+    if (operation === "library-health") {
+      report("scan");
+      data = await (await import("./library-health")).libraryHealth();
+    } else if (operation === "preview-missing") {
       const { previewMissing } = await import("./preview-missing");
       const result = await previewMissing();
       data = {

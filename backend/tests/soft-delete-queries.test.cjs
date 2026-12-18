@@ -10,7 +10,7 @@ const { createRequire } = require("node:module");
 const knex = require("knex");
 
 // 使用真实查询构造器和路由回调，执行仅返回夹具数据。
-function fixture(moduleName) {
+function fixture(moduleName, firstRows = {}) {
   const builder = knex({ client: "mysql2" });
   const queries = [];
   const handlers = new Map();
@@ -19,7 +19,7 @@ function fixture(moduleName) {
     query.then = (resolve, reject) => {
       const sql = query.toSQL();
       queries.push(sql);
-      const result = sql.method === "first" ? undefined :
+      const result = sql.method === "first" ? (sql.sql.startsWith("select count(distinct") ? { total: 0 } : firstRows[table]) :
         sql.sql.includes("`deleted_at` is not null") ? [{ id: 99 }] : [];
       return Promise.resolve(result).then(resolve, reject);
     };
@@ -56,9 +56,9 @@ function fixture(moduleName) {
   loadModule(filename);
   return {
     queries,
-    async request(key, body = {}) {
+    async request(key, body = {},query={}) {
       let response, status = 200;
-      const req = { params: { id: "99" }, query: {}, body, route: { path: key.slice(key.indexOf(" ") + 1) } };
+      const req = { params: { id: "99" }, query, body, route: { path: key.slice(key.indexOf(" ") + 1) } };
       const res = {
         locals: {},
         setHeader() {},
@@ -92,6 +92,36 @@ test("旧详情、打开目录、收藏与进度入口拒绝软删除漫画且�
   assert.match(h.queries[0].sql, /`comics`\.`deleted_at` is null/);
 });
 
+test("补页后进度按图片的当前下标入库，回传原请求下标，拒绝跨章或版本冲突", async () => {
+  const rows = {comics:{id:99}, chapters:{id:5}, images:{page_number:3}, reading_progress:{revision:7}};
+  const h=fixture("comics",rows);
+  const put=body=>h.request("put /:id/progress",{chapterId:5,pageNumber:2,expectedRevision:7,...body});
+  const saved=await put({imageId:4});
+  assert.equal(saved.status,200);
+  assert.equal(saved.response.data.requestedPageNumber,2);
+  assert.equal(saved.response.data.pageNumber,3);
+  assert.equal(saved.response.data.imageId,4);
+  assert.equal(saved.response.data.revision,8);
+  assert(h.queries.some(q=>/from `images`.*`chapter_id`.*for update/.test(q.sql)));
+  assert.equal((await put({expectedRevision:6})).status,409);
+  delete rows.images;
+  assert.equal((await put({imageId:4})).status,404);
+  assert.equal((await put({imageId:0})).status,400);
+  const legacy=await put({});
+  assert.equal(legacy.response.data.imageId,null);
+  assert.equal(legacy.response.data.pageNumber,2);
+  assert.equal(h.queries.filter(q=>q.method==="insert").length,2);
+});
+
+test("新章时间与漫画 ID 稳定排序，作者精确约束列表和总数",async()=>{
+ const h=fixture("comics");
+ const {status}=await h.request("get /",{},{sort:"updated",author:"张三"});
+ assert.equal(status,200);
+ assert.equal(h.queries.length,2);
+ for(const q of h.queries)assert.match(q.sql,/BINARY comics.author = BINARY/);
+ assert.match(h.queries[1].sql,/MAX\(chapters.created_at\).*order by `latest_chapter_at` desc, `comics`\.`id` desc/i);
+});
+
 test("最近阅读隐藏删除漫画并附带删除 ID，收藏查询保持过滤", async () => {
   const h = fixture("mine");
   const result = await h.request("get /recent");
@@ -105,7 +135,7 @@ test("最近阅读隐藏删除漫画并附带删除 ID，收藏查询保持过�
 test("作者作品数只统计可见漫画，LEFT JOIN 保留零作品的收藏作者", async () => {
   const h = fixture("favorite-authors");
   await h.request("get /");
-  assert.match(h.queries[0].sql, /left join `comics` as `c` on `c`\.`author` = `fa`\.`author` and `c`\.`deleted_at` is null/);
+  assert.match(h.queries[0].sql, /left join `comics` as `c` on BINARY c\.author = BINARY fa\.author and `c`\.`deleted_at` is null/);
   assert.doesNotMatch(h.queries[0].sql, /where/);
 });
 
@@ -128,6 +158,7 @@ test("旧数据库幂等补充软删除及进度版本字段，迁移失败也�
       return [[]];
     },
     async execute(sql, params) {
+      if (sql.includes("COLLATION_NAME")) return [[{ collation_name: statements.some(s => s.startsWith("ALTER TABLE favorite_authors")) ? "utf8mb4_bin" : "utf8mb4_unicode_ci" }]];
       return [[{ cnt: sql.includes("COLUMNS") ? Number(columns.has(params[0])) : 1 }]];
     },
     async end() { closed++; },
@@ -150,8 +181,9 @@ test("旧数据库幂等补充软删除及进度版本字段，迁移失败也�
   }, { filename });
   await module.exports.init();
   await module.exports.init();
-  assert.deepEqual([...columns].sort(), ["deleted_at", "revision", "source_root"]);
-  assert.equal(statements.filter(sql => sql.includes("ADD COLUMN")).length, 3);
+  assert.equal(statements.filter(sql => sql.startsWith("ALTER TABLE favorite_authors") && sql.includes("utf8mb4_bin")).length, 1);
+  assert.deepEqual([...columns].sort(), ["deleted_at", "image_id", "revision", "source_root"]);
+  assert.equal(statements.filter(sql => sql.includes("ADD COLUMN")).length, 4);
   assert.equal(statements.filter(sql => sql === "ALTER TABLE reading_progress ADD COLUMN revision INT UNSIGNED NOT NULL DEFAULT 0").length, 1);
   assert(!statements.some(sql => sql.replace(/--[^\n]*/g, "").split(";").some(statement => /^\s*(DROP|TRUNCATE|DELETE)\b/i.test(statement))));
   fail = true;

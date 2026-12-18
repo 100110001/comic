@@ -2,7 +2,7 @@ import 'package:comic/widgets/reading_lists.dart';
 import 'package:comic/models/chapter.dart';
 import 'package:comic/models/comic.dart';
 import 'package:comic/models/favorite_author.dart';
-import 'package:comic/screens/search_screen.dart';
+import 'package:comic/screens/discovery_screen.dart';
 import 'package:comic/models/reading_progress_entry.dart';
 import 'package:comic/providers/comics_providers.dart';
 import 'package:comic/providers/reader_providers.dart';
@@ -142,7 +142,7 @@ void main() {
         await tester.tap(find.text('查看全部作品'));
         await tester.pumpAndSettle();
         expect(
-          tester.widget<SearchScreen>(find.byType(SearchScreen)).initialKeyword,
+          tester.widget<DiscoveryScreen>(find.byType(DiscoveryScreen)).author,
           '测试作者',
         );
         expect(tester.takeException(), isNull);
@@ -309,18 +309,20 @@ void main() {
                 size: Size(width, 800),
                 textScaler: TextScaler.linear(scale),
               ),
-              child: const Scaffold(
-                body: ComicGrid(
-                  comics: [
-                    Comic(
-                      id: 1,
-                      title: '这是一个仅显示单行而且可能被截断的漫画标题',
-                      author: '很长很长的作者名称',
-                    ),
-                    Comic(id: 2, title: '没有作者的漫画'),
-                    Comic(id: 3, title: '收藏漫画', favorited: true),
-                  ],
-                  loading: false,
+              child: const ProviderScope(
+                child: Scaffold(
+                  body: ComicGrid(
+                    comics: [
+                      Comic(
+                        id: 1,
+                        title: '这是一个仅显示单行而且可能被截断的漫画标题',
+                        author: '很长很长的作者名称',
+                      ),
+                      Comic(id: 2, title: '没有作者的漫画'),
+                      Comic(id: 3, title: '收藏漫画', favorited: true),
+                    ],
+                    loading: false,
+                  ),
                 ),
               ),
             ),
@@ -428,7 +430,12 @@ void main() {
               chapters: [Chapter(id: 10, title: '第一话', sortOrder: 0)],
               favorited: false,
               authorFavorited: false,
-              progress: (chapterId: 10, pageNumber: 3),
+              progress: (
+                chapterId: 10,
+                pageNumber: 3,
+                imageId: null,
+                revision: null,
+              ),
             ),
           ),
           chapterImagesProvider.overrideWith((ref, id) async => []),

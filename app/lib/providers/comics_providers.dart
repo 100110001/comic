@@ -98,7 +98,7 @@ final favoriteAuthorBooksProvider = FutureProvider.autoDispose
     .family<List<Comic>, String>((ref, author) async {
       final result = await ref
           .watch(apiClientProvider)
-          .getComics(keyword: author, pageSize: 8);
+          .getComics(author: author, pageSize: 8);
       return result.list
           .where((comic) => comic.author == author)
           .take(2)
@@ -115,7 +115,8 @@ class ComicDetail {
   final List<Chapter> chapters;
   final bool favorited;
   final bool authorFavorited;
-  final ({int chapterId, int pageNumber})? progress;
+  final ({int chapterId, int pageNumber, int? imageId, int? revision})?
+  progress;
 
   const ComicDetail({
     required this.comic,
@@ -222,7 +223,17 @@ class _FavoriteReads {
 
 // ---- 首页分页（排序与 seed 独立持有，收藏变更不重排） ----
 
-enum LibrarySort { random, recent }
+class LibraryNavigation extends Notifier<int> {
+  @override
+  int build() => 0;
+  void home() => state++;
+}
+
+final libraryNavigationProvider = NotifierProvider<LibraryNavigation, int>(
+  LibraryNavigation.new,
+);
+
+enum LibrarySort { random, recent, updated }
 
 class LibrarySortNotifier extends Notifier<LibrarySort> {
   @override
@@ -310,6 +321,7 @@ class RandomLibraryNotifier extends ServerQueryNotifier<RandomLibraryState> {
       pageSize: s.pageSize,
       seed: s.seed,
       recent: s.sort == LibrarySort.recent,
+      updated: s.sort == LibrarySort.updated,
     );
   }
 
@@ -350,6 +362,7 @@ class RandomLibraryNotifier extends ServerQueryNotifier<RandomLibraryState> {
         random: sort == LibrarySort.random,
         seed: sort == LibrarySort.random ? seed : null,
         recent: sort == LibrarySort.recent,
+        updated: sort == LibrarySort.updated,
         pageOffset: pageOffset,
         pageSize: pageSize,
       ),

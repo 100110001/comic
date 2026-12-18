@@ -15,10 +15,13 @@ import '../models/reading_progress_entry.dart';
 import '../providers/reading_progress_provider.dart';
 import '../providers/server_provider.dart';
 import '../services/api_client.dart';
+import '../services/downloads.dart';
+import '../models/pending_reading_progress.dart';
 import '../services/library_reading_session.dart';
 import '../platform.dart';
 import '../providers/comics_providers.dart';
 import '../providers/reader_providers.dart';
+import '../providers/personal_library.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/reader_images.dart';
 import '../theme.dart';
@@ -36,6 +39,9 @@ class ReaderScreen extends ConsumerStatefulWidget {
   final int chapterId;
   final String title;
   final int? initialPage;
+  final int? initialImageId;
+  final int? initialRevision;
+  final Download? offline;
   final LibraryReadingSession? readingSession;
   final Future<Comic?> Function()? onNextComic;
   final Future<Comic?> Function()? onPrevComic;
@@ -46,6 +52,9 @@ class ReaderScreen extends ConsumerStatefulWidget {
     required this.chapterId,
     required this.title,
     this.initialPage,
+    this.initialImageId,
+    this.initialRevision,
+    this.offline,
     this.readingSession,
     this.onNextComic,
     this.onPrevComic,
@@ -62,6 +71,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   late ApiClient _progressClient;
   late Future<void> Function() _checkpointCallback;
   Comic? _comic;
+  int? _baseRevision;
+  var _progressSession = ProgressSession();
+  bool _fallbackOnly = false;
+  int? _retryImage;
+  int? _retryPage;
+  double? _retryFraction;
   bool _saveErrorVisible = false;
   late int _comicId;
   late int _chapterId;
@@ -148,6 +163,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   ({int page, double fraction})? _layoutAnchor;
   final List<double> _extents = [];
   double? _extentWidth;
+  bool? _extentMobile;
   Size? _imageViewport;
   double _imagePixelRatio = 1;
   bool _desktopImages = false;
@@ -179,7 +195,113 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   int _imageLayoutGeneration = 0;
   bool _chromeVisible = false;
 
-  ReaderPreferences get _preferences => ref.read(readerPreferencesProvider);
+  double _resumeFraction = 0;
+  Timer? _scrollSave;
+  Notes get _book =>
+      ref
+          .read(personalProvider(_progressClient.baseUrl))
+          .value
+          ?.book(_comicId) ??
+      {};
+  PersonalStore get _personal =>
+      ref.read(personalProvider(_progressClient.baseUrl).notifier);
+  ReaderPreferences? get _bookPrefs => _book['prefs'] is Notes
+      ? ReaderPreferences.fromJson(_book['prefs'])
+      : null;
+  ReaderPreferences get _preferences =>
+      _bookPrefs ?? ref.read(readerPreferencesProvider);
+  Future<void> _saveBookPrefs(ReaderPreferences? prefs) =>
+      _personal.updateBook(_comicId, (book) {
+        book['prefs'] = prefs?.toJson();
+        return true;
+      });
+  Future<void> _localAction(Future<void> task) async {
+    try {
+      await task;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('本机保存失败，请重试')));
+      }
+    }
+  }
+
+  double get _fraction {
+    if (!_scrollReading ||
+        !_scrollController.hasClients ||
+        _extentWidth == null ||
+        _loading ||
+        _images.isEmpty) {
+      return 0;
+    }
+    final page = _flowPage(_currentPage);
+    if (page >= _extents.length) return 0;
+    return ((_scrollController.offset - _extents[page]) /
+            _estimatedHeight(_images[_currentPage], _extentWidth!))
+        .clamp(0.0, 1.0);
+  }
+
+  Notes get _location => {
+    'chapter': _chapterId,
+    'title': _currentChapter?.title ?? _title,
+    'page': _currentPage,
+    'image': _images[_currentPage].id,
+    'fraction': _fraction,
+  };
+  Future<void> _bookmark(Notes? remove) async {
+    final location = remove ?? _location;
+    await _personal.updateBook(_comicId, (b) {
+      final marks = List<Notes>.from(b['marks'] ?? []);
+      if (remove != null) {
+        marks.remove(remove);
+      } else {
+        if (marks.any(
+          (m) =>
+              m['image'] == location['image'] &&
+              m['chapter'] == location['chapter'] &&
+              m['fraction'] == location['fraction'],
+        )) {
+          return false;
+        }
+        marks.insert(0, location);
+      }
+      b['marks'] = marks;
+      return true;
+    });
+  }
+
+  Future<void> _jumpBookmark(Notes mark) async {
+    final idx = _chapters.indexWhere((c) => c.id == mark['chapter']);
+    if (idx < 0) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('书签章节已失效，请刷新目录')));
+      return;
+    }
+    _setPanel(null);
+    setState(() => _chapterIndex = idx);
+    await _loadChapter(
+      mark['chapter'],
+      initialPage: mark['page'],
+      initialImageId: mark['image'],
+      fraction: mark['fraction'],
+    );
+  }
+
+  Future<void> _finishBook() async {
+    if (!_atBookEnd) return;
+    final id = _comicId, chapter = _chapterId, count = _chapters.length;
+    final store = _personal;
+    await _checkpoint();
+    await store.mark(id, ReadingState.done, chapter, count);
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('已标记读完')));
+    }
+  }
+
   bool get _rightToLeft =>
       _preferences.direction == ReadingDirection.rightToLeft;
   BoxFit get _pageFit => !_desktopImages
@@ -200,6 +322,34 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       _chapters.isEmpty ? null : _chapters[_chapterIndex];
   bool get _hasPrev => _chapterIndex > 0;
   bool get _hasNext => _chapterIndex < _chapters.length - 1;
+  final _finishedPages = <int>{};
+  bool get _atBookEnd {
+    if (widget.offline != null ||
+        _currentChapter?.id != _chapterId ||
+        _hasNext ||
+        _images.isEmpty ||
+        _loading ||
+        _fallbackOnly) {
+      return false;
+    }
+    if (!_scrollReading) {
+      if (_currentPage + _spreadCount < _images.length) return false;
+      return _preferences.fit == ReaderFit.contain ||
+          (_finishedPages.contains(_currentPage) &&
+              _finishedPages.contains(_images.length - 1));
+    }
+    if (_initialJumping ||
+        !_scrollController.hasClients ||
+        _extents.isEmpty ||
+        _extentWidth == null) {
+      return false;
+    }
+    final position = _scrollController.position;
+    return position.hasContentDimensions &&
+        position.pixels + position.viewportDimension + 1 >=
+            _extents.last + _estimatedHeight(_images.last, _extentWidth!);
+  }
+
   bool get _hasComicSequence =>
       widget.readingSession != null || widget.onNextComic != null;
   bool get _canNextComic =>
@@ -218,6 +368,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     _progressQueue.checkpointActiveReader = _checkpointCallback;
     WidgetsBinding.instance.addObserver(this);
     _comicId = widget.comicId;
+    _baseRevision = widget.initialRevision;
     _chapterId = widget.chapterId;
     _title = widget.title;
     _scrollController.addListener(_onScroll);
@@ -227,6 +378,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   @override
   void dispose() {
+    _scrollSave?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     if (identical(_progressQueue.checkpointActiveReader, _checkpointCallback)) {
       _progressQueue.checkpointActiveReader = null;
@@ -259,7 +411,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     return false;
   }
 
-  Future<void> _exitReader() async {
+  Future<void> _exitReader({bool toLibrary = false}) async {
     if (_exiting) return;
     _exiting = true;
     _stopAutoReading();
@@ -281,7 +433,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     if (mounted) {
       await WidgetsBinding.instance.endOfFrame;
       if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-        Navigator.of(context).pop();
+        if (toLibrary) {
+          ref.read(libraryNavigationProvider.notifier).home();
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        } else {
+          Navigator.of(context).pop();
+        }
       }
     }
   }
@@ -369,23 +526,105 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     }
   }
 
+  int? _downloaded;
+  bool _cancelDownload = false;
+  Future<void> _download() async {
+    if (_downloaded != null) {
+      setState(() => _cancelDownload = true);
+      return;
+    }
+    final id = _chapterId;
+    final chapter = Download(
+      key: '',
+      comicId: _comicId,
+      title: _comic?.title ?? _title,
+      chapterId: id,
+      name: _currentChapter?.title ?? _title,
+      images: _images,
+      revision: _baseRevision,
+      bytes: 0,
+    );
+    setState(() {
+      _downloaded = 0;
+      _cancelDownload = false;
+    });
+    try {
+      await downloads!.save(
+        _progressClient.baseUrl,
+        chapter,
+        () =>
+            !mounted ||
+            _cancelDownload ||
+            ref.read(apiClientProvider) != _progressClient,
+        (count) {
+          if (mounted) setState(() => _downloaded = count);
+        },
+        () => _progressClient.getChapterImages(id),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('下载完成，可在首页离线章节中阅读')));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _cancelDownload ? '下载已取消，可重新下载续传' : '下载未完成，请检查存储空间或重新打开章节重试',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _downloaded = null);
+    }
+  }
+
   Future<void> _init() async {
+    try {
+      await ref.read(personalProvider(_progressClient.baseUrl).future);
+    } catch (_) {}
+    if (!mounted) return;
+    final offline = widget.offline;
+    if (offline != null) {
+      _chapters = [
+        Chapter(id: offline.chapterId, title: offline.name, sortOrder: 0),
+      ];
+      _comic = Comic(
+        id: _comicId,
+        title: offline.title,
+        serverUrl: _progressClient.baseUrl,
+      );
+      await _loadChapter(
+        offline.chapterId,
+        initialPage: widget.initialPage,
+        initialImageId: widget.initialImageId,
+      );
+      return;
+    }
     try {
       final detail = await ref.read(comicDetailProvider(_comicId).future);
       if (!mounted) return;
       final idx = detail.chapters.indexWhere((c) => c.id == widget.chapterId);
       setState(() {
         _comic = detail.comic;
-        _chapters = detail.chapters;
+        _baseRevision ??= detail.progress?.revision ?? 0;
+        _chapters = idx < 0 ? [] : detail.chapters;
         _chapterIndex = idx < 0 ? 0 : idx;
       });
       await _loadChapter(
-        _chapters[_chapterIndex].id,
+        widget.chapterId,
         initialPage: widget.initialPage,
+        initialImageId: widget.initialImageId,
       );
     } catch (_) {
       // 章节列表加载失败时仍直接加载当前章节
-      await _loadChapter(widget.chapterId, initialPage: widget.initialPage);
+      await _loadChapter(
+        widget.chapterId,
+        initialPage: widget.initialPage,
+        initialImageId: widget.initialImageId,
+      );
     }
   }
 
@@ -426,10 +665,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   void _goToPage(int page) {
     if (_images.isEmpty) return;
     final target = page.clamp(0, _images.length - 1).toInt();
+    _fallbackOnly = false;
     if (_scrollReading) {
       _jumpToPage(target);
       return;
     }
+    _finishedPages.clear();
     setState(() => _currentPage = target);
     _precacheAround(target);
     _recordPosition();
@@ -461,6 +702,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   /// 自动续章：主体形态在越过本章最后一页时调用。
   Future<void> _autoContinue() async {
+    if (_chapters.isEmpty) {
+      _stopAutoReading();
+      return;
+    }
     if (_hasNext) {
       await _nextChapter();
     } else if (_canNextComic) {
@@ -528,9 +773,22 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       ).showSnackBar(const SnackBar(content: Text('暂无章节')));
       return;
     }
+    final first = chapterImagesProvider(detail.chapters.first.id);
+    if (ref.read(first).hasError || ref.read(first).value?.isEmpty == true) {
+      ref.invalidate(first);
+    }
+    final pages = await ref.read(first.future);
+    if (!mounted ||
+        ref.read(serverSessionProvider).generation != generation ||
+        !(widget.readingSession?.isCurrent ?? true)) {
+      return;
+    }
+    if (pages.isEmpty) throw StateError('暂无图片');
     setState(() {
       _comic = detail.comic;
       _comicId = comic.id;
+      _progressSession = ProgressSession();
+      _baseRevision = detail.progress?.revision ?? 0;
       _title = comic.title;
       _chapters = detail.chapters;
       _chapterIndex = 0;
@@ -539,7 +797,20 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     if (mounted) setState(() => _switchingComic = false);
   }
 
-  Future<void> _loadChapter(int chapterId, {int? initialPage}) async {
+  Future<void> _loadChapter(
+    int chapterId, {
+    int? initialPage,
+    int? initialImageId,
+    double? fraction,
+  }) async {
+    _scrollSave?.cancel();
+    _retryImage = initialImageId;
+    _retryPage = initialPage;
+    _retryFraction = fraction;
+    _finishedPages.clear();
+    if (initialImageId != null) {
+      ref.invalidate(chapterImagesProvider(chapterId));
+    }
     _flowGeneration++;
     _decodedRatios.clear();
     _layoutAnchor = null;
@@ -567,22 +838,45 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     });
     final generation = _jumpGeneration;
     try {
-      final images = await ref.read(chapterImagesProvider(chapterId).future);
+      final offline = widget.offline;
+      final images = offline != null
+          ? offline.images
+          : await ref.read(chapterImagesProvider(chapterId).future);
       if (!mounted || generation != _jumpGeneration) return;
+      final match = initialImageId == null
+          ? -1
+          : images.indexWhere((i) => i.id == initialImageId);
+      _fallbackOnly =
+          images.isNotEmpty &&
+          match < 0 &&
+          (initialImageId != null || (initialPage ?? 0) >= images.length);
+      if (_fallbackOnly) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('当前版本找不到原位置，已保留断点。翻页或在阅读设置中确认后保存')),
+        );
+      }
       setState(() {
         _images = images;
         _flow.append(_chapterIndex, images);
-        _currentPage =
-            initialPage != null &&
-                initialPage >= 0 &&
-                initialPage < images.length
-            ? initialPage
-            : 0;
+        _currentPage = match >= 0
+            ? match
+            : images.isEmpty
+            ? 0
+            : (initialPage ?? 0).clamp(0, images.length - 1);
+        final saved = _book['anchor'];
+        _resumeFraction = match < 0
+            ? 0
+            : fraction ??
+                  (saved is Notes &&
+                          saved['chapter'] == chapterId &&
+                          saved['image'] == initialImageId
+                      ? (saved['fraction'] as num).toDouble()
+                      : 0);
         _pendingJumpPage = _currentPage;
         _loading = false;
       });
       _precacheAround(_currentPage);
-      _recordPosition();
+      if (!_scrollReading || images.isEmpty) _recordPosition();
     } catch (error) {
       if (mounted && generation == _jumpGeneration) {
         setState(() {
@@ -598,15 +892,22 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   Future<void> _reloadChapter() async {
     final chapterId = _chapterId;
     ref.invalidate(chapterImagesProvider(chapterId));
-    await _loadChapter(chapterId);
+    await _loadChapter(
+      chapterId,
+      initialPage: _retryPage,
+      initialImageId: _retryImage,
+      fraction: _retryFraction,
+    );
   }
 
-  ImageProvider<Object> _imageProvider(ImageItem item) => displayImageProvider(
-    item.url,
-    logicalSize: _imageViewport!,
-    devicePixelRatio: _imagePixelRatio,
-    fit: _pageFit,
-  );
+  ImageProvider<Object> _imageProvider(ImageItem item) => widget.offline != null
+      ? localImage(item.url)
+      : displayImageProvider(
+          item.url,
+          logicalSize: _imageViewport!,
+          devicePixelRatio: _imagePixelRatio,
+          fit: _pageFit,
+        );
 
   void _updateImageLayout(Size size, {required bool desktop}) {
     final ratio = MediaQuery.devicePixelRatioOf(context);
@@ -640,7 +941,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   /// 显示与相邻页预加载使用同一尺寸缓存，布局确定前不预加载原图。
   void _precacheAround(int page) {
     if (_images.isEmpty) return;
-    unawaited(_refreshWindowDimensions(page));
+    if (widget.offline == null) unawaited(_refreshWindowDimensions(page));
     if (_imageViewport == null) return;
     for (var i = page - 1; i <= page + 2; i++) {
       if (i < 0 || i >= _images.length) continue;
@@ -670,7 +971,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   }
 
   void _captureLayoutAnchor() {
-    if (_layoutAnchor != null ||
+    final oldImages = _extentMobile == true && _flow.images.isNotEmpty
+        ? _flow.images
+        : _images;
+    if (_extents.length != oldImages.length ||
+        _layoutAnchor != null ||
         _initialJumping ||
         _pendingJumpPage != null ||
         !_scrollController.hasClients ||
@@ -680,11 +985,16 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     }
     final offset = _scrollController.offset;
     final page = _pageAtOffset(offset);
+    final wasFlow = _extentMobile == true && _flow.images.isNotEmpty;
+    if (wasFlow && !_mobile && _flow.chapterAt(page) != _chapterIndex) return;
+    final newPage = _extentMobile == _mobile
+        ? page
+        : _flowPage(wasFlow ? _flow.localPage(page) : page);
     _layoutAnchor = (
-      page: page,
+      page: newPage,
       fraction:
           ((offset - _extents[page]) /
-                  _estimatedHeight(_scrollImages[page], _extentWidth!))
+                  _estimatedHeight(oldImages[page], _extentWidth!))
               .clamp(0.0, 1.0),
     );
   }
@@ -747,11 +1057,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   }
 
   void _imageDecoded(ImageItem image, double ratio) {
-    if (!mounted ||
-        !_scrollReading ||
-        !ratio.isFinite ||
-        ratio <= 0 ||
-        !_scrollImages.any((item) => item.url == image.url)) {
+    if (!mounted || !_scrollReading || !ratio.isFinite || ratio <= 0) {
       return;
     }
     final previous =
@@ -760,6 +1066,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
             ? image.height! / image.width!
             : null);
     if (previous != null && (previous - ratio).abs() < 0.0001) return;
+    if (!_scrollImages.any((item) => item.url == image.url)) return;
     _captureLayoutAnchor();
     setState(() {
       // 当前列表中的比例保留至离开该内容，避免来回滚动反复修正高度。
@@ -779,6 +1086,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   void _buildExtents(double width) {
     _extentWidth = width;
+    _extentMobile = _mobile;
     _extents.clear();
     var top = 0.0;
     for (final img in _scrollImages) {
@@ -862,12 +1170,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final max = _scrollController.position.maxScrollExtent;
     final contentHeight =
         _extents.last + _estimatedHeight(_scrollImages.last, _extentWidth!);
-    final targetOffset = _extents[target].clamp(
-      0.0,
-      math.max(0.0, contentHeight - _imageViewport!.height),
-    );
+    final targetOffset =
+        (_extents[target] +
+                _resumeFraction *
+                    _estimatedHeight(_scrollImages[target], _extentWidth!))
+            .clamp(0.0, math.max(0.0, contentHeight - _imageViewport!.height));
     _scrollController.jumpTo(targetOffset.clamp(0.0, max).toDouble());
     if (max >= targetOffset) {
+      _resumeFraction = 0;
       _initialJumping = false;
       _recordPosition();
       return;
@@ -923,6 +1233,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       return;
     }
     final offset = _scrollController.offset;
+    if (_fallbackOnly &&
+        (offset - _extents[_flowPage(_currentPage)]).abs() > 1) {
+      _fallbackOnly = false;
+    }
+    _scrollSave?.cancel();
+    _scrollSave = Timer(const Duration(milliseconds: 450), () {
+      if (mounted && !_loading && !_initialJumping) _recordPosition();
+    });
     var page = _pageAtOffset(offset + 1);
     final atEnd = offset >= _scrollController.position.maxScrollExtent - 1;
     if (_mobile && _flow.images.isNotEmpty) {
@@ -960,6 +1278,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     if (!_scrollController.hasClients || _extents.isEmpty) return;
     if (page < 0 || page >= _extents.length) return;
     setState(() => _currentPage = page);
+    _resumeFraction = 0;
     _layoutAnchor = null;
     _initialJumping = true;
     _jumpAttempts = 0;
@@ -999,7 +1318,20 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   }
 
   Future<void> _checkpoint() async {
-    if (_images.isEmpty || _loading || _loadFailed) return;
+    if (_fallbackOnly || _images.isEmpty || _loading || _loadFailed) return;
+    final anchor =
+        _scrollReading && !_initialJumping && _pendingJumpPage == null
+        ? _location
+        : null;
+    final store = _personal;
+    final offlineLocation = widget.offline != null
+        ? {
+            ..._location,
+            'baseline': _progressSession.confirmed ?? _baseRevision,
+          }
+        : null;
+    final last = _atBookEnd;
+    final total = _chapters.length;
     final metadata = _comic;
     final entry = ReadingProgressEntry(
       comic: Comic(
@@ -1015,9 +1347,36 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       chapterId: _chapterId,
       chapterTitle: _currentChapter?.title ?? _title,
       pageNumber: _currentPage,
+      imageId: _images[_currentPage].id > 0 ? _images[_currentPage].id : null,
+      baseRevision: _baseRevision,
     );
     try {
-      await _progressQueue.record(entry);
+      await _progressQueue.record(entry, session: _progressSession);
+      if (mounted) {
+        await store.updateBook(entry.comic.id, (b) {
+          var changed = false;
+          if (offlineLocation != null) {
+            b['offline:${entry.chapterId}'] = offlineLocation;
+            changed = true;
+          }
+          if (b['state'] == null || b['state'] == 'unread') {
+            b['state'] = 'reading';
+            changed = true;
+          }
+          if (anchor != null &&
+              (b['anchor']?['image'] != anchor['image'] ||
+                  b['anchor']?['fraction'] != anchor['fraction'] ||
+                  b['anchor']?['chapter'] != anchor['chapter'])) {
+            b['anchor'] = anchor;
+            changed = true;
+          }
+          if (last && total > 0 && b['seen'] != total) {
+            b['seen'] = total;
+            changed = true;
+          }
+          return changed;
+        });
+      }
     } catch (_) {
       if (mounted && !_saveErrorVisible) {
         _saveErrorVisible = true;
@@ -1052,7 +1411,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final desktop = isDesktopAt(width);
-    final preferences = ref.watch(readerPreferencesProvider);
+    ref.watch(
+      personalProvider(
+        _progressClient.baseUrl,
+      ).select((s) => s.value?.book(_comicId)['prefs']),
+    );
+    final preferences =
+        _bookPrefs ?? ref.watch<ReaderPreferences>(readerPreferencesProvider);
     final continuous = !desktop || preferences.mode == ReaderMode.continuous;
     _spreadCount =
         !continuous &&
@@ -1396,7 +1761,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
           ),
           const Divider(height: 32),
         ],
-        const ReaderSettingsControls(compact: true),
+        ReaderSettingsControls(
+          compact: true,
+          bookPreferences: _bookPrefs,
+          saveBook: _saveBookPrefs,
+        ),
         const Divider(height: 32),
         Text('自动滚动／翻页', style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: AppSpacing.sm),
@@ -1440,6 +1809,76 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
+        const Divider(),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('单独保存本书设置'),
+          subtitle: const Text('关闭后恢复全局设置'),
+          value: _bookPrefs != null,
+          onChanged: (yes) =>
+              _localAction(_saveBookPrefs(yes ? _preferences : null)),
+        ),
+        if (image != null && widget.offline == null && downloads != null)
+          OutlinedButton.icon(
+            onPressed: _download,
+            icon: const Icon(Icons.download_outlined),
+            label: Text(
+              _downloaded == null
+                  ? '下载当前章节'
+                  : _cancelDownload
+                  ? '正在取消'
+                  : '取消下载 · $_downloaded/${_images.length}',
+            ),
+          ),
+        if (image != null && _fallbackOnly)
+          TextButton(
+            onPressed: () {
+              setState(() => _fallbackOnly = false);
+              _recordPosition();
+            },
+            child: const Text('使用当前页替换原断点'),
+          ),
+        if (image != null) ...[
+          OutlinedButton.icon(
+            onPressed: () => _localAction(_bookmark(null)),
+            icon: const Icon(Icons.bookmark_add_outlined),
+            label: const Text('添加本机书签'),
+          ),
+          for (final mark in List<Notes>.from(
+            ref
+                    .watch(personalProvider(_progressClient.baseUrl))
+                    .value
+                    ?.book(_comicId)['marks'] ??
+                [],
+          ))
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                '${mark["title"]} · 第 ${mark["page"] + 1} 页 · ${(mark["fraction"] * 100).round()}%',
+              ),
+              onTap: () => _jumpBookmark(mark),
+              trailing: IconButton(
+                tooltip: '删除书签',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => _localAction(_bookmark(mark)),
+              ),
+            ),
+          if (_chapters.isEmpty)
+            TextButton(onPressed: _ensureChapters, child: const Text('重试加载目录')),
+          if (_atBookEnd)
+            Wrap(
+              children: [
+                TextButton(
+                  onPressed: () => _localAction(_finishBook()),
+                  child: const Text('标记已读'),
+                ),
+                TextButton(
+                  onPressed: () => _exitReader(toLibrary: true),
+                  child: const Text('返回书库'),
+                ),
+              ],
+            ),
+        ],
         if (ref.watch(localReadingProgressProvider(_comicId)) != null) ...[
           const SizedBox(height: AppSpacing.md),
           OutlinedButton.icon(
@@ -1514,10 +1953,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
             ? math.min(constraints.maxWidth, 960.0)
             : constraints.maxWidth;
         final width = baseWidth * _readerZoom;
-        if (_extentWidth != width ||
+        if (_extentMobile != _mobile ||
+            _extentWidth != width ||
             _imageViewport?.height != constraints.maxHeight) {
           if (_extentWidth != null && _layoutAnchor == null) {
-            _pendingJumpPage = _currentPage;
+            _captureLayoutAnchor();
+            if (_layoutAnchor == null) _pendingJumpPage = _currentPage;
             _jumpGeneration++;
             _jumpAttempts = 0;
           }
@@ -1591,7 +2032,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                             padding: const EdgeInsets.all(AppSpacing.lg),
                             child: Column(
                               children: [
-                                if (_flowLoading)
+                                if (_chapters.isEmpty)
+                                  TextButton(
+                                    onPressed: _ensureChapters,
+                                    child: const Text('重试加载目录'),
+                                  )
+                                else if (_flowLoading)
                                   const CircularProgressIndicator()
                                 else if (_flowLastChapter <
                                     _chapters.length - 1)
@@ -1605,9 +2051,20 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                   )
                                 else ...[
                                   const Text('已读完'),
+                                  if (widget.offline == null)
+                                    TextButton(
+                                      onPressed: () =>
+                                          _localAction(_finishBook()),
+                                      child: const Text('标记本书已读'),
+                                    ),
                                   TextButton(
                                     onPressed: _exitReader,
                                     child: const Text('返回上一页'),
+                                  ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        _exitReader(toLibrary: true),
+                                    child: const Text('返回书库'),
                                   ),
                                   if (_hasComicSequence)
                                     TextButton(
@@ -1660,16 +2117,36 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   Widget _buildPageImage(int page, Size slot) {
     final image = _images[page];
-    return ReaderPageImage(
-      image: image,
-      page: page,
-      slot: slot,
-      fitWidthHeight: _estimatedHeight(image, slot.width),
-      fit: _pageFit,
-      provider: _imageProvider(image),
-      imageKey: ValueKey('page-img-$page-$_imageRetryTick'),
-      onRetry: () => _retryPageImage(page),
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (n) => _pageMetrics(page, n.metrics),
+      child: NotificationListener<ScrollUpdateNotification>(
+        onNotification: (n) => _pageMetrics(page, n.metrics),
+        child: ReaderPageImage(
+          image: image,
+          page: page,
+          slot: slot,
+          fitWidthHeight: _estimatedHeight(image, slot.width),
+          fit: _pageFit,
+          provider: _imageProvider(image),
+          imageKey: ValueKey('page-img-$page-$_imageRetryTick'),
+          onRetry: () => _retryPageImage(page),
+        ),
+      ),
     );
+  }
+
+  bool _pageMetrics(int page, ScrollMetrics metrics) {
+    // 忽略图片内部占位控件的滚动通知，只计算整页视口。
+    if (metrics.axis == Axis.vertical &&
+        !_scrollReading &&
+        metrics.viewportDimension == _imageViewport?.height) {
+      if (metrics.extentAfter <= 1) {
+        if (_finishedPages.add(page) && _atBookEnd) _recordPosition();
+      } else {
+        _finishedPages.remove(page);
+      }
+    }
+    return false;
   }
 
   Future<void> _retryPageImage(int page) async {

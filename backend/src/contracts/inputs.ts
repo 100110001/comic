@@ -2,6 +2,7 @@ import { z } from "zod";
 import { positiveIdSchema } from "../utils/route-input";
 import { dimensionsSchema } from "../utils/image-input";
 export const progressBodySchema = z.object({
+  imageId: z.int().positive().max(4294967295).optional(),
   expectedRevision: z.int().min(0).max(4294967295).optional(),
   chapterId: z.union([z.int().positive(), positiveIdSchema]),
   // JSON 整数与完整十进制数字字符串均兼容，页码允许从 0 开始。
@@ -30,7 +31,8 @@ export const randomSeedSchema = z
 export const listFiltersSchema = z.object({
   keyword: z.string().trim().default(""),
   random: z.enum(["0", "1"]).default("0"),
-  sort: z.enum(["title", "recent"]).default("title"),
+  author: z.string().trim().min(1).max(200).optional(),
+  sort: z.enum(["title", "recent", "updated"]).default("title"),
 });
 
 export const favoriteAuthorBodySchema = z.object({

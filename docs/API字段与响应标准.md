@@ -12,11 +12,11 @@
 
 - 新公开字段使用camelCase。ID、计数、页码为JSON数字；收藏状态为boolean；时间为序列化字符串，无法提供的时间明确null，不输出Date对象。可选字段表示未提供；null表示字段存在但值不可用。
 - 漫画封面优先使用 `coverUrl`，以响应所属服务器解析，不能重复编码。例如 `/static/Book%201/01.jpg`。兼容字段 `coverPath` 和 `cover_path` 返回 `/comic/Book 1/01.jpg` 这样的虚拟路径，不能直接交给文件系统。没有可用封面时均为 null。
-- 漫画其他规范字段为 createdAt、chapterCount、imageCount；章节顺序 sortOrder；最近阅读 chapterId、chapterTitle、pageNumber、updatedAt；作者 comicCount、createdAt。精确结构见生成类型。
+- 漫画其他规范字段为 createdAt、latestChapterAt、chapterCount、imageCount；章节顺序 sortOrder；最近阅读 chapterId、chapterTitle、pageNumber、imageId、revision、updatedAt；作者 comicCount、createdAt。精确结构见生成类型。
 - 历史snake_case字段暂保留兼容，由同一规范值派生，标注deprecated；不接受两份不同值。历史客户端读取的字段不删除，时间别名也保留原HTTP兼容。新调用方只使用camelCase。移除别名需要另行评估客户端版本。
 - 列表、随机、收藏与详情的favorited统一boolean；当前Flutter同时识别true和1。计数转成number，原始数据库中未公开的列不通过对象展开泄漏。
 - 分页pageOffset/pageSize/total以及最近阅读deletedComicIds保持响应顶层，不再额外在data内复制；pageOffset是从1开始的页号，不是SQL偏移量。
-- 维护结果按operation区分：preview-missing含候选/保护/确认码；preview-organize含建议事件；sync含数据库与缓存阶段、耗时、历史运行编号；fix-chapter-order含修复计数。无结果尚未完成或异常退出时result可缺省。查询摘要省略result，失败查询仍返回任务信息。
+- 维护结果按operation区分：library-health 含磁盘图片数量、异常分组、样例和截断标志，preview-missing含候选/保护/确认码；preview-organize含建议事件；sync含数据库与缓存阶段、耗时、历史运行编号；fix-chapter-order含修复计数。无结果尚未完成或异常退出时result可缺省。查询摘要省略result，失败查询仍返回任务信息。
 
 ## 输入约束
 
@@ -25,10 +25,11 @@
 | 漫画/章节路径id | 正安全整数的ASCII十进制字符串，可有前导零；不允许指数、符号、空白、小数、重复参数或数组 |
 | 维护任务id、同步previewId | UUID；与数字ID独立schema |
 | pageOffset/pageSize | 查询字符串，规则同正ID；列表默认1/20，普通最多100、随机列表最多500；random 端点默认 30、最多 100 且不缓存；合法超大页大小截断，实际偏移需安全整数 |
-| keyword/random/sort | keyword单字符串trim默认空；random仅0/1默认0；sort仅title/recent默认title，random优先 |
+| keyword/random/sort | keyword单字符串trim默认空；random仅0/1默认0；sort仅title/recent/updated默认title，random优先 |
 | seed | random=1时验证十进制安全整数，可负数/零；不允许指数、空白、小数、加号。非random时忽略，不改变旧语义 |
-| progress请求体 | chapterId接受正整数或十进制字符串；pageNumber接受0～65535整数或十进制字符串；expectedRevision可选JSON整数0～4294967295。三个数值字段拒绝JSON指数原文，7.0仍兼容，字符串7.0不接受 |
-| author | 字符串trim后1～100个Unicode码点，保留内部空白和大小写 |
+| progress请求体 | chapterId接受正整数或十进制字符串；pageNumber接受0～65535整数或十进制字符串；expectedRevision可选JSON整数0～4294967295。imageId 可省略，提供时为 1～4294967295 的 JSON 整数。四个数值字段拒绝JSON指数原文，7.0仍兼容，字符串7.0不接受 |
+| 列表查询 author | 单字符串，trim 后 1～200 个 UTF-16 单元，精确匹配作者 |
+| 收藏正文 author | 字符串trim后1～100个Unicode码点，保留内部空白和大小写 |
 | dimensions | 逗号分隔1～11个不重复正安全整数图片ID，必须属于该章节；先校验格式，格式非法返回 400，再读取章节并检查图片归属 |
 | 维护创建请求 | 严格对象，operation决定字段；sync必须previewId及confirmed:true；fix-chapter-order必须confirmed:true；预览只有operation；未知字段拒绝 |
 | 维护凭据 | Authorization: Bearer；服务端MAINTENANCE_TOKEN需32～256字符。不得放URL；浏览器Origin存在时要求同源 |
@@ -39,7 +40,7 @@
 
 Node.js 24 的 JSON 解析器通过 `reviver` 的原始数值上下文识别指数写法。重复属性取最后一个值。语法校验通过后仍需检查章节和图片归属、文件路径及版本。
 
-进度版本查询与保存使用相同的漫画 ID 规则。`expectedRevision` 不接受字符串或 `null`。版本冲突返回 409，不写入或失效缓存。客户端需核对确认中的漫画、章节、页码和递增后的版本，再清除对应的待同步断点。详见[进度条件写入](../specs/reading-history-and-favorites.spec.md)。
+进度版本查询返回 revision 和可空 position。保存时校验图片的章节归属，旧客户端未传 imageId 时清空图片关联。进度版本查询与保存使用相同的漫画 ID 规则。`expectedRevision` 不接受字符串或 `null`。版本冲突返回 409，不写入或失效缓存。客户端需核对确认中的漫画、章节、页码和递增后的版本，再清除对应的待同步断点。详见[进度条件写入](../specs/reading-history-and-favorites.spec.md)。
 
 ## 响应与错误
 

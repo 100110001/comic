@@ -235,9 +235,18 @@ export function MaintenancePage() {
       </Panel>
       <details className="maintenance-tools">
         <summary>
-          其他维护工具 <span className="muted">目录整理预览、章节排序修复</span>
+          其他维护工具 <span className="muted">健康检查、目录整理预览、章节排序修复</span>
         </summary>
         <div className="space-y-4 mt-4">
+          <Panel title="书库健康检查" note="只读比对磁盘与可见索引。不会移动文件或自动同步。">
+            <Button
+              variant="outline"
+              disabled={!token || !updated || !!connectionError || submitting || active}
+              onClick={() => void submit({ operation: "library-health" })}
+            >
+              检查书库
+            </Button>
+          </Panel>
           <Panel title="目录整理预览" note="仅查看整理建议，不移动文件，也不授权后续执行。">
             <Button
               variant="outline"

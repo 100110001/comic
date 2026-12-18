@@ -127,18 +127,19 @@ class _AdaptiveShell extends StatelessWidget {
 }
 
 /// 手机壳：底部"首页 / 我的"两个 tab。
-class MobileShell extends StatefulWidget {
+class MobileShell extends ConsumerStatefulWidget {
   const MobileShell({super.key});
 
   @override
-  State<MobileShell> createState() => _MobileShellState();
+  ConsumerState<MobileShell> createState() => _MobileShellState();
 }
 
-class _MobileShellState extends State<MobileShell> {
+class _MobileShellState extends ConsumerState<MobileShell> {
   int _index = 0;
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(libraryNavigationProvider, (_, _) => setState(() => _index = 0));
     return Scaffold(
       body: IndexedStack(
         index: _index,
@@ -195,6 +196,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(libraryNavigationProvider, (_, _) => setState(() => _index = 0));
     return Scaffold(
       body: Row(
         children: [

@@ -23,5 +23,6 @@ export function integerFieldsJson(
 export const readingProgressJson: express.RequestHandler = integerFieldsJson([
   "chapterId",
   "pageNumber",
+  "imageId",
   "expectedRevision",
 ]);

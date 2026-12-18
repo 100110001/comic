@@ -40,9 +40,10 @@ test("新旧客户端共用封面，兼容值不暴露实际磁盘路径，URL �
   delete process.env.COMIC_LEGACY_ROOT;
   const { comicResponse, recentComicResponse } = require("../dist/utils/catalog-response");
   const row = { id: 1, title: "书", chapter_count: 1, image_count: 1, favorited: 0,
-    chapter_id: 2, page_number: 1, chapter_title: "一", cover_path: "library:home/Book #1/100%.jpg" };
+    chapter_id: 2, page_number: 1, revision: 4, image_id: 5, chapter_title: "一", cover_path: "library:home/Book #1/100%.jpg" };
   for (const convert of [comicResponse, recentComicResponse]) {
     const data = convert(row);
+    if(convert===recentComicResponse){assert.equal(data.imageId,5);assert.equal(data.revision,4);}
     assert.equal(data.coverUrl, "/static/Book%20%231/100%25.jpg");
     assert.equal(data.coverPath, "/comic/Book #1/100%.jpg");
     assert.equal(data.cover_path, data.coverPath);

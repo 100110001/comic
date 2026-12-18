@@ -11,6 +11,7 @@ class LibraryReadingSession {
     required this.pageSize,
     required this.seed,
     required this.recent,
+    this.updated = false,
   }) : _client = client,
        _isCurrent = isCurrent,
        _comics = List.of(comics),
@@ -27,7 +28,7 @@ class LibraryReadingSession {
   final _comicIndices = <int, int>{};
   final int pageSize;
   final int seed;
-  final bool recent;
+  final bool recent, updated;
   int _consumed;
   int _total;
 
@@ -55,8 +56,9 @@ class LibraryReadingSession {
       final result = await _client.getComics(
         pageOffset: _consumed ~/ pageSize + 1,
         pageSize: pageSize,
-        random: !recent,
-        seed: recent ? null : seed,
+        random: !recent && !updated,
+        updated: updated,
+        seed: recent || updated ? null : seed,
         recent: recent,
       );
       if (!isCurrent) return null;

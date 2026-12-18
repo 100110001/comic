@@ -42,6 +42,7 @@ class ProgressClient extends ApiClient {
     required int chapterId,
     required int pageNumber,
     required int expectedRevision,
+    int? imageId,
   }) async {
     pages.add(pageNumber);
     await blocked?.future;
@@ -441,6 +442,182 @@ void main() {
       c.read(readingProgressQueueProvider).requireValue.single.entry.comic.id,
       1,
     );
+  });
+
+  test('离线第20页不能覆盖第80页，重启后仍可主动选择回看', () async {
+    final storage = MemoryProgressStorage();
+    final original = container(storage);
+    await original
+        .read(readingProgressQueueProvider.notifier)
+        .record(
+          const ReadingProgressEntry(
+            comic: Comic(id: 1, title: '漫画', serverUrl: origin),
+            chapterId: 10,
+            chapterTitle: '章节',
+            pageNumber: 19,
+            baseRevision: 1,
+            imageId: 12,
+          ),
+        );
+    original.dispose();
+    final c = container(storage);
+    addTearDown(c.dispose);
+    final writes = <int>[];
+    final client = ApiClient(
+      baseUrl: origin,
+      generation: 0,
+      client: MockClient((request) async {
+        if (request.method == 'GET') {
+          return http.Response(
+            jsonEncode({
+              'code': 0,
+              'data': {
+                'comicId': 1,
+                'revision': 2,
+                'position': {'chapterId': 10, 'pageNumber': 79, 'imageId': 72},
+              },
+            }),
+            200,
+          );
+        }
+        final body = jsonDecode(request.body);
+        expect(body['expectedRevision'], 2);
+        writes.add(body['pageNumber'] as int);
+        return http.Response(
+          jsonEncode({
+            'code': 0,
+            'data': {...body as Map, 'comicId': 1, 'revision': 3},
+          }),
+          200,
+        );
+      }),
+    );
+    final queue = c.read(readingProgressQueueProvider.notifier);
+    await queue.sync(client);
+    expect(writes, isEmpty);
+    final pending = c.read(localReadingProgressProvider(1))!;
+    expect(pending.baseline, 1);
+    await queue.resolve(client, pending, 2, local: true);
+    expect(writes, [19]);
+    expect(c.read(localReadingProgressProvider(1)), isNull);
+  });
+
+  test('无基准不盲写，重复冲突要重新核对，采用远端和响应丢失均无需再次提交', () async {
+    final c = container(MemoryProgressStorage());
+    addTearDown(c.dispose);
+    final queue = c.read(readingProgressQueueProvider.notifier);
+    var rev = 2, remotePage = 79, writes = 0;
+    final client = ApiClient(
+      baseUrl: origin,
+      generation: 0,
+      client: MockClient((req) async {
+        if (req.method == 'PUT') {
+          writes++;
+          remotePage = jsonDecode(req.body)['pageNumber'];
+          rev++;
+          throw http.ClientException('响应丢失');
+        }
+        return http.Response(
+          jsonEncode({
+            'code': 0,
+            'data': {
+              'comicId': 1,
+              'revision': rev,
+              'position': {
+                'chapterId': 10,
+                'pageNumber': remotePage,
+                'imageId': null,
+              },
+            },
+          }),
+          200,
+        );
+      }),
+    );
+    addTearDown(client.close);
+    await queue.record(position(19));
+    await queue.sync(client);
+    final pending = c.read(localReadingProgressProvider(1))!;
+    expect(writes, 0);
+    rev++;
+    await expectLater(
+      queue.resolve(client, pending, 2, local: false),
+      throwsStateError,
+    );
+    expect(c.read(localReadingProgressProvider(1)), pending);
+    await queue.resolve(client, pending, 3, local: false);
+    expect(c.read(localReadingProgressProvider(1)), isNull);
+    expect(writes, 0);
+    // 用户从已核对的版本 3 主动翻页。
+    await queue.record(
+      const ReadingProgressEntry(
+        comic: Comic(id: 1, title: '漫画', serverUrl: origin),
+        chapterId: 10,
+        chapterTitle: '章节',
+        pageNumber: 20,
+        baseRevision: 3,
+      ),
+    );
+    await queue.sync(client);
+    expect(c.read(localReadingProgressProvider(1)), isNotNull);
+    await queue.sync(client);
+    expect(writes, 1);
+    expect(c.read(localReadingProgressProvider(1)), isNull);
+  });
+
+  test('采用远端后重新打开早期下载不允许旧版本直接覆盖较新进度', () async {
+    const origin = 'http://example.com';
+    var writes = 0;
+    final client = ApiClient(
+      baseUrl: origin,
+      generation: 0,
+      client: MockClient((req) async {
+        if (req.method == 'GET') {
+          return http.Response(
+            '{"code":0,"data":{"comicId":1,"revision":2,"position":{"chapterId":10,"pageNumber":79,"imageId":72}}}',
+            200,
+          );
+        }
+        writes++;
+        return http.Response(
+          '{"code":0,"data":{"comicId":1,"revision":3,"chapterId":10,"pageNumber":19,"imageId":12}}',
+          200,
+        );
+      }),
+    );
+    final c = ProviderContainer(
+      overrides: [
+        serverSessionProvider.overrideWith(
+          () => ServerSessionNotifier(initialUrl: origin),
+        ),
+        apiClientProvider.overrideWithValue(client),
+        progressStorageProvider.overrideWithValue(MemoryProgressStorage()),
+      ],
+    );
+    addTearDown(c.dispose);
+    final q = c.read(readingProgressQueueProvider.notifier);
+    const stale = ReadingProgressEntry(
+      comic: Comic(id: 1, title: 'book', serverUrl: origin),
+      chapterId: 10,
+      chapterTitle: 'c',
+      pageNumber: 19,
+      imageId: 12,
+      baseRevision: 1,
+    );
+    await q.record(stale);
+    await q.sync(client);
+    expect(writes, 0);
+    await q.resolve(
+      client,
+      c.read(localReadingProgressProvider(1))!,
+      2,
+      local: false,
+    );
+    expect(c.read(localReadingProgressProvider(1)), isNull);
+    await q.record(stale);
+    await q.sync(client);
+
+    expect(writes, 0);
   });
 
   test('损坏的单条断点不丢弃其他已保存位置', () async {

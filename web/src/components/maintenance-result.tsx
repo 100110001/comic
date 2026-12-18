@@ -11,6 +11,36 @@ import {
 
 export function MaintenanceResult({ job }: { job: Job }) {
   if (!job.result) return null;
+  if (job.operation === "library-health")
+    return (
+      <div className="mt-4 space-y-3">
+        <p>
+          已检查 {job.result.images} 张图片，共 {job.result.total} 项需核对
+          {job.result.truncated ? `，仅展示 ${job.result.items.length} 项样例` : ""}。
+        </p>
+        <p className="muted">{job.result.groups.map((g) => g.kind + " " + g.count).join(" · ")}</p>
+        {job.result.total > 0 && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>类型</TableHead>
+                <TableHead>位置</TableHead>
+                <TableHead>处理建议</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {job.result.items.map((item, i) => (
+                <TableRow key={i}>
+                  <TableCell>{item.kind}</TableCell>
+                  <TableCell className="break-all whitespace-normal">{item.file}</TableCell>
+                  <TableCell>{item.advice}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </div>
+    );
   if (job.operation === "sync")
     return (
       <div className="mt-4 space-y-3">

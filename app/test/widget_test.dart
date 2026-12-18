@@ -23,6 +23,8 @@ class _EmptyClient extends ApiClient {
     bool random = false,
     int? seed,
     bool recent = false,
+    bool updated = false,
+    String? author,
   }) async => (list: <Comic>[], total: 0);
   @override
   Future<List<Comic>> getFavorites() async => [];

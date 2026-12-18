@@ -2,6 +2,7 @@ import { apiFetch } from "@/lib/api-fetch";
 import type { MaintenanceInput, MaintenanceJob as Job, MaintenanceSummary } from "../../types";
 
 export const labels = {
+  "library-health": "书库健康检查",
   "preview-missing": "缺失预览",
   "preview-organize": "整理预览",
   sync: "同步漫画",
