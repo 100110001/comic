@@ -309,18 +309,20 @@ void main() {
                 size: Size(width, 800),
                 textScaler: TextScaler.linear(scale),
               ),
-              child: const Scaffold(
-                body: ComicGrid(
-                  comics: [
-                    Comic(
-                      id: 1,
-                      title: '这是一个仅显示单行而且可能被截断的漫画标题',
-                      author: '很长很长的作者名称',
-                    ),
-                    Comic(id: 2, title: '没有作者的漫画'),
-                    Comic(id: 3, title: '收藏漫画', favorited: true),
-                  ],
-                  loading: false,
+              child: const ProviderScope(
+                child: Scaffold(
+                  body: ComicGrid(
+                    comics: [
+                      Comic(
+                        id: 1,
+                        title: '这是一个仅显示单行而且可能被截断的漫画标题',
+                        author: '很长很长的作者名称',
+                      ),
+                      Comic(id: 2, title: '没有作者的漫画'),
+                      Comic(id: 3, title: '收藏漫画', favorited: true),
+                    ],
+                    loading: false,
+                  ),
                 ),
               ),
             ),

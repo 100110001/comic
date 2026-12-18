@@ -19,6 +19,7 @@ import '../services/library_reading_session.dart';
 import '../platform.dart';
 import '../providers/comics_providers.dart';
 import '../providers/reader_providers.dart';
+import '../providers/personal_library.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/reader_images.dart';
 import '../theme.dart';
@@ -1056,6 +1057,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     );
     try {
       await _progressQueue.record(entry);
+      if (mounted)
+        unawaited(
+          ref
+              .read(personalProvider(entry.comic.serverUrl).notifier)
+              .start(entry.comic.id)
+              .catchError((_) {}),
+        );
     } catch (_) {
       if (mounted && !_saveErrorVisible) {
         _saveErrorVisible = true;

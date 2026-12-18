@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'display_network_image.dart';
 import '../models/comic.dart';
 import '../theme.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/personal_library.dart';
 
 class ComicCard extends StatefulWidget {
   final Comic comic;
@@ -79,6 +81,41 @@ class _ComicCardState extends State<ComicCard> {
                                     _placeholder(context),
                               )
                             : _placeholder(context),
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          child: Consumer(
+                            builder: (context, ref, _) {
+                              final status = ref.watch(
+                                personalProvider(
+                                  comic.serverUrl,
+                                ).select((s) => s.value?.status(comic.id)),
+                              );
+                              if (status == null ||
+                                  status == ReadingState.unread)
+                                return const SizedBox.shrink();
+                              return DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: .7),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 3,
+                                  ),
+                                  child: Text(
+                                    status.label,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
                         if (comic.favorited)
                           Positioned(
                             top: 8,

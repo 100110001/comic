@@ -12,6 +12,7 @@ import '../utils/user_error.dart';
 import '../widgets/status_views.dart';
 import '../widgets/loading_placeholders.dart';
 import 'reader_screen.dart';
+import '../widgets/personal_panel.dart';
 import '../services/library_reading_session.dart';
 import 'search_screen.dart';
 
@@ -216,6 +217,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          if (detail != null) PersonalButton(detail),
           if (pending != null)
             IconButton(
               onPressed: _reviewProgress,
