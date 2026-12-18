@@ -9,7 +9,14 @@ import { acquireLocalMaintenanceLock } from "../utils/local-maintenance-lock";
 
 import { config } from "../config";
 const COMIC_ROOT = config.comicRoot;
-const IMAGE_EXTS = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"]);
+export const IMAGE_EXTS = new Set([
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+  ".gif",
+  ".avif",
+]);
 
 interface ImageFile {
   filename: string;

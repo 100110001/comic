@@ -18,6 +18,13 @@ void main() {
       await s.group(k, '精选', toggle: 1);
       await expectLater(s.group(k, '精选'), throwsFormatException);
     }
+    for (final kind in ['标签', '收藏夹']) {
+      await s.group(kind, '连载');
+      await s.group(kind, '连载', toggle: 1);
+      expect(c.read(p).requireValue.memberships(1, kind), ['精选', '连载']);
+      await s.group(kind, '连载', toggle: 1);
+      await s.group(kind, '连载', delete: true);
+    }
     await s.group('标签', '精选', delete: true);
     await s.group('收藏夹', '精选', rename: '新名');
     c.dispose();

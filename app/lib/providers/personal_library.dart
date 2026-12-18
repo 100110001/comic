@@ -27,6 +27,10 @@ class PersonalLibrary {
   Map<String, List<int>> groups(String kind) => Map<String, dynamic>.from(
     _data[kind] ?? {},
   ).map((k, v) => MapEntry(k, List<int>.from(v)));
+  List<String> memberships(int id, String kind) => [
+    for (final e in groups(kind).entries)
+      if (e.value.contains(id)) e.key,
+  ];
   List<Notes> history(int id) => List<Notes>.from(book(id)['history'] ?? []);
 }
 

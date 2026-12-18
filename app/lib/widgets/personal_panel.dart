@@ -228,6 +228,32 @@ class PersonalPanel extends ConsumerWidget {
                 ),
             ],
             const Text('分类仅保存在本机，取消服务器收藏不影响分类。'),
+            ExpansionTile(
+              title: const Text('改名影响'),
+              subtitle: Text('漫画 ID $id · 保留原 ID 时以下本机记录会随书保留'),
+              children: [
+                ListTile(
+                  title: Text(
+                    '完成记录 ${data.history(id).length} 次 · 书签 ${(data.book(id)['marks'] as List?)?.length ?? 0} 个',
+                  ),
+                  subtitle: Text(
+                    pending == null
+                        ? '没有待同步断点'
+                        : '待同步 · ${pending.chapterTitle} 第 ${pending.pageNumber + 1} 页',
+                  ),
+                ),
+                for (final kind in ['收藏夹', '标签'])
+                  ListTile(
+                    title: Text(kind),
+                    subtitle: Text(
+                      data.memberships(id, kind).isEmpty
+                          ? '无'
+                          : data.memberships(id, kind).join('、'),
+                    ),
+                  ),
+                const Text('请在每台设备分别核对。更改作者名不会转移原作者收藏。'),
+              ],
+            ),
           ],
         ),
       ),
