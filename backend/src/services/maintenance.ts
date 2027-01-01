@@ -1,0 +1,248 @@
+import { fork, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+import {
+  maintenanceMessage,
+  type MaintenanceInput,
+  type WorkerMaintenanceInput,
+} from "../utils/maintenance-input.ts";
+import { ServiceError } from "./service-error.ts";
+import { beginMaintenanceCache, disableProjectCache } from "../db/cache.ts";
+
+import type {
+  MaintenanceJob,
+  MaintenanceSummary,
+} from "../contracts/maintenance.ts";
+import {
+  maintenanceJobSchema,
+  maintenanceResultSchemas,
+  missingPreviewSchema,
+} from "../contracts/maintenance-result.ts";
+type Job = Pick<MaintenanceJob, "id" | "status" | "startedAt"> &
+  Partial<Omit<MaintenanceJob, "operation" | "result">> & {
+    operation: MaintenanceInput["operation"];
+    result?: NonNullable<MaintenanceJob["result"]>;
+  };
+const jobs = new Map<string, Job>();
+let active: ChildProcess | undefined;
+let activeDone: Promise<void> | undefined;
+let terminateActive: (() => void) | undefined;
+let stopping = false;
+
+export function listMaintenanceJobs(): MaintenanceSummary[] {
+  return [...jobs.values()].reverse().map((job) => {
+    const summary: MaintenanceSummary & { result?: MaintenanceJob["result"] } =
+      maintenanceJobSchema.parse(job);
+    delete summary.result;
+    return summary;
+  });
+}
+export function getMaintenanceJob(id: string) {
+  const job = jobs.get(id);
+  if (!job)
+    throw new ServiceError(
+      "not_found",
+      "任务不存在或已随服务重启失效，请重新预览",
+    );
+  return maintenanceJobSchema.parse(job);
+}
+export function startMaintenance(input: MaintenanceInput) {
+  if (stopping || active)
+    throw new ServiceError(
+      "conflict",
+      "已有维护任务运行、正在收尾或服务正在停止，请稍后再试",
+    );
+  let workerInput: WorkerMaintenanceInput;
+  if (input.operation === "sync") {
+    const preview = jobs.get(input.previewId);
+    if (
+      !preview ||
+      preview.operation !== "preview-missing" ||
+      preview.status !== "succeeded"
+    )
+      throw new ServiceError(
+        "conflict",
+        "请先完成本服务实例的缺失预览，再确认同步",
+      );
+    const parsedPreview = missingPreviewSchema.safeParse(preview.result);
+    const guard = parsedPreview.success
+      ? parsedPreview.data.missingGuard
+      : undefined;
+    const confirmation = parsedPreview.success
+      ? parsedPreview.data.confirmation
+      : undefined;
+    if (
+      guard?.blocked !== false ||
+      typeof confirmation !== "string" ||
+      !/^[a-f0-9]{64}$/.test(confirmation)
+    )
+      throw new ServiceError(
+        "conflict",
+        "缺失预览超过数量保护或结果无效，不能执行同步",
+      );
+    workerInput = { operation: "sync", confirmation };
+  } else workerInput = { operation: input.operation };
+  const writes =
+    input.operation === "sync" || input.operation === "fix-chapter-order";
+  const job: Job = {
+    id: randomUUID(),
+    operation: input.operation,
+    status: "running",
+    startedAt: new Date().toISOString(),
+    stage: "starting",
+  };
+  const source = import.meta.filename.endsWith(".ts");
+  const worker = path.join(
+    import.meta.dirname,
+    `../scripts/maintenance-worker.${source ? "ts" : "js"}`,
+  );
+  const child = fork(worker, [], {
+    cwd: path.resolve(import.meta.dirname, "../.."),
+    execArgv: ["--max-old-space-size=512"],
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+    windowsHide: true,
+    env: {
+      ...process.env,
+      // node --watch 的模块上报也走 IPC，不能混入维护任务的消息通道。
+      WATCH_REPORT_DEPENDENCIES: undefined,
+      COMIC_LOG_DIR: path.join(
+        process.env.COMIC_LOG_DIR ||
+          path.resolve(import.meta.dirname, "../../logs"),
+        "maintenance-worker",
+      ),
+    },
+  });
+  active = child;
+  // worker必须收到IPC才执行；先暂停主进程缓存，再发送写操作。
+  const finishCache = writes ? beginMaintenanceCache() : undefined;
+  if (writes) job.mainCache = "paused";
+  let resolveDone!: () => void;
+  const done = new Promise<void>((resolve) => {
+    resolveDone = resolve;
+  });
+  activeDone = done;
+  jobs.set(job.id, job);
+  while (jobs.size > 20) jobs.delete(jobs.keys().next().value!);
+  let result: Job["result"];
+  let failed = false;
+  let interrupted = false;
+  let closed = false;
+  let resultOk = false;
+  const interrupt = () => {
+    if (closed) return;
+    failed = true;
+    interrupted = true;
+    job.status = "interrupted";
+    job.terminationPending = true;
+    job.message =
+      "已请求终止维护，尚未确认进程退出；暂不能启动新任务，已提交更新不会自动回滚";
+    try {
+      child.kill("SIGKILL");
+    } catch {
+      /* 等待close确认，不提前释放槽位。 */
+    }
+  };
+  terminateActive = interrupt;
+  const deadline = setTimeout(interrupt, 30 * 60_000);
+  deadline.unref();
+  child.on("message", (message: unknown) => {
+    if (result || failed) return;
+    const parsed = maintenanceMessage.safeParse(message);
+    if (
+      !parsed.success ||
+      Buffer.byteLength(JSON.stringify(message)) > 256 * 1024 + 1024
+    )
+      return interrupt();
+    if (parsed.data.type === "progress") job.stage = parsed.data.stage;
+    else if (parsed.data.type === "result") {
+      const checkedResult = maintenanceResultSchemas[job.operation].safeParse(
+        parsed.data.data,
+      );
+      if (!checkedResult.success) return interrupt();
+      result = checkedResult.data;
+      resultOk = parsed.data.ok;
+    } else {
+      failed = true;
+      job.message = parsed.data.message;
+    }
+  });
+  child.on("error", () => {
+    failed = true;
+    job.message = "维护进程启动或通信失败";
+  });
+  child.once("close", (code) => {
+    closed = true;
+    clearTimeout(deadline);
+    delete job.terminationPending;
+    const workerStage = job.stage;
+    if (writes) {
+      job.status = "finalizing";
+      job.stage = "main-cache";
+    }
+    // 失败或被杀也可能已有提交；close后的缓存收尾仍占用同一槽位。
+    void (async () => {
+      try {
+        if (finishCache) job.mainCache = await finishCache();
+      } catch {
+        disableProjectCache();
+        job.mainCache = "disabled";
+      } finally {
+        job.stage = workerStage;
+        if (result) job.result = result;
+        if (interrupted) {
+          job.status = "interrupted";
+          job.message =
+            "维护已中断，进程已退出；可能已有部分更新，请核对后再执行";
+        } else if (!failed && code === 0 && result && resultOk)
+          job.status = "succeeded";
+        else {
+          job.status = result || failed ? "failed" : "interrupted";
+          job.message ??=
+            result && "message" in result && typeof result.message === "string"
+              ? result.message
+              : "维护未成功完成，可能已有部分更新，请核对结果";
+        }
+        job.completedAt = new Date().toISOString();
+        if (active === child) {
+          active = undefined;
+          activeDone = undefined;
+          terminateActive = undefined;
+        }
+        resolveDone();
+      }
+    })();
+  });
+  try {
+    child.send(workerInput, (error) => {
+      if (error) interrupt();
+    });
+  } catch {
+    interrupt();
+  }
+  return maintenanceJobSchema.parse(job);
+}
+
+export function forceStopMaintenance() {
+  stopping = true;
+  terminateActive?.();
+}
+export async function stopMaintenance() {
+  stopping = true;
+  const done = activeDone;
+  if (!done) return;
+  forceStopMaintenance();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      done,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("维护进程或缓存收尾未确认完成")),
+          5000,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

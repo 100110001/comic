@@ -1,0 +1,6 @@
+app/windows/flutter/generated_plugin_registrant.cc text eol=lf
+app/windows/flutter/generated_plugin_registrant.h text eol=lf
+app/windows/flutter/generated_plugins.cmake text eol=lf
+backend/**/*.ts text eol=lf
+backend/drizzle/**/*.sql text eol=lf
+web/** text=auto eol=lf

@@ -1,0 +1,211 @@
+name: Release
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: true
+      ANDROID_KEYSTORE_PASSWORD:
+        required: true
+      ANDROID_KEY_ALIAS:
+        required: true
+      ANDROID_KEY_PASSWORD:
+        required: true
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "重试的现有标签，例如 v1.2.2（流程分支请选择 main）"
+        required: true
+        type: string
+
+jobs:
+  build-and-upload:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    concurrency:
+      group: comic-release
+      queue: max
+    defaults:
+      run:
+        working-directory: release-source/app
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Checkout current release tools
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.sha || 'main' }}
+          path: release-tools
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve target and previous published release
+        id: release
+        shell: pwsh
+        working-directory: release-tools
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pages = gh api --paginate --slurp "repos/$env:GITHUB_REPOSITORY/releases?per_page=100"
+          if ($LASTEXITCODE -ne 0) { throw '无法读取正式发布列表' }
+          $target = @{}
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -eq 'refs/heads/main') {
+            $prs = gh api --paginate --slurp "repos/$env:GITHUB_REPOSITORY/commits/$env:GITHUB_SHA/pulls"
+            if ($LASTEXITCODE -ne 0) { throw '无法确认发版 PR' }
+            $target = @{ MergeCommit = $env:GITHUB_SHA; PullRequestsJson = ($prs -join "`n") }
+          }
+          $release = & ./scripts/resolve-release.ps1 -Tag $env:RELEASE_TAG -ReleasesJson ($pages -join "`n") @target
+          if ($release.CreateTag) {
+            # 创建引用，不提供移动或强制覆盖已有标签的路径。
+            gh api --method POST "repos/$env:GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$($release.Tag)" -f "sha=$($release.Commit)" --silent
+            if ($LASTEXITCODE -ne 0) { throw '创建远端标签失败，请核对标签及权限后重试' }
+          }
+          "tag=$($release.Tag)" >> $env:GITHUB_OUTPUT
+          "commit=$($release.Commit)" >> $env:GITHUB_OUTPUT
+          "previous=$($release.PreviousCommit)" >> $env:GITHUB_OUTPUT
+          Write-Host "目标 $($release.Tag) ($($release.Commit))，上一正式版本 $($release.PreviousTag)"
+
+      - name: Checkout original tagged source
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.release.outputs.commit }}
+          path: release-source
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate release policy
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          PREVIOUS_COMMIT: ${{ steps.release.outputs.previous }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ../../release-tools/scripts/test-release.ps1
+          & ../../release-tools/scripts/validate-release.ps1 -Root .. -Version $env:RELEASE_TAG.Substring(1) -PreviousRef $env:PREVIOUS_COMMIT
+
+      - uses: pnpm/action-setup@v5
+        with:
+          version: 10.24.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.24.0
+
+      - name: Verify and build backend
+        working-directory: release-source/backend
+        shell: pwsh
+        run: pnpm install --frozen-lockfile && npm run lint && npm run test
+
+      - name: Verify and build web
+        working-directory: release-source/web
+        shell: pwsh
+        run: pnpm install --frozen-lockfile && pnpm run lint && node --test tests/version.test.mjs && pnpm run build
+
+      - name: Package services
+        shell: pwsh
+        run: ../../release-tools/scripts/package-services.ps1 -Root .. -OutputDirectory ..
+
+      - name: Restore Android signing key
+        shell: pwsh
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($name in @('ANDROID_KEYSTORE_BASE64', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD')) {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
+              throw "缺少签名 Secret：$name；参见 docs/android-signing.md"
+            }
+          }
+          $keyPath = Join-Path $env:RUNNER_TEMP 'comic-release.jks'
+          [IO.File]::WriteAllBytes($keyPath, [Convert]::FromBase64String($env:ANDROID_KEYSTORE_BASE64))
+          "ANDROID_KEYSTORE_PATH=$keyPath" >> $env:GITHUB_ENV
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.4
+          cache: true
+          # Kotlin 增量编译需要在插件源码和 Android 工程之间计算相对路径。
+          pub-cache-path: ${{ github.workspace }}/.pub-cache
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      - name: Verify Flutter
+        shell: pwsh
+        run: dart format --output=none --set-exit-if-changed lib/ test/ && flutter analyze && flutter test
+
+      - name: Build Windows
+        run: flutter build windows --release
+
+      - name: Build Android APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: flutter build apk --release
+
+      - name: Remove Android signing key
+        if: always()
+        shell: pwsh
+        run: |
+          $keyPath = Join-Path $env:RUNNER_TEMP 'comic-release.jks'
+          if (Test-Path -LiteralPath $keyPath) { Remove-Item -LiteralPath $keyPath -Force }
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        run: ISCC installer.iss
+
+      - name: Stage and publish complete release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:RELEASE_TAG
+          $version = $tag.Substring(1)
+          $pages = gh api --paginate --slurp "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw '无法检查现有发布' }
+          $existing = @($pages | ForEach-Object { $_ })
+          foreach ($published in $existing) {
+            if (!$published.draft -and !$published.prerelease -and $published.tag_name -match '^v(\d+\.\d+\.\d+)$' -and [version]$Matches[1] -gt [version]$version) {
+              throw '已有更高正式版本，禁止将旧版本设为 latest'
+            }
+          }
+          $release = @($existing | Where-Object { $_.tag_name -eq $tag })
+          if ($release.Count -gt 0 -and !$release[0].draft) { throw '正式 Release 禁止覆盖' }
+          if ($release.Count -eq 0) {
+            $notes = (Get-Content ../releases/update.json -Raw -Encoding UTF8 | ConvertFrom-Json).releaseNotes
+            gh release create $tag --draft --verify-tag --title $tag --notes $notes
+            if ($LASTEXITCODE -ne 0) { throw '创建草稿 Release 失败' }
+          }
+          gh release upload $tag installer/comic-setup.exe build/app/outputs/flutter-apk/app-release.apk ../comic-web.zip ../comic-backend.zip ../releases/update.json --clobber
+          if ($LASTEXITCODE -ne 0) { throw '上传草稿资产失败' }
+          $verified = Join-Path $env:RUNNER_TEMP 'comic-release-verification'
+          New-Item -ItemType Directory -Force -Path $verified | Out-Null
+          gh release download $tag --dir $verified --pattern comic-setup.exe --pattern app-release.apk --pattern comic-web.zip --pattern comic-backend.zip --pattern update.json --clobber
+          if ($LASTEXITCODE -ne 0) { throw '下载核验发布资产失败' }
+          & ../../release-tools/scripts/validate-release.ps1 -Root .. -Version $version -AssetDirectory $verified
+          # 对比远端实际资产与本次构建，避免复用其他构建遗留资产。
+          foreach ($pair in @(@('installer/comic-setup.exe', 'comic-setup.exe'), @('build/app/outputs/flutter-apk/app-release.apk', 'app-release.apk'), @('../comic-web.zip','comic-web.zip'), @('../comic-backend.zip','comic-backend.zip'))) {
+            if ((Get-FileHash $pair[0]).Hash -ne (Get-FileHash (Join-Path $verified $pair[1])).Hash) {
+              throw "远端资产与构建不一致：$($pair[1])"
+            }
+          }
+          gh release edit $tag --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw '发布 Release 失败，清单未公布' }

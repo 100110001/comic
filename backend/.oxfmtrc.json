@@ -1,0 +1,6 @@
+{
+  "ignorePatterns": ["dist/**", "node_modules/**", "pnpm-lock.yaml", "drizzle/**"],
+  "semi": true,
+  "singleQuote": false,
+  "printWidth": 80
+}

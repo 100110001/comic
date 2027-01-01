@@ -1,0 +1,39 @@
+{
+  "name": "comic-web",
+  "version": "3.0.4",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "lint": "oxfmt --check . && oxlint --deny-warnings && tsc --noEmit",
+    "fix": "oxlint --fix && oxfmt --write .",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "@fontsource-variable/noto-sans-sc": "6.0.2",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "lucide-react": "1.98.0",
+    "radix-ui": "1.10.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.8",
+    "tailwind-merge": "3.7.3",
+    "tw-animate-css": "1.5.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "oxfmt": "0.85.0",
+    "oxlint": "1.100.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  },
+  "packageManager": "pnpm@10.24.0",
+  "minimumSupportedVersion": "2.0.0"
+}

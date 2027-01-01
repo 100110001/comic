@@ -1,0 +1,183 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Determine changed projects
+        id: scope
+        shell: pwsh
+        working-directory: .
+        env:
+          CI_EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: ./.github/scripts/ci-scope.ps1 -BaseSha $env:BASE_SHA -PullRequest:($env:CI_EVENT -eq 'pull_request')
+
+      - name: Review version impact
+        id: version
+        shell: pwsh
+        working-directory: .
+        env:
+          VERSION_BASE: ${{ steps.scope.outputs.base }}
+        run: |
+          if ($env:VERSION_BASE -eq ('0' * 40)) {
+            Write-Host '::warning::首次推送没有历史基准，请人工评估版本。'
+          } elseif ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            $event = Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json
+            ./scripts/check-version.ps1 -BaseRef $env:VERSION_BASE -Committed -ReportToCI -PullRequestBody $event.pull_request.body
+          } else {
+            ./scripts/check-version.ps1 -BaseRef $env:VERSION_BASE -Committed -ReportToCI
+          }
+
+      - name: Setup Flutter
+        if: steps.scope.outputs.app == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.4
+          cache: true
+          pub-cache: false
+
+      - name: Flutter pub get
+        if: steps.scope.outputs.app == 'true'
+        run: flutter pub get
+
+      - name: Dart format check
+        if: steps.scope.outputs.app == 'true'
+        run: dart format --output=none --set-exit-if-changed lib/ test/
+
+      - name: Flutter analyze
+        if: steps.scope.outputs.app == 'true'
+        run: flutter analyze --no-pub
+
+      - name: Flutter test
+        if: steps.scope.outputs.app == 'true'
+        run: flutter test --no-pub
+
+  backend-check:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Determine changed projects
+        id: scope
+        shell: pwsh
+        working-directory: .
+        env:
+          CI_EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: ./.github/scripts/ci-scope.ps1 -BaseSha $env:BASE_SHA -PullRequest:($env:CI_EVENT -eq 'pull_request')
+
+      - name: Setup pnpm
+        if: steps.scope.outputs.backend == 'true'
+        uses: pnpm/action-setup@v5
+        with:
+          version: 10.24.0
+
+      - name: Setup Node.js
+        if: steps.scope.outputs.backend == 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24.24.0
+          cache: pnpm
+          cache-dependency-path: backend/pnpm-lock.yaml
+
+      - name: Install backend dependencies
+        if: steps.scope.outputs.backend == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Backend lint
+        if: steps.scope.outputs.backend == 'true'
+        run: pnpm run lint
+
+      - name: Backend test
+        if: steps.scope.outputs.backend == 'true'
+        run: pnpm run test
+
+  web-check:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Validate unified version
+        working-directory: .
+        shell: pwsh
+        run: ./scripts/validate-release.ps1 -Workspace -Version (Get-Content version.json -Raw | ConvertFrom-Json).version
+
+      - name: Test release in an isolated repository
+        working-directory: .
+        shell: pwsh
+        run: ./scripts/test-release.ps1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v5
+        with:
+          version: 10.24.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24.24.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Web lint and types
+        run: pnpm run lint
+
+      - name: Web version and request display tests
+        run: node --test tests/version.test.mjs tests/monitor.test.mjs
+
+      - name: Web build
+        run: pnpm run build
+
+      - name: Verify admin build assets
+        shell: pwsh
+        run: |
+          $html = Get-Content -LiteralPath dist/index.html -Raw
+          $assets = [regex]::Matches($html, '(?:src|href)="(/assets/[^"?]+)"')
+          if ($assets.Count -lt 2) { throw '管理端构建缺少脚本或样式入口' }
+          foreach ($asset in $assets) {
+            $file = Join-Path dist $asset.Groups[1].Value.TrimStart('/')
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw '管理端入口引用不存在的构建资源' }
+          }
+          if (Get-ChildItem -LiteralPath dist -Recurse -Filter *.map) { throw '管理端构建不应发布源码映射' }
+
+  publish:
+    needs: [check, backend-check, web-check]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.outputs.tag != ''
+    permissions:
+      contents: write
+      pull-requests: read
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.check.outputs.tag }}
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}

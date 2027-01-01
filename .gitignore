@@ -1,0 +1,45 @@
+# Flutter 与 Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+
+# 构建产物
+build/
+/app/installer/
+*.class
+
+# 平台工程沿用 Flutter 自带的 .gitignore，这里只补充项目规则
+app/android/.kotlin/
+app/android/gradle/wrapper/*
+!app/android/gradle/wrapper/gradle-wrapper.properties
+**/android/**/GeneratedPluginRegistrant.kt
+app/lib/generated_plugin_registrant.dart
+
+# 本机工具配置与依赖缓存
+/comic.sql
+/comic.db
+/comic.db-wal
+/comic.db-shm
+/comic.db-journal
+/comic.db.tmp
+/comic.db.tmp-*
+/.claude/
+/.compound-engineering/config.local.yaml
+.pnpm-store/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 发布密钥与本机签名备份
+*.jks
+*.keystore
+.android-signing/
