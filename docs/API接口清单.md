@@ -4,6 +4,7 @@
 
 | 方法与路径 | 路径参数 | 查询参数 | 请求体 | 成功 data | 成功顶层附加字段 |
 | --- | --- | --- | --- | --- | --- |
+| `GET /api/admin/maintenance/backups/:id` | MaintenanceIdParams | { stamp: string } | never | Blob | never |
 | `POST /api/admin/maintenance/workspace` | never | never | WorkCommand | WorkspaceData | never |
 | `POST /api/admin/maintenance/uploads/:id/:index` | { id: string; index: string } | never | Blob | TransferJob | never |
 | `GET /` | never | never | never | { name: string; version: string } | never |
@@ -30,4 +31,4 @@
 | `GET /api/admin/maintenance/jobs/:id/report` | MaintenanceIdParams | ReportQuery | never | ReportPage | never |
 | `GET /api/admin/maintenance/jobs/:id` | MaintenanceIdParams | never | never | MaintenanceJob | never |
 
-维护三个接口还需要 `MaintenanceHeaders`。创建任务成功为202，其余JSON成功为200。
+维护任务、报告和快照下载还需要 `MaintenanceHeaders`。快照下载成功直接返回二进制文件。创建任务成功为202，其余JSON成功为200。

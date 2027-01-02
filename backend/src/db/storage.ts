@@ -76,6 +76,7 @@ export function openStorage(
   file: string,
   readOnly: boolean,
   initialize = false,
+  immutableSnapshot = false,
 ): Storage {
   file = path.resolve(file);
   assertPrivateFile(file);
@@ -83,6 +84,7 @@ export function openStorage(
   // 用 SQLite 的打开模式保证运行期永不隐式建库，路径中的 ?、# 等由 URL 编码。
   const url = pathToFileURL(file);
   url.searchParams.set("mode", readOnly ? "ro" : initialize ? "rwc" : "rw");
+  if (immutableSnapshot && readOnly) url.searchParams.set("immutable", "1");
   const sqlite = new DatabaseSync(url.href, {
     readOnly,
     enableForeignKeyConstraints: true,

@@ -1,3 +1,5 @@
+import { apiDownload } from "../utils/contract-response.ts";
+import { downloadSnapshot } from "../services/database/snapshots.ts";
 import { reportQuery } from "../contracts/report.ts";
 import { readReport } from "../services/maintenance/report.ts";
 import { apiOk } from "../utils/contract-response.ts";
@@ -82,7 +84,7 @@ export function listMaintenanceController(c: HttpContext) {
     (job) =>
       (!scope || scope.jobs.has(job.id)) &&
       (c.req.query("tools") === "1" ||
-        !["review", "apply-review"].includes(job.operation)),
+        !["review", "apply-review", "database"].includes(job.operation)),
   );
   return apiOk(
     "GET /api/admin/maintenance/jobs",
@@ -127,4 +129,26 @@ export function reportController(c: HttpContext) {
     /* 对外隐藏临时路径 */
   }
   return fail(c, "报告已过期或不可用，请重新检查", 1, 404);
+}
+
+export function downloadController(c: HttpContext): Response {
+  if (c.get("importScope")) return fail(c, "导入授权不能下载快照", 1, 403);
+  const id = c.req.param("id"),
+    stamp = c.req.query("stamp");
+  if (
+    !id ||
+    !maintenanceIdSchema.safeParse(id).success ||
+    !stamp ||
+    !/^[a-f0-9]{64}$/.test(stamp) ||
+    Object.keys(c.req.query()).length !== 1
+  )
+    return fail(c, "快照标识无效");
+  try {
+    return apiDownload(
+      "GET /api/admin/maintenance/backups/:id",
+      downloadSnapshot(id, stamp),
+    );
+  } catch {
+    return fail(c, "快照不可用，请刷新列表", 1, 404);
+  }
 }

@@ -215,7 +215,21 @@ export interface JsonEndpoint<Data, Params = never, Query = never, Body = never,
   response: (ApiResponse<Data> & ([Extra] extends [never] ? object : Extra)) | ApiResponse<null>;
 }
 
+export interface DownloadEndpoint<Data, Params, Query> {
+  params: Params;
+  query: Query;
+  body: never;
+  data: Data;
+  extra: never;
+  response: Data | ApiResponse<null>;
+}
+
 export interface ApiEndpoints {
+  "GET /api/admin/maintenance/backups/:id": DownloadEndpoint<
+    Blob,
+    MaintenanceIdParams,
+    { stamp: string }
+  > & { headers: MaintenanceHeaders };
   "POST /api/admin/maintenance/workspace": JsonEndpoint<
     WorkspaceData,
     never,
@@ -299,6 +313,29 @@ export interface ApiEndpoints {
   };
 }
 
+export type DatabaseInput = {
+  operation: "database";
+  command:
+    | { action: "list"; page: number }
+    | { action: "check" }
+    | { action: "backup"; confirmed: true }
+    | { action: "verify"; target: { id: string; stamp: string } }
+    | { action: "delete"; targets: { id: string; stamp: string }[]; confirmed: true };
+};
+
+export type DatabaseResult = {
+  sqlite: string;
+  bytes: number;
+  readOnly: boolean;
+  schema: number;
+  total: number;
+  page: number;
+  files: { id: string; stamp: string; bytes: number; createdAt: string }[];
+  message: string;
+  ok: boolean;
+  action: "backup" | "check" | "delete" | "list" | "verify";
+};
+
 export type Review = {
   scope: { kind: "rename"; id: number } | { kind: "order"; ids: number[] };
   stamp: string | null;
@@ -381,6 +418,15 @@ export interface ApiResponse<T> {
 export type MaintenanceInput =
   | { operation: "import-selected"; previewId: string; selected: string[]; confirmed: true }
   | {
+      operation: "database";
+      command:
+        | { action: "list"; page: number }
+        | { action: "check" }
+        | { action: "backup"; confirmed: true }
+        | { action: "verify"; target: { id: string; stamp: string } }
+        | { action: "delete"; targets: { id: string; stamp: string }[]; confirmed: true };
+    }
+  | {
       operation: "review";
       scope: { kind: "rename"; id: number } | { kind: "order"; ids: number[] };
     }
@@ -403,6 +449,7 @@ export type MaintenanceJob = {
 }[keyof MaintenanceResults];
 
 export interface MaintenanceResults {
+  database: DatabaseResult;
   review: Review;
   "apply-review": Review;
   "preview-import": ImportPreview;

@@ -120,7 +120,7 @@ async function main() {
           ? member.type.types[0]!
           : member.type;
         if (!ts.isTypeReferenceNode(type))
-          throw new Error("接口清单必须使用JsonEndpoint");
+          throw new Error("接口清单必须使用具名契约");
         const args = type.typeArguments;
         rows.push(
           `| \`${member.name.text}\` | ${display(args?.[1])} | ${display(args?.[2])} | ${display(args?.[3])} | ${display(args?.[0])} | ${display(args?.[4])} |`,
@@ -131,7 +131,7 @@ async function main() {
       "# API 接口清单\n\n此文件由 backend 的 `npm run types:web` 生成，请勿手改。参数约束、错误、兼容规则见[API字段与响应标准](API字段与响应标准.md)。类型定义见[web/types.ts](../web/types.ts)。`never`表示没有业务参数或附加字段，不代表历史接口会拒绝所有额外输入。\n\n" +
       "| 方法与路径 | 路径参数 | 查询参数 | 请求体 | 成功 data | 成功顶层附加字段 |\n| --- | --- | --- | --- | --- | --- |\n" +
       rows.join("\n") +
-      "\n\n维护三个接口还需要 `MaintenanceHeaders`。创建任务成功为202，其余JSON成功为200。\n";
+      "\n\n维护任务、报告和快照下载还需要 `MaintenanceHeaders`。快照下载成功直接返回二进制文件。创建任务成功为202，其余JSON成功为200。\n";
     const inventoryPath = path.resolve(root, "../docs/API接口清单.md");
     // 比较语法树：忽略格式、联合类型前导竖线及末尾分号差异。
     const tokens = (value: string) => {

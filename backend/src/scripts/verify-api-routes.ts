@@ -102,7 +102,10 @@ export function verifyApiRoutes(
           if (
             ts.isCallExpression(node) &&
             ts.isIdentifier(node.expression) &&
-            node.expression.text === "apiOk"
+            node.expression.text ===
+              (key === "GET /api/admin/maintenance/backups/:id"
+                ? "apiDownload"
+                : "apiOk")
           ) {
             const value = node.arguments[0];
             if (value && ts.isStringLiteral(value)) {

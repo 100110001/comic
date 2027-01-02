@@ -1,3 +1,4 @@
+import { databaseTask } from "../services/database/snapshots.ts";
 import { review } from "../services/maintenance/review.ts";
 import { writeReport } from "../services/maintenance/report.ts";
 import {
@@ -27,6 +28,7 @@ if (!process.send) process.exitCode = 1;
 async function run(input: unknown) {
   let writeOperation = false;
   let importing = false;
+  let database = false;
   try {
     const parsed = workerMaintenanceInput.parse(input);
     const { operation } = parsed;
@@ -47,7 +49,13 @@ async function run(input: unknown) {
       (typeof maintenanceResultSchemas)[keyof typeof maintenanceResultSchemas]
     >;
     let ok = true;
-    if (parsed.operation === "review") {
+    if (parsed.operation === "database") {
+      database = true;
+      report(parsed.command.action === "backup" ? "save" : "verify");
+      const r = await databaseTask(parsed.command);
+      data = r;
+      ok = r.ok;
+    } else if (parsed.operation === "review") {
       report("verify");
       data = await writeReport(process.env.COMIC_JOB_REPORT, (add) =>
         review(parsed.scope, undefined, add),
@@ -132,13 +140,15 @@ async function run(input: unknown) {
     process.send?.(
       {
         type: "failed",
-        message: importing
-          ? writeOperation
-            ? "导入未完成，请核对目录和任务状态，重新扫描后再确认"
-            : "目录读取或扫描失败，请检查来源配置、书库位置、权限和维护锁"
-          : writeOperation
-            ? "维护任务失败，可能已有部分更新，请检查任务阶段、数据库及日志"
-            : "预览失败，请检查维护锁、数据库连接及漫画库目录",
+        message: database
+          ? "数据库操作未完成，请核对空间、权限和完整性，刷新备份列表确认结果"
+          : importing
+            ? writeOperation
+              ? "导入未完成，请核对目录和任务状态，重新扫描后再确认"
+              : "目录读取或扫描失败，请检查来源配置、书库位置、权限和维护锁"
+            : writeOperation
+              ? "维护任务失败，可能已有部分更新，请检查任务阶段、数据库及日志"
+              : "预览失败，请检查维护锁、数据库连接及漫画库目录",
       },
       () => process.exit(1),
     );

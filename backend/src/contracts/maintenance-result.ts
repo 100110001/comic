@@ -1,3 +1,4 @@
+import { databaseSchema } from "./database.ts";
 import { reviewSchema } from "./review.ts";
 import {
   importPreviewSchema,
@@ -138,6 +139,7 @@ export const healthSchema = z
   .strict();
 export type HealthResult = z.infer<typeof healthSchema>;
 export const maintenanceResultSchemas = {
+  database: databaseSchema,
   review: reviewSchema,
   "apply-review": reviewSchema,
   "preview-import": importPreviewSchema,
@@ -193,6 +195,11 @@ const common = {
     .default(null),
 };
 export const maintenanceJobSchema = z.discriminatedUnion("operation", [
+  z.object({
+    ...common,
+    operation: z.literal("database"),
+    result: databaseSchema.nullable().default(null),
+  }),
   z.object({
     ...common,
     operation: z.literal("review"),

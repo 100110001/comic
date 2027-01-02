@@ -86,7 +86,8 @@ export function startMaintenance(
       "已有维护任务运行、正在收尾或服务正在停止，请稍后再试",
     );
   let workerInput: WorkerMaintenanceInput;
-  if (input.operation === "review") workerInput = input;
+  if (input.operation === "review" || input.operation === "database")
+    workerInput = input;
   else if (input.operation === "apply-review") {
     const source = jobs.get(input.previewId);
     const preview = source && maintenanceJobSchema.parse(source);

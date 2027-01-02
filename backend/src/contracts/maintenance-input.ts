@@ -1,3 +1,4 @@
+import { databaseInput } from "./database.ts";
 import { reviewInput, applyReview, applyWorker } from "./review.ts";
 import {
   previewImportInput,
@@ -19,6 +20,7 @@ const preview = z
   })
   .strict();
 export const maintenanceInput = z.discriminatedUnion("operation", [
+  databaseInput,
   previewImportInput,
   selectImportInput,
   reviewInput,
@@ -40,6 +42,7 @@ export const maintenanceInput = z.discriminatedUnion("operation", [
 ]);
 export type MaintenanceInput = z.infer<typeof maintenanceInput>;
 export const workerMaintenanceInput = z.discriminatedUnion("operation", [
+  databaseInput,
   previewImportInput,
   workerImportInput,
   reviewInput,
@@ -93,6 +96,7 @@ export const maintenanceMessage = z.discriminatedUnion("type", [
     .object({
       type: z.literal("failed"),
       message: z.enum([
+        "数据库操作未完成，请核对空间、权限和完整性，刷新备份列表确认结果",
         "预览失败，请检查维护锁、数据库连接及漫画库目录",
         "导入未完成，请核对目录和任务状态，重新扫描后再确认",
         "目录读取或扫描失败，请检查来源配置、书库位置、权限和维护锁",
