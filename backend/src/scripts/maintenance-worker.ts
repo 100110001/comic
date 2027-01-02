@@ -57,9 +57,14 @@ async function run(input: unknown) {
       data = await writeReport(process.env.COMIC_JOB_REPORT, libraryHealth);
     } else if (operation === "preview-missing") {
       report("scan");
-      const result = await previewMissing();
+      const result = await writeReport(
+        process.env.COMIC_JOB_REPORT,
+        previewMissing,
+      );
       data = {
         scannedComics: result.scannedComics,
+        fingerprint: result.fingerprint,
+        unchanged: result.unchanged,
         candidates: result.candidates.slice(0, 200).map((row) => ({
           ...row,
           title: row.title.slice(0, 300),
@@ -79,7 +84,7 @@ async function run(input: unknown) {
     } else if (parsed.operation === "sync") {
       let lastReport = -Infinity;
       const result = await runSync(
-        { confirmation: parsed.confirmation },
+        { confirmation: parsed.confirmation, fingerprint: parsed.fingerprint },
         report,
         (event) => {
           if (event.type !== "import") return;

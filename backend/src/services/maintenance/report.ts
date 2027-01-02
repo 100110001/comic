@@ -111,3 +111,7 @@ export function readReport(
     db.close();
   }
 }
+
+export function reportAvailable(id: string) {
+  return files.has(id);
+}

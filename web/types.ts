@@ -477,6 +477,8 @@ export type SyncResult = {
 export type MissingPreviewResult = {
   scannedComics: number;
   candidates: { id: number; title: string; author: string | null }[];
+  fingerprint: string | null;
+  unchanged: number | null;
   candidateCount: number;
   truncated: boolean;
   alreadyDeletedMissing: number;

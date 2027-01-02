@@ -36,7 +36,7 @@ const failureHints: Record<Stage, string> = {
 };
 
 export async function runSync(
-  input: { confirmation?: string } | { invalid: true },
+  input: { confirmation?: string; fingerprint?: string } | { invalid: true },
   onStage?: (stage: Stage) => void,
   observer?: Observer,
 ): Promise<SyncResult> {
@@ -97,13 +97,13 @@ export async function runSync(
       },
       confirmation,
       observer,
+      input.fingerprint,
     );
     result.status = "success";
   } catch (error) {
     logFailure("maintenance.sync", error);
     if (error instanceof MissingConfirmationError)
-      failureMessage =
-        "缺失候选或库信息已变化，未执行缺失标记；请重新预览并核对校验码";
+      failureMessage = "扫描、索引、阅读记录或缺失候选已变化，请重新预览并核对";
     if (error instanceof ImageIdExhaustedError) failureMessage = error.message;
     if (error instanceof MissingGuardError) {
       result.missingGuard = error.guard;

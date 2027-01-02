@@ -1,3 +1,5 @@
+import { syncDiff } from "./sync-diff.ts";
+import { MissingConfirmationError } from "../../utils/missing-confirmation.ts";
 import { prepareRows } from "../../db/sqlite.ts";
 import type { DatabaseSync } from "node:sqlite";
 import "../../load-env.ts";
@@ -64,8 +66,17 @@ export async function syncComics(
   onProgress?: (step: ImportStep) => void,
   confirmation?: string,
   observer?: Observer,
+  fingerprint?: string,
 ) {
-  await runImport(scan, root, afterImport, onProgress, confirmation, observer);
+  await runImport(
+    scan,
+    root,
+    afterImport,
+    onProgress,
+    confirmation,
+    observer,
+    fingerprint,
+  );
 }
 
 function checkScan(comics: Comic[], root?: string) {
@@ -83,6 +94,7 @@ async function runImport(
   onProgress?: (step: ImportStep) => void,
   confirmation?: string,
   observer?: Observer,
+  fingerprint?: string,
 ) {
   // 进度观察不能改变导入行为或阻止连接收尾。
   const report = (step: ImportStep) => {
@@ -116,6 +128,17 @@ async function runImport(
         const initialPlan = planComicPresence(before, existingIds, library);
         visibleBeforeImport = initialPlan.visibleCount;
         enforceMissingGuard(initialPlan);
+        if (fingerprint && library) {
+          const ids = new Set(
+            initialPlan.changes
+              .filter((change) => !change.present)
+              .map((change) => change.id),
+          );
+          if (
+            syncDiff(sqlite, library, comics, ids).fingerprint !== fingerprint
+          )
+            throw new MissingConfirmationError();
+        }
         enforceMissingConfirmation(
           confirmation,
           createMissingConfirmation(

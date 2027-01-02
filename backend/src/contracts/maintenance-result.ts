@@ -62,6 +62,12 @@ export const missingPreviewSchema = z
           .strict(),
       )
       .max(200),
+    fingerprint: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .nullable()
+      .default(null),
+    unchanged: z.int().nonnegative().nullable().default(null),
     candidateCount: z.int().nonnegative(),
     truncated: z.boolean(),
     alreadyDeletedMissing: z.int().nonnegative(),

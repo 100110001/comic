@@ -43,6 +43,10 @@ export const workerMaintenanceInput = z.discriminatedUnion("operation", [
   z
     .object({
       operation: z.literal("sync"),
+      fingerprint: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .optional(),
       confirmation: z.string().regex(/^[a-f0-9]{64}$/),
     })
     .strict(),

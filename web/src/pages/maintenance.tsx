@@ -418,11 +418,14 @@ export function MaintenancePage() {
                 disabled={busy}
                 onClick={() => withConnection(() => void submit({ operation: "preview-missing" }))}
               >
-                预览缺失漫画
+                预览同步差异
               </Button>
             }
           >
-            <p>先预览缺失漫画，再从结果中确认同步。仅接受「漫画 / original / 章节 / 图片」。</p>
+            <p>
+              核对新增、索引变更、缺失和恢复，再确认全库同步。仅接受「漫画 / original / 章节 /
+              图片」。
+            </p>
             <p className="muted mt-2">
               缺失超过 10 本或原可见漫画的 20% 时，系统会阻止同步。关闭页面不会取消已提交的任务。
             </p>
@@ -515,6 +518,11 @@ export function MaintenancePage() {
           {detail?.id === selected && detail?.message && (
             <p role="alert" className="mt-3">
               {detail.message}
+              {detail.operation === "preview-missing" && (
+                <Link to="?tab=health" className="underline">
+                  前往体检核对异常目录
+                </Link>
+              )}
             </p>
           )}
           {detail?.id === selected &&
@@ -536,6 +544,25 @@ export function MaintenancePage() {
                     />
                   </>
                 )}
+              </>
+            ) : detail.operation === "preview-missing" && detail.result.fingerprint ? (
+              <>
+                <p>
+                  扫描 {detail.result.scannedComics} 本 · 未变化 {detail.result.unchanged} 本 ·
+                  将隐藏 {detail.result.candidateCount} 本 · 归属不明跳过{" "}
+                  {detail.result.unknownRootSkipped} 本
+                </p>
+                <p className="muted">
+                  原可见 {detail.result.missingGuard.visibleBeforeImport} 本。
+                  {detail.result.missingGuard.blocked
+                    ? "超过保护阈值，禁止同步，请检查挂载。"
+                    : "确认后按完整书库执行，筛选只影响显示范围。"}
+                </p>
+                <Report
+                  key={detail.id}
+                  id={detail.id}
+                  session={{ token, unauthorized: disconnectUnauthorized }}
+                />
               </>
             ) : (
               <MaintenanceResult job={detail} />
