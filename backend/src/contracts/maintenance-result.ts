@@ -1,3 +1,8 @@
+import {
+  importPreviewSchema,
+  selectedImportSchema,
+  importProgressSchema,
+} from "./comic-import.ts";
 import { z } from "zod";
 export const missingGuardSchema = z
   .object({
@@ -126,6 +131,8 @@ export const healthSchema = z
   .strict();
 export type HealthResult = z.infer<typeof healthSchema>;
 export const maintenanceResultSchemas = {
+  "preview-import": importPreviewSchema,
+  "import-selected": selectedImportSchema,
   "library-health": healthSchema,
   "preview-missing": missingPreviewSchema,
   "preview-organize": organizePreviewSchema,
@@ -133,6 +140,7 @@ export const maintenanceResultSchemas = {
   "fix-chapter-order": chapterOrderResultSchema,
 };
 const common = {
+  progress: importProgressSchema.nullable().default(null),
   id: z.uuid(),
   status: z.enum([
     "running",
@@ -159,6 +167,8 @@ const common = {
       "cache",
       "close",
       "repair",
+      "copy",
+      "verify",
       "main-cache",
     ])
     .nullable()
@@ -169,6 +179,16 @@ const common = {
     .default(null),
 };
 export const maintenanceJobSchema = z.discriminatedUnion("operation", [
+  z.object({
+    ...common,
+    operation: z.literal("preview-import"),
+    result: importPreviewSchema.nullable().default(null),
+  }),
+  z.object({
+    ...common,
+    operation: z.literal("import-selected"),
+    result: selectedImportSchema.nullable().default(null),
+  }),
   z.object({
     ...common,
     operation: z.literal("library-health"),

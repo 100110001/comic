@@ -260,19 +260,61 @@ export interface ApiEndpoints {
     never,
     FavoriteAuthorBody
   >;
+  "POST /api/admin/maintenance/pick": JsonEndpoint<{
+    session: string;
+    rootId: string;
+  } | null> & { headers: Partial<MaintenanceHeaders> };
   "POST /api/admin/maintenance/jobs": JsonEndpoint<
     MaintenanceJob,
     never,
     never,
     MaintenanceInput
   > & { headers: MaintenanceHeaders };
-  "GET /api/admin/maintenance/jobs": JsonEndpoint<MaintenanceSummary[]> & {
+  "GET /api/admin/maintenance/jobs": JsonEndpoint<
+    MaintenanceSummary[],
+    never,
+    { imports?: "1" }
+  > & {
     headers: MaintenanceHeaders;
   };
   "GET /api/admin/maintenance/jobs/:id": JsonEndpoint<MaintenanceJob, MaintenanceIdParams> & {
     headers: MaintenanceHeaders;
   };
 }
+
+export type ImportPreview = {
+  trail: string[];
+  mode: "batch" | "book" | "browse";
+  offset: number;
+  label: string;
+  total: number;
+  folders: { id: string; name: string }[];
+  items: {
+    id: string;
+    stamp: string;
+    name: string;
+    title: string;
+    author: string | null;
+    status: "append" | "blocked" | "index" | "new" | "restore" | "same";
+    chapters: number;
+    images: number;
+    bytes: number;
+    added: number;
+    chapterNames: string[];
+    copyBytes: number;
+    normalize: boolean;
+    reason: string;
+  }[];
+};
+
+export type SelectedImport = {
+  trail: string[];
+  mode: "batch" | "book" | "browse";
+  offset: number;
+  items: { name: string; ok: boolean; copied: number; reason: string }[];
+};
+
+export type ImportLocation = { trail: string[]; mode: "batch" | "book" | "browse"; offset: number };
 
 export type MaintenanceIdParams = { id: string };
 
@@ -283,9 +325,16 @@ export interface ApiResponse<T> {
 }
 
 export type MaintenanceInput =
+  | { operation: "import-selected"; previewId: string; selected: string[]; confirmed: true }
   | { operation: "library-health" | "preview-missing" | "preview-organize" }
   | { operation: "sync"; previewId: string; confirmed: true }
-  | { operation: "fix-chapter-order"; confirmed: true };
+  | { operation: "fix-chapter-order"; confirmed: true }
+  | {
+      trail: string[];
+      mode: "batch" | "book" | "browse";
+      offset: number;
+      operation: "preview-import";
+    };
 
 export type MaintenanceJob = {
   [K in keyof MaintenanceResults]: MaintenanceJobBase & {
@@ -295,6 +344,8 @@ export type MaintenanceJob = {
 }[keyof MaintenanceResults];
 
 export interface MaintenanceResults {
+  "preview-import": ImportPreview;
+  "import-selected": SelectedImport;
   "library-health": HealthResult;
   "preview-missing": MissingPreviewResult;
   "preview-organize": OrganizePreviewResult;
@@ -320,6 +371,7 @@ export type HealthResult = {
 };
 
 export type MaintenanceJobBase = {
+  progress: { current: number; total: number; bytes: number; totalBytes: number } | null;
   id: string;
   status: "failed" | "finalizing" | "interrupted" | "running" | "succeeded";
   startedAt: string;
@@ -330,6 +382,7 @@ export type MaintenanceJobBase = {
     | "cache"
     | "close"
     | "connect"
+    | "copy"
     | "import"
     | "lock"
     | "main-cache"
@@ -340,6 +393,7 @@ export type MaintenanceJobBase = {
     | "scan"
     | "starting"
     | "validate"
+    | "verify"
     | null;
   mainCache: "disabled" | "invalidated" | "paused" | null;
 };

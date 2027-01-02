@@ -58,31 +58,35 @@ export function scanComics(root: string): Comic[] {
     const comicName = allDirs[i]!;
     progress("扫描", i + 1, total, comicName.slice(0, 40));
 
-    const comicPath = path.join(root, comicName);
-    const { author, title } = parseFolderName(comicName);
-    const chapters = readChapters(comicPath)
-      .filter((chapter) => chapter.files.length > 0)
-      .sort((a, b) => compareChapterTitle(a.name, b.name));
-    if (!chapters.length) continue;
-    comics.push({
-      name: comicName,
-      title,
-      author,
-      path: comicPath,
-      chapters: chapters.map((chapter) => ({
-        name: chapter.name,
-        path: chapter.path,
-        images: chapter.files.sort().map((filename) => ({
-          filename,
-          path: path.join(chapter.path, filename),
-          width: null,
-          height: null,
-        })),
-      })),
-    });
+    const comic = scanBook(path.join(root, comicName));
+    if (comic) comics.push(comic);
   }
-
   return comics;
+}
+
+export function scanBook(comicPath: string): Comic | null {
+  const comicName = path.basename(comicPath);
+  const { author, title } = parseFolderName(comicName);
+  const chapters = readChapters(comicPath)
+    .filter((chapter) => chapter.files.length > 0)
+    .sort((a, b) => compareChapterTitle(a.name, b.name));
+  if (!chapters.length) return null;
+  return {
+    name: comicName,
+    title,
+    author,
+    path: comicPath,
+    chapters: chapters.map((chapter) => ({
+      name: chapter.name,
+      path: chapter.path,
+      images: chapter.files.sort().map((filename) => ({
+        filename,
+        path: path.join(chapter.path, filename),
+        width: null,
+        height: null,
+      })),
+    })),
+  };
 }
 
 function printTree(comics: Comic[]) {

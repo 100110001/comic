@@ -1,3 +1,8 @@
+export type {
+  ImportPreview,
+  SelectedImport,
+  ImportLocation,
+} from "./comic-import.ts";
 export type { MaintenanceIdParams } from "../utils/maintenance-input.ts";
 export type { ApiResponse } from "../utils/response.ts";
 export type * from "./api.ts";

@@ -18,6 +18,8 @@ import {
   maintenanceResultSchemas,
   missingPreviewSchema,
 } from "../contracts/maintenance-result.ts";
+import { importPreviewSchema } from "../contracts/comic-import.ts";
+
 type Job = Pick<MaintenanceJob, "id" | "status" | "startedAt"> &
   Partial<Omit<MaintenanceJob, "operation" | "result">> & {
     operation: MaintenanceInput["operation"];
@@ -46,7 +48,10 @@ export function getMaintenanceJob(id: string) {
     );
   return maintenanceJobSchema.parse(job);
 }
-export function startMaintenance(input: MaintenanceInput) {
+export function startMaintenance(
+  input: MaintenanceInput,
+  selectedDirectory?: string,
+) {
   if (stopping || active)
     throw new ServiceError(
       "conflict",
@@ -81,9 +86,38 @@ export function startMaintenance(input: MaintenanceInput) {
         "缺失预览超过数量保护或结果无效，不能执行同步",
       );
     workerInput = { operation: "sync", confirmation };
-  } else workerInput = { operation: input.operation };
+  } else if (input.operation === "import-selected") {
+    const preview = jobs.get(input.previewId);
+    const data = importPreviewSchema.safeParse(preview?.result);
+    const reject = () =>
+      new ServiceError("conflict", "请选择有效预览中的可导入漫画，或重新扫描");
+    if (
+      preview?.operation !== "preview-import" ||
+      preview.status !== "succeeded" ||
+      !data.success ||
+      new Set(input.selected).size !== input.selected.length
+    )
+      throw reject();
+    const { mode, trail, offset, items } = data.data;
+    const selected = input.selected.map((id) => {
+      const item = items.find((i) => i.id === id);
+      if (!item || item.status === "blocked" || item.status === "same")
+        throw reject();
+      return { id, stamp: item.stamp };
+    });
+    workerInput = {
+      operation: "import-selected",
+      mode,
+      trail,
+      offset,
+      selected,
+    };
+  } else if (input.operation === "preview-import") workerInput = input;
+  else workerInput = { operation: input.operation };
   const writes =
-    input.operation === "sync" || input.operation === "fix-chapter-order";
+    input.operation === "sync" ||
+    input.operation === "fix-chapter-order" ||
+    input.operation === "import-selected";
   const job: Job = {
     id: randomUUID(),
     operation: input.operation,
@@ -103,6 +137,10 @@ export function startMaintenance(input: MaintenanceInput) {
     windowsHide: true,
     env: {
       ...process.env,
+      // 桌面授权只覆盖这一次子进程的来源，不改服务环境和配置文件。
+      ...(selectedDirectory
+        ? { COMIC_IMPORT_ROOTS: JSON.stringify([selectedDirectory]) }
+        : {}),
       // node --watch 的模块上报也走 IPC，不能混入维护任务的消息通道。
       WATCH_REPORT_DEPENDENCIES: undefined,
       COMIC_LOG_DIR: path.join(
@@ -153,8 +191,10 @@ export function startMaintenance(input: MaintenanceInput) {
       Buffer.byteLength(JSON.stringify(message)) > 256 * 1024 + 1024
     )
       return interrupt();
-    if (parsed.data.type === "progress") job.stage = parsed.data.stage;
-    else if (parsed.data.type === "result") {
+    if (parsed.data.type === "progress") {
+      job.stage = parsed.data.stage;
+      if (parsed.data.progress) job.progress = parsed.data.progress;
+    } else if (parsed.data.type === "result") {
       const checkedResult = maintenanceResultSchemas[job.operation].safeParse(
         parsed.data.data,
       );

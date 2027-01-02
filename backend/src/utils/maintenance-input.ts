@@ -1,3 +1,9 @@
+import {
+  previewImportInput,
+  selectImportInput,
+  workerImportInput,
+  importProgressSchema,
+} from "../contracts/comic-import.ts";
 import { z } from "zod";
 export const maintenanceIdSchema = z.uuid();
 export type MaintenanceIdParams = { id: z.input<typeof maintenanceIdSchema> };
@@ -12,6 +18,8 @@ const preview = z
   })
   .strict();
 export const maintenanceInput = z.discriminatedUnion("operation", [
+  previewImportInput,
+  selectImportInput,
   preview,
   z
     .object({
@@ -29,6 +37,8 @@ export const maintenanceInput = z.discriminatedUnion("operation", [
 ]);
 export type MaintenanceInput = z.infer<typeof maintenanceInput>;
 export const workerMaintenanceInput = z.discriminatedUnion("operation", [
+  previewImportInput,
+  workerImportInput,
   preview,
   z
     .object({
@@ -51,10 +61,18 @@ export const maintenanceStage = z.enum([
   "cache",
   "close",
   "repair",
+  "copy",
+  "verify",
 ]);
 
 export const maintenanceMessage = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("progress"), stage: maintenanceStage }).strict(),
+  z
+    .object({
+      type: z.literal("progress"),
+      stage: maintenanceStage,
+      progress: importProgressSchema.optional(),
+    })
+    .strict(),
   z
     .object({
       type: z.literal("result"),
@@ -67,6 +85,8 @@ export const maintenanceMessage = z.discriminatedUnion("type", [
       type: z.literal("failed"),
       message: z.enum([
         "预览失败，请检查维护锁、数据库连接及漫画库目录",
+        "导入未完成，请核对目录和任务状态，重新扫描后再确认",
+        "目录读取或扫描失败，请检查来源配置、书库位置、权限和维护锁",
         "维护任务失败，可能已有部分更新，请检查任务阶段、数据库及日志",
       ]),
     })

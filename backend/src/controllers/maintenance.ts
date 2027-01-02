@@ -12,6 +12,31 @@ import {
 } from "../services/maintenance.ts";
 import { ServiceError } from "../services/service-error.ts";
 import { logFailure } from "../utils/failure-log.ts";
+import { chooseImportSource } from "../services/import-picker.ts";
+
+export async function pickImportController(c: HttpContext) {
+  if (
+    c.get("body") !== undefined ||
+    new URL(c.req.url).search ||
+    c.req.header("content-type")
+  )
+    return fail(c, "选择目录不接受路径或参数");
+  try {
+    const result = await chooseImportSource(
+      c.req.header("origin")!,
+      c.req.raw.signal,
+    );
+    return apiOk("POST /api/admin/maintenance/pick", c, result);
+  } catch (error) {
+    if (error instanceof ServiceError) return failure(c, error);
+    return fail(
+      c,
+      "无法打开目录选择框或选择超时。请确认后端在 Windows 交互桌面运行，或连接维护服务使用预设目录",
+      1,
+      503,
+    );
+  }
+}
 
 function failure(c: HttpContext, error: unknown) {
   if (error instanceof ServiceError)
@@ -27,7 +52,21 @@ export function createMaintenanceController(c: HttpContext) {
       "维护参数无效：写操作必须明确确认，同步还需缺失预览编号；不接受目录或命令",
     );
   try {
-    const job = startMaintenance(input.data);
+    const scope = c.get("importScope");
+    if (
+      scope &&
+      !(input.data.operation === "preview-import"
+        ? input.data.trail[0] === scope.rootId
+        : input.data.operation === "import-selected" &&
+          scope.jobs.has(input.data.previewId))
+    )
+      return fail(c, "当前页面只能导入手动选择的目录", 1, 403);
+    const job = startMaintenance(input.data, scope?.directory);
+    if (scope) {
+      scope.jobs.add(job.id);
+      if (scope.jobs.size > 20)
+        scope.jobs.delete(scope.jobs.values().next().value!);
+    }
     c.status(202);
     return apiOk("POST /api/admin/maintenance/jobs", c, job);
   } catch (error) {
@@ -35,11 +74,28 @@ export function createMaintenanceController(c: HttpContext) {
   }
 }
 export function listMaintenanceController(c: HttpContext) {
-  return apiOk("GET /api/admin/maintenance/jobs", c, listMaintenanceJobs());
+  // 旧管理端遇到未知任务类型会拒绝整份列表，只有新管理端主动请求导入记录。
+  const scope = c.get("importScope");
+  const jobs = listMaintenanceJobs().filter(
+    (job) => !scope || scope.jobs.has(job.id),
+  );
+  return apiOk(
+    "GET /api/admin/maintenance/jobs",
+    c,
+    c.req.query("imports") === "1"
+      ? jobs
+      : jobs.filter(
+          (j) =>
+            j.operation !== "preview-import" &&
+            j.operation !== "import-selected",
+        ),
+  );
 }
 export function getMaintenanceController(c: HttpContext) {
   const id = maintenanceIdSchema.safeParse(c.req.param("id"));
   if (!id.success) return fail(c, "无效任务编号");
+  const scope = c.get("importScope");
+  if (scope && !scope.jobs.has(id.data)) return fail(c, "任务不存在", 1, 404);
   try {
     return apiOk(
       "GET /api/admin/maintenance/jobs/:id",

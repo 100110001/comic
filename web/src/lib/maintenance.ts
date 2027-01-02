@@ -1,7 +1,38 @@
 import { apiFetch } from "@/lib/api-fetch";
-import type { MaintenanceInput, MaintenanceJob as Job, MaintenanceSummary } from "../../types";
+import type {
+  ApiEndpoints,
+  MaintenanceInput,
+  MaintenanceJob as Job,
+  MaintenanceSummary,
+} from "../../types";
+
+type PickResult = ApiEndpoints["POST /api/admin/maintenance/pick"]["data"];
+export class MaintenanceUnauthorized extends Error {}
+
+export async function pickDirectory(token: string, signal: AbortSignal): Promise<PickResult> {
+  const response = await apiFetch("/api/admin/maintenance/pick", {
+    method: "POST",
+    cache: "no-store",
+    signal,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (response.status === 404)
+    throw new Error("后端尚未提供目录选择功能，请重启更新后的后端服务。");
+  if (response.status === 401) throw new MaintenanceUnauthorized("后端已启用维护凭据");
+  const body = await response.json();
+  if (!response.ok || body.code !== 0) throw new Error(body.message || "选择目录失败");
+  if (body.data === null) return null;
+  if (
+    !/^local-import-[0-9a-f]{64}$/.test(body.data?.session) ||
+    !/^[0-9a-f]{64}$/.test(body.data?.rootId)
+  )
+    throw new Error("目录选择响应无效");
+  return body.data;
+}
 
 export const labels = {
+  "preview-import": "选择目录与预览",
+  "import-selected": "导入选中漫画",
   "library-health": "书库健康检查",
   "preview-missing": "缺失预览",
   "preview-organize": "整理预览",
@@ -28,6 +59,8 @@ export const stages: Record<string, string> = {
   cache: "子进程缓存处理",
   close: "关闭连接",
   repair: "修复排序",
+  copy: "复制并校验图片",
+  verify: "复核目录",
   "main-cache": "主服务缓存收尾",
 };
 const endpoint = "/api/admin/maintenance/jobs";
@@ -63,6 +96,12 @@ async function request(
     },
     ...(operation ? { body: JSON.stringify(operation) } : {}),
   });
+  if (response.status === 401) {
+    const body = await response.json().catch(() => null);
+    throw new MaintenanceUnauthorized(
+      typeof body?.message === "string" ? body.message : "维护凭据无效",
+    );
+  }
   const body = await response.json();
   if (!response.ok || body.code !== 0)
     throw new Error(typeof body.message === "string" ? body.message : "任务请求失败");
@@ -70,7 +109,7 @@ async function request(
 }
 
 export async function listJobs(token: string, signal: AbortSignal) {
-  const data = await request(endpoint, token, signal);
+  const data = await request(endpoint + "?imports=1", token, signal);
   if (!Array.isArray(data) || !data.every(isSummary)) throw new Error("任务列表格式无效");
   return data;
 }

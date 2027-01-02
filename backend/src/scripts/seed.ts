@@ -192,6 +192,33 @@ async function runImport(
   );
 }
 
+// 由持有维护锁的选中导入调用。只检查本书归属，不对其他记录做缺失推断。
+export async function indexSelectedBook(
+  sqlite: DatabaseSync,
+  comic: Comic,
+  library: LibraryPaths,
+) {
+  library.validateScan([comic]);
+  const existing = matchScannedComicIds(sqlite, [comic]);
+  const rows = readComicPresence(sqlite).filter((row) => existing.has(row.id));
+  planComicPresence(rows, existing, library);
+  const { scannedIds } = await importBooks(sqlite, [comic], library);
+  const id = [...scannedIds][0]!;
+  if (
+    !rows.length ||
+    rows[0]!.deleted_at !== null ||
+    rows[0]!.source_root !== library.identity
+  ) {
+    writeBatch(sqlite, () =>
+      sqlite
+        .prepare(
+          "UPDATE comics SET source_root=?,deleted_at=NULL,updated_at=datetime('now','localtime') WHERE id=?",
+        )
+        .run(library.identity, id),
+    );
+  }
+}
+
 // 同步仅缓存当前章节的索引，避免把整部漫画的图片同时放进内存。
 // 目录扫描和逐页比对都在写事务之外，每批提交后主服务可以继续写进度。
 async function importBooks(

@@ -1,11 +1,11 @@
 {
   "name": "comic-backend",
-  "version": "3.0.4",
+  "version": "3.1.0",
   "minimumSupportedVersion": "2.0.0",
   "description": "Comic app backend API",
   "main": "dist/server.js",
   "scripts": {
-    "dev": "node --watch --watch-preserve-output src/server.ts",
+    "dev": "node src/scripts/dev.ts",
     "stop": "node src/scripts/kill-port.ts",
     "build": "tsc",
     "start": "node dist/server.js",

@@ -10,7 +10,8 @@ import {
 } from "@/components/ui/table";
 
 export function MaintenanceResult({ job }: { job: Job }) {
-  if (!job.result) return null;
+  if (!job.result || job.operation === "preview-import" || job.operation === "import-selected")
+    return null;
   if (job.operation === "library-health")
     return (
       <div className="mt-4 space-y-3">
