@@ -35,7 +35,12 @@ async function sample(): Promise<Dashboard["infrastructure"]> {
     sampledAt: new Date().toISOString(),
     library,
     storage: { engine: "sqlite", readOnly: isReadOnly() },
-    cache: { engine: "keyv", ...cacheUsage(), ...cacheAvailability() },
+    cache: {
+      lastClear,
+      engine: "keyv",
+      ...cacheUsage(),
+      ...cacheAvailability(),
+    },
     redis: "unavailable",
     redisCache: { chapter: "unavailable", api: "unavailable" },
   };
@@ -50,4 +55,11 @@ export function infrastructureSnapshot() {
     });
   }
   return pending;
+}
+
+type LastClear = NonNullable<Dashboard["infrastructure"]["cache"]["lastClear"]>;
+let lastClear: LastClear | null = null;
+export function recordClear(at: string, status: LastClear["status"]) {
+  lastClear = { at, status };
+  pending = undefined;
 }

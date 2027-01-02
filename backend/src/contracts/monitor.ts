@@ -61,6 +61,10 @@ export interface Dashboard {
       entries: number;
       limit: number;
       maxEntryBytes: number;
+      lastClear: {
+        at: string;
+        status: "cleared" | "disabled" | "failed";
+      } | null;
       chapter: CacheAvailability;
       api: CacheAvailability;
     };

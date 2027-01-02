@@ -138,7 +138,9 @@ export const healthSchema = z
   })
   .strict();
 export type HealthResult = z.infer<typeof healthSchema>;
+const cleared = z.object({ cache: z.literal("cleared") }).strict();
 export const maintenanceResultSchemas = {
+  "clear-cache": cleared,
   database: databaseSchema,
   review: reviewSchema,
   "apply-review": reviewSchema,
@@ -195,6 +197,11 @@ const common = {
     .default(null),
 };
 export const maintenanceJobSchema = z.discriminatedUnion("operation", [
+  z.object({
+    ...common,
+    operation: z.literal("clear-cache"),
+    result: cleared.nullable().default(null),
+  }),
   z.object({
     ...common,
     operation: z.literal("database"),

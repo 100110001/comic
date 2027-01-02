@@ -84,7 +84,9 @@ export function listMaintenanceController(c: HttpContext) {
     (job) =>
       (!scope || scope.jobs.has(job.id)) &&
       (c.req.query("tools") === "1" ||
-        !["review", "apply-review", "database"].includes(job.operation)),
+        !["review", "apply-review", "database", "clear-cache"].includes(
+          job.operation,
+        )),
   );
   return apiOk(
     "GET /api/admin/maintenance/jobs",

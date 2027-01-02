@@ -1,3 +1,4 @@
+import { recordClear } from "./dashboard.ts";
 import {
   allocateReport,
   reportAvailable,
@@ -86,7 +87,11 @@ export function startMaintenance(
       "已有维护任务运行、正在收尾或服务正在停止，请稍后再试",
     );
   let workerInput: WorkerMaintenanceInput;
-  if (input.operation === "review" || input.operation === "database")
+  if (
+    input.operation === "review" ||
+    input.operation === "database" ||
+    input.operation === "clear-cache"
+  )
     workerInput = input;
   else if (input.operation === "apply-review") {
     const source = jobs.get(input.previewId);
@@ -170,7 +175,9 @@ export function startMaintenance(
     };
   } else if (input.operation === "preview-import") workerInput = input;
   else workerInput = { operation: input.operation };
+  const clearing = input.operation === "clear-cache";
   const writes =
+    clearing ||
     input.operation === "sync" ||
     input.operation === "apply-review" ||
     input.operation === "fix-chapter-order" ||
@@ -217,7 +224,9 @@ export function startMaintenance(
   if (input.operation === "apply-review") expireReport(input.previewId);
   active = child;
   // worker必须收到IPC才执行；先暂停主进程缓存，再发送写操作。
-  const finishCache = writes ? beginMaintenanceCache() : undefined;
+  const finishCache = writes
+    ? beginMaintenanceCache(clearing ? "memory" : "project")
+    : undefined;
   if (writes) job.mainCache = "paused";
   let resolveDone!: () => void;
   const done = new Promise<void>((resolve) => {
@@ -313,6 +322,21 @@ export function startMaintenance(
         }
         finishReport(job.id, job.status === "succeeded");
         job.completedAt = new Date().toISOString();
+        if (clearing) {
+          if (job.mainCache === "disabled") {
+            if (job.status === "succeeded") job.status = "failed";
+            job.message =
+              "主服务已停用缓存，请检查数据库和日志，排除故障后重启服务";
+          }
+          recordClear(
+            job.completedAt,
+            job.status === "succeeded"
+              ? "cleared"
+              : job.mainCache === "disabled"
+                ? "disabled"
+                : "failed",
+          );
+        }
         if (active === child) {
           active = undefined;
           activeDone = undefined;

@@ -26,7 +26,7 @@ export function disableProjectCache() {
 }
 
 /** fork成功后、发送写任务之前调用；只在worker确认退出后结束本次租约。 */
-export function beginMaintenanceCache() {
+export function beginMaintenanceCache(scope: "project" | "memory" = "project") {
   maintenancePauses++;
   cacheEpoch++;
   let completion: Promise<"invalidated" | "disabled"> | undefined;
@@ -38,7 +38,8 @@ export function beginMaintenanceCache() {
       // 已有永久旁路不自动恢复。
       if (projectCacheDisabled) return "disabled";
       await Promise.race([
-        invalidateProjectCache(),
+        // 手动清理仅由持锁的工作进程更新持久代际，主进程已在暂停时更换本地代际。
+        scope === "memory" ? cache.clear() : invalidateProjectCache(),
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => reject(new Error("维护缓存收尾超时")), 3000);
         }),

@@ -1,3 +1,5 @@
+import { clearCache } from "../services/maintenance/clear-cache.ts";
+import { acquireLocalMaintenanceLock } from "../utils/local-maintenance-lock.ts";
 import { databaseTask } from "../services/database/snapshots.ts";
 import { review } from "../services/maintenance/review.ts";
 import { writeReport } from "../services/maintenance/report.ts";
@@ -35,6 +37,7 @@ async function run(input: unknown) {
     importing =
       operation === "preview-import" || operation === "import-selected";
     writeOperation =
+      operation === "clear-cache" ||
       operation === "sync" ||
       operation === "apply-review" ||
       operation === "fix-chapter-order" ||
@@ -49,7 +52,17 @@ async function run(input: unknown) {
       (typeof maintenanceResultSchemas)[keyof typeof maintenanceResultSchemas]
     >;
     let ok = true;
-    if (parsed.operation === "database") {
+    if (parsed.operation === "clear-cache") {
+      report("lock");
+      const release = acquireLocalMaintenanceLock();
+      try {
+        report("cache");
+        await clearCache();
+        data = { cache: "cleared" };
+      } finally {
+        release();
+      }
+    } else if (parsed.operation === "database") {
       database = true;
       report(parsed.command.action === "backup" ? "save" : "verify");
       const r = await databaseTask(parsed.command);

@@ -68,6 +68,10 @@ export interface Dashboard {
       entries: number;
       limit: number;
       maxEntryBytes: number;
+      lastClear: {
+        at: string;
+        status: "cleared" | "disabled" | "failed";
+      } | null;
       chapter: CacheAvailability;
       api: CacheAvailability;
     };
@@ -431,6 +435,7 @@ export type MaintenanceInput =
       scope: { kind: "rename"; id: number } | { kind: "order"; ids: number[] };
     }
   | { operation: "apply-review"; confirmed: true; previewId: string }
+  | { operation: "clear-cache"; confirmed: true }
   | { operation: "library-health" | "preview-missing" | "preview-organize" }
   | { operation: "sync"; previewId: string; confirmed: true }
   | { operation: "fix-chapter-order"; confirmed: true }
@@ -449,6 +454,7 @@ export type MaintenanceJob = {
 }[keyof MaintenanceResults];
 
 export interface MaintenanceResults {
+  "clear-cache": { cache: "cleared" };
   database: DatabaseResult;
   review: Review;
   "apply-review": Review;

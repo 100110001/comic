@@ -22,6 +22,7 @@ export type {
   ChapterOrderResult,
 };
 export interface MaintenanceResults {
+  "clear-cache": { cache: "cleared" };
   database: DatabaseResult;
   review: Review;
   "apply-review": Review;
