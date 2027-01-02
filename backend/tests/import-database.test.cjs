@@ -943,3 +943,24 @@ test("改名与排序预览不写库，关联保留 ID，过期修复拒绝执�
  assert.equal(one("SELECT sort_order FROM chapters").sort_order,0);
  assert.equal((await review(scope)).stamp,null);
 });
+
+test("后台快照仅使用受控标识，检查损坏文件，批量删除先复核所有目标",async t=>{
+ library(t);fixture(t);
+ const {databaseTask,downloadSnapshot}=require("../dist/services/database/snapshots");
+ const {databaseInput}=require("../dist/contracts/database");
+ assert.equal(databaseInput.safeParse({operation:"database",command:{action:"delete",confirmed:true,targets:[{id:"../a",stamp:"b"}]}}).success,false);
+ const check=await databaseTask({action:"check"});assert.ok(check.ok);
+ const a=(await databaseTask({action:"backup",confirmed:true})).files[0];
+ const data=await downloadSnapshot(a.id,a.stamp).arrayBuffer();assert.equal(data.byteLength,a.bytes);
+ assert.equal((await databaseTask({action:"verify",target:a})).ok,true);
+ const b=(await databaseTask({action:"backup",confirmed:true})).files.find(f=>f.id!==a.id);
+ const name=path.join(temp,"."+path.basename(process.env.COMIC_DB_PATH)+".snapshots",b.id+".db");
+ fs.writeFileSync(name,"损坏");
+ assert.throws(()=>downloadSnapshot(b.id,b.stamp));
+ await assert.rejects(databaseTask({action:"delete",confirmed:true,targets:[a,b]}));
+ const list=await databaseTask({action:"list",page:1});assert.equal(list.total,2);
+ assert.equal((await databaseTask({action:"verify",target:list.files.find(f=>f.id===b.id)})).ok,false);
+ assert.equal((await databaseTask({action:"delete",confirmed:true,targets:list.files})).total,0);
+ process.env.COMIC_DB_READ_ONLY="1";
+ await assert.rejects(databaseTask({action:"backup",confirmed:true}),/只读/);
+});

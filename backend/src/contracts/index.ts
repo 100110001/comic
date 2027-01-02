@@ -1,3 +1,4 @@
+export type { DatabaseInput, DatabaseResult } from "./database.ts";
 export type { Review, RepairScope } from "./review.ts";
 export type { ReportPage, ReportRow, ReportQuery } from "./report.ts";
 export type {

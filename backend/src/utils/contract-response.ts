@@ -18,3 +18,12 @@ export function apiOk<K extends keyof ApiEndpoints>(
     key === "GET /" ? "服务运行正常" : undefined,
   );
 }
+
+export function apiDownload(
+  _key: Extract<keyof ApiEndpoints, "GET /api/admin/maintenance/backups/:id">,
+  response: Response,
+): Response {
+  if (response.headers.get("content-type") !== "application/octet-stream")
+    throw Error("快照必须以附件返回");
+  return response;
+}

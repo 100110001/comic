@@ -15,6 +15,7 @@ import {
   listMaintenanceController,
   pickImportController,
   reportController,
+  downloadController,
 } from "../controllers/maintenance.ts";
 
 export const maintenanceRouter = new Hono<HttpEnv>();
@@ -45,6 +46,12 @@ maintenanceRouter.post(
   captureRoute,
   (c, next) => {
     const p = maintenanceInput.safeParse(c.get("body"));
+    if (
+      p.success &&
+      p.data.operation === "database" &&
+      ["list", "check", "verify"].includes(p.data.command.action)
+    )
+      return next();
     return p.success &&
       [
         "review",
@@ -61,3 +68,5 @@ maintenanceRouter.get("/jobs", captureRoute, listMaintenanceController);
 maintenanceRouter.get("/jobs/:id", captureRoute, getMaintenanceController);
 
 maintenanceRouter.get("/jobs/:id/report", captureRoute, reportController);
+
+maintenanceRouter.get("/backups/:id", captureRoute, downloadController);

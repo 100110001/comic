@@ -52,7 +52,20 @@ export interface JsonEndpoint<
     | ApiResponse<null>;
 }
 // 方法与路径共同标识接口；参数是原始HTTP输入，非schema转换后的内部值。
+export interface DownloadEndpoint<Data, Params, Query> {
+  params: Params;
+  query: Query;
+  body: never;
+  data: Data;
+  extra: never;
+  response: Data | ApiResponse<null>;
+}
 export interface ApiEndpoints {
+  "GET /api/admin/maintenance/backups/:id": DownloadEndpoint<
+    Blob,
+    MaintenanceIdParams,
+    { stamp: string }
+  > & { headers: MaintenanceHeaders };
   "POST /api/admin/maintenance/workspace": JsonEndpoint<
     WorkspaceData,
     never,

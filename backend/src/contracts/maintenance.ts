@@ -1,3 +1,4 @@
+import type { DatabaseResult } from "./database.ts";
 import type { Review } from "./review.ts";
 import type { ImportPreview, SelectedImport } from "./comic-import.ts";
 import type { MaintenanceInput } from "./maintenance-input.ts";
@@ -21,6 +22,7 @@ export type {
   ChapterOrderResult,
 };
 export interface MaintenanceResults {
+  database: DatabaseResult;
   review: Review;
   "apply-review": Review;
   "preview-import": ImportPreview;

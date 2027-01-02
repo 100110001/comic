@@ -1,3 +1,4 @@
+import { SnapshotPanel } from "@/components/snapshots";
 import { Report } from "@/components/report";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { displayStatus, duration } from "@/lib/maintenance-status";
@@ -41,7 +42,18 @@ type WriteInput = Extract<MaintenanceInput, { confirmed: true }>;
 
 export function MaintenancePage() {
   const [search, setSearch] = useSearchParams();
-  const tab = search.get("tab") === "sync" ? "sync" : "health";
+  const tab =
+    search.get("tab") === "database"
+      ? "database"
+      : search.get("tab") === "sync"
+        ? "sync"
+        : "health";
+  const [database, setDatabase] = useState<{
+    id: string;
+    info: import("../../types").DatabaseResult;
+  } | null>(null);
+  const [checked, setChecked] = useState("");
+  const latest = useRef("");
   const [books, setBooks] = useState(search.get("comic") ?? "");
   const ids = Array.from(
     new Set(
@@ -104,6 +116,9 @@ export function MaintenancePage() {
     setAdmin("");
     setInput("");
     setJobs([]);
+    setDatabase(null);
+    setChecked("");
+    latest.current = "";
     setBooks("");
     setDetail(null);
     setSelected("");
@@ -181,6 +196,15 @@ export function MaintenancePage() {
       .then((data) => {
         if (!controller.signal.aborted && !disposed && started === revision.current) {
           setDetail(data);
+          if (data.operation === "database" && data.result && data.id === latest.current) {
+            setDatabase({ id: data.id, info: data.result });
+            if (data.result.action === "check")
+              setChecked(
+                new Date(data.completedAt ?? data.startedAt).toLocaleString() +
+                  " · " +
+                  data.result.message,
+              );
+          }
           setDetailError("");
         }
       })
@@ -227,6 +251,7 @@ export function MaintenancePage() {
       setDetailError("");
       setNow(Date.parse(data.startedAt));
       setJobs((previous) => [data, ...previous.filter((job) => job.id !== data.id)].slice(0, 20));
+      if (data.operation === "database") latest.current = data.id;
       setSelected(data.id);
     } catch (cause) {
       if (started !== revision.current) return;
@@ -308,7 +333,7 @@ export function MaintenancePage() {
         value={tab}
         onValueChange={(value) => {
           const next = new URLSearchParams(search);
-          if (value === "sync") next.set("tab", "sync");
+          if (value !== "health") next.set("tab", value);
           else next.delete("tab");
           setSearch(next);
         }}
@@ -317,6 +342,7 @@ export function MaintenancePage() {
           <TabsList variant="line" aria-label="维护操作">
             <TabsTrigger value="health">书库体检</TabsTrigger>
             <TabsTrigger value="sync">全库同步</TabsTrigger>
+            <TabsTrigger value="database">数据库备份</TabsTrigger>
           </TabsList>
           <div className="flex flex-wrap items-center gap-2">
             {token && (
@@ -492,6 +518,16 @@ export function MaintenancePage() {
               缺失超过 10 本或原可见漫画的 20% 时，系统会阻止同步。关闭页面不会取消已提交的任务。
             </p>
           </Panel>
+        </TabsContent>
+        <TabsContent value="database">
+          <SnapshotPanel
+            key={database?.id ?? (token ? "connected" : "guest")}
+            session={{ token, unauthorized: disconnectUnauthorized }}
+            disabled={busy}
+            data={database?.info ?? null}
+            checked={checked}
+            run={(command) => withConnection(() => void submit({ operation: "database", command }))}
+          />
         </TabsContent>
       </Tabs>
       {selected && (

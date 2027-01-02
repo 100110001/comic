@@ -3,6 +3,7 @@ import type { MaintenanceInput, MaintenanceJob as Job, MaintenanceSummary } from
 
 export class MaintenanceUnauthorized extends Error {}
 export const labels = {
+  database: "数据库维护",
   review: "改名与修复预览",
   "apply-review": "执行改名或修复",
   "preview-import": "选择目录与预览",
