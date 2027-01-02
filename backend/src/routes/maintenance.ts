@@ -1,3 +1,8 @@
+import { workspaceAuth } from "../middleware/maintenance-auth.ts";
+import {
+  workspaceController,
+  uploadController,
+} from "../controllers/workspace.ts";
 import { requireWritable } from "../middleware/read-only.ts";
 import { Hono } from "hono";
 import type { HttpEnv } from "../utils/http.ts";
@@ -17,6 +22,20 @@ maintenanceRouter.post(
   pickerAuth,
   requireWritable,
   pickImportController,
+);
+maintenanceRouter.post(
+  "/workspace",
+  captureRoute,
+  workspaceAuth,
+  requireWritable,
+  workspaceController,
+);
+maintenanceRouter.post(
+  "/uploads/:id/:index",
+  captureRoute,
+  workspaceAuth,
+  requireWritable,
+  uploadController,
 );
 maintenanceRouter.use(maintenanceAuth);
 maintenanceRouter.post(

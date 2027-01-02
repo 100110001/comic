@@ -31,3 +31,11 @@ export type {
   IdParams,
   ChapterImagesQuery,
 } from "./inputs.ts";
+export type {
+  UploadPlan,
+  WorkCommand,
+  TransferJob,
+  ChapterBackup,
+  DiskChapter,
+  WorkspaceData,
+} from "./workbench.ts";

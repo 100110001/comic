@@ -26,6 +26,14 @@ function preserveExponent(
 const maxBytes = 100 * 1024;
 
 export const parseBody: Middleware = async (c, next) => {
+  // 上传及清单在路由鉴权之后单独限量读取。
+  if (
+    c.req.method === "POST" &&
+    /^\/api\/admin\/maintenance\/(workspace|uploads\/[^/]+\/[^/]+)\/?$/.test(
+      c.req.path,
+    )
+  )
+    return next();
   const stream = c.req.raw.body;
   if (!stream) return next();
 

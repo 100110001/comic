@@ -4,6 +4,8 @@
 
 | 方法与路径 | 路径参数 | 查询参数 | 请求体 | 成功 data | 成功顶层附加字段 |
 | --- | --- | --- | --- | --- | --- |
+| `POST /api/admin/maintenance/workspace` | never | never | WorkCommand | WorkspaceData | never |
+| `POST /api/admin/maintenance/uploads/:id/:index` | { id: string; index: string } | never | Blob | TransferJob | never |
 | `GET /` | never | never | never | { name: string; version: string } | never |
 | `GET /api/health` | never | never | never | { status: "ok"; version: string; minimumSupportedVersion: string; } | never |
 | `GET /api/ready` | never | never | never | { status: "ready" } | never |

@@ -286,3 +286,48 @@ export async function stopMaintenance() {
     clearTimeout(timer);
   }
 }
+/** 浏览器上传任务复用维护槽位和停机、缓存屏障。 */
+export function startUploadWorker(
+  id: string,
+  identity: string,
+  onMessage: (msg: unknown) => void,
+  complete: (ok: boolean) => void,
+) {
+  if (stopping || active) return false;
+  const file = path.join(
+    import.meta.dirname,
+    "../scripts/upload-worker." +
+      (import.meta.filename.endsWith(".ts") ? "ts" : "js"),
+  );
+  const child = fork(file, [], {
+    execArgv: ["--max-old-space-size=512"],
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+    windowsHide: true,
+    env: { ...process.env, WATCH_REPORT_DEPENDENCIES: undefined },
+  });
+  const finish = beginMaintenanceCache();
+  active = child;
+  terminateActive = () => {
+    if (child.connected) child.send("stop", () => {});
+  };
+  let failed = false;
+  child.on("error", () => {
+    failed = true;
+  });
+  child.on("message", onMessage);
+  activeDone = new Promise<void>((resolve) => {
+    child.once("close", (code) => {
+      void finish()
+        .catch(() => disableProjectCache())
+        .finally(() => {
+          active = undefined;
+          activeDone = undefined;
+          terminateActive = undefined;
+          resolve();
+          complete(!failed && code === 0);
+        });
+    });
+  });
+  child.send({ id, identity });
+  return terminateActive;
+}
