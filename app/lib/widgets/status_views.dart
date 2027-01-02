@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
+import 'press_feedback.dart';
 
 /// 全 App 统一的空态/错误态组件：图标 + 文案 + 可选操作。
 class StatusView extends StatelessWidget {
@@ -47,7 +48,7 @@ class StatusView extends StatelessWidget {
                 FilledButton.tonal(
                   onPressed: onAction,
                   child: Text(actionLabel!),
-                ),
+                ).withFeedback(),
               ],
             ],
           ),

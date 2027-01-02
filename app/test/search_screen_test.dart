@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:comic/providers/search_history_provider.dart';
+import 'package:comic/providers/settings_provider.dart';
 import 'package:comic/providers/comics_providers.dart';
 import 'package:comic/providers/library_filters.dart';
 import 'package:comic/providers/personal_library.dart';
@@ -12,6 +13,7 @@ import 'package:comic/main.dart' show ComicApp;
 import 'package:comic/widgets/side_panel.dart';
 import 'package:comic/widgets/theme_fade.dart';
 import 'package:comic/widgets/choice_strip.dart';
+import 'package:comic/widgets/theme_picker.dart';
 
 import 'helpers/material_finders.dart';
 import 'helpers/progress_storage.dart';
@@ -139,7 +141,7 @@ void main() {
     await tester.pumpAndSettle();
     final field = find.byType(TextField);
     await tester.enterText(field, 'http://draft.test');
-    final strip = find.byType(ChoiceStrip<ThemeMode>);
+    final strip = find.byType(ThemePicker);
     final dark = find.descendant(of: strip, matching: find.text('深色'));
     final light = find.descendant(of: strip, matching: find.text('浅色'));
     final backgrounds = <Color>{};
@@ -202,6 +204,36 @@ void main() {
     expect(fade, findsNothing);
     expect(tester.takeException(), isNull);
   }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
+
+  testWidgets('窄窗口打开阅读模式后切到桌面布局仍能保存选择', (tester) async {
+    tester.view.physicalSize = const Size(600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final client = _SearchClient()..fail = false;
+    addTearDown(client.close);
+    final container = _historyContainer(client);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const ComicApp()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('阅读模式'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(1440, 900);
+    await tester.pumpAndSettle();
+    final sheet = find.byType(BottomSheet);
+    await tester.tap(find.descendant(of: sheet, matching: find.text('双页阅读')));
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+    expect(
+      container.read(readerPreferencesProvider).mode,
+      ReaderMode.doublePage,
+    );
+    expect((await loadReaderPreferences()).mode, ReaderMode.doublePage);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('桌面搜索缩到手机再恢复，结果、输入与会话不丢失', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);

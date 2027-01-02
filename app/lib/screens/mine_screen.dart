@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/comics_providers.dart';
-import '../theme.dart';
+import '../widgets/section_tabs.dart';
 import '../widgets/reading_lists.dart';
 
 class MineScreen extends ConsumerStatefulWidget {
@@ -20,7 +20,11 @@ class _MineScreenState extends ConsumerState<MineScreen>
   @override
   void initState() {
     super.initState();
-    _controller = TabController(length: 3, vsync: this);
+    _controller = TabController(
+      length: _labels.length,
+      vsync: this,
+      animationDuration: SectionTabs.duration,
+    );
     _controller.addListener(() {
       // 切 tab 时后台刷新对应列表，避免展示旧状态
       if (_controller.index != _lastTab) {
@@ -46,31 +50,43 @@ class _MineScreenState extends ConsumerState<MineScreen>
     super.dispose();
   }
 
+  static const _labels = ['最近阅读', '收藏', '收藏作者'];
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('我的书库'),
-        bottom: TabBar(
-          controller: _controller,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-          tabs: const [
-            Tab(text: '最近阅读'),
-            Tab(text: '收藏'),
-            Tab(text: '收藏作者'),
-          ],
-        ),
-      ),
-      body: TabBarView(
-        controller: _controller,
-        children: const [
-          RecentReadingList(),
-          FavoritesList(),
-          FavoriteAuthorsList(),
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+            child: ListenableBuilder(
+              listenable: _controller,
+              builder: (context, _) => SectionTabs(
+                labels: _labels,
+                index: _controller.index,
+                page: _controller.animation,
+                onSelected: (i) => _controller.animateTo(
+                  i,
+                  curve: SectionTabs.curve,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : SectionTabs.duration,
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _controller,
+              children: const [
+                RecentReadingList(),
+                FavoritesList(),
+                FavoriteAuthorsList(),
+              ],
+            ),
+          ),
         ],
       ),
-    );
-  }
+    ),
+  );
 }

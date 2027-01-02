@@ -74,6 +74,17 @@ export function Header({ title, children }: { title: ReactNode; children?: React
     </header>
   );
 }
+export function Swatch({ colors, index }: { colors: string[]; index: number }) {
+  return (
+    <span
+      className="swatch"
+      style={{
+        background: index === 0 ? "linear-gradient(112deg,#fff 50%,#353539 50%)" : colors[index],
+      }}
+    />
+  );
+}
+
 type SegmentProps = {
   label: string;
   items: string[];
@@ -81,9 +92,11 @@ type SegmentProps = {
   change: (i: number) => void;
   icons?: SymbolName[];
   swatches?: string[];
+  preview?: (index: number) => ReactNode;
 };
 
-export function Segments({ label, items, value, change, icons, swatches }: SegmentProps) {
+export function Segments({ label, items, value, change, icons, swatches, preview }: SegmentProps) {
+  const { mobile } = useApp();
   const group = useRef<HTMLDivElement>(null);
   const start = useRef<number | null>(null);
   const count = items.length,
@@ -94,27 +107,30 @@ export function Segments({ label, items, value, change, icons, swatches }: Segme
       const available = node.clientWidth - 4,
         width = available / count;
       const font = parseFloat(getComputedStyle(node).fontSize);
-      node.classList.toggle(
-        "vertical",
-        decorated && ((count >= 4 && available < 480) || width < font * 4 + 30),
-      );
-      node.classList.toggle("wrapped", width < font * (decorated ? 4 : 2) + 6);
-      node.style.setProperty("--wrap-cols", available > font * 9 ? "2" : "1");
+      // 手机按实际列宽排列，四字标签旁还要容纳图标、间距和内边距。
+      const stacked = mobile
+        ? width < font * 4 + 28
+        : (count >= 4 && available < 480) || width < font * 4 + 30;
+      const minWidth = Math.max(mobile ? 48 : 0, font * (decorated ? 4 : 2) + 6);
+      node.classList.toggle("vertical", decorated && stacked);
+      node.classList.toggle("wrapped", width < minWidth);
+      const columns = mobile && count === 6 && available >= minWidth * 3 ? "3" : "2";
+      node.style.setProperty("--wrap-cols", available > font * 9 ? columns : "1");
     }
     const observer = new ResizeObserver(layout);
     observer.observe(node);
     layout();
     return () => observer.disconnect();
-  }, [count, decorated]);
+  }, [count, decorated, mobile]);
   return (
     <div
       ref={group}
       role="group"
       aria-label={label}
-      className="seg"
+      className={preview ? "previewPicker" : "seg"}
       style={{ "--count": count, "--active": value } as CSSProperties}
     >
-      <span className="segThumb" />
+      {!preview && <span className="segThumb" />}
       {items.map((item, i) => (
         <button
           key={item}
@@ -162,14 +178,8 @@ export function Segments({ label, items, value, change, icons, swatches }: Segme
           }}
         >
           {icons && <Icon name={icons[i]} />}
-          {swatches && (
-            <span
-              className="swatch"
-              style={{
-                background: i === 0 ? "linear-gradient(112deg,#fff 50%,#353539 50%)" : swatches[i],
-              }}
-            />
-          )}
+          {swatches && <Swatch colors={swatches} index={i} />}
+          {preview?.(i)}
           {item}
         </button>
       ))}

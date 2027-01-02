@@ -69,12 +69,6 @@
   width: 100%;
   text-align: left;
 }
-.navlink:active {
-  transform: scale(0.97);
-}
-.book:active {
-  background: var(--hover);
-}
 .cover,
 .thumb,
 .fragment,
@@ -215,6 +209,10 @@ span.heart {
   margin: -4px;
   scrollbar-width: none;
   overscroll-behavior-inline: contain;
+}
+.authorShelf[data-dragging],
+.authorShelf[data-dragging] .book {
+  cursor: grabbing;
 }
 .authorShelf .tile {
   flex: none;

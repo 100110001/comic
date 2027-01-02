@@ -15,6 +15,7 @@ import 'screens/settings_screen.dart';
 import 'theme.dart';
 import 'tray/close_to_tray.dart';
 import 'widgets/pressable.dart';
+import 'widgets/press_feedback.dart';
 import 'widgets/reading_lists.dart';
 import 'widgets/window_title_bar.dart';
 import 'widgets/theme_fade.dart';
@@ -196,23 +197,30 @@ class _MobileShellState extends ConsumerState<MobileShell> {
         ],
       ),
       bottomNavigationBar: NavigationBar(
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book),
-            label: '首页',
+          PressFeedback(
+            child: NavigationDestination(
+              icon: Icon(Icons.menu_book_outlined),
+              selectedIcon: Icon(Icons.menu_book),
+              label: '首页',
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: '我的',
+          PressFeedback(
+            child: NavigationDestination(
+              icon: Icon(Icons.person_outline),
+              selectedIcon: Icon(Icons.person),
+              label: '我的',
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: '设置',
+          PressFeedback(
+            child: NavigationDestination(
+              icon: Icon(Icons.settings_outlined),
+              selectedIcon: Icon(Icons.settings),
+              label: '设置',
+            ),
           ),
         ],
       ),

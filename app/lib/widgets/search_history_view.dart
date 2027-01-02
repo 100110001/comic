@@ -7,6 +7,7 @@ import '../utils/user_error.dart';
 import 'status_views.dart';
 import 'overflow_tooltip.dart';
 import '../theme.dart';
+import 'press_feedback.dart';
 
 void showSearchHistory(
   BuildContext context, {
@@ -92,7 +93,7 @@ class _SearchHistoryViewState extends ConsumerState<SearchHistoryView> {
                             .clear(source),
                       ),
                 child: const Text('清空'),
-              ),
+              ).withFeedback(),
             ],
           ),
         ),

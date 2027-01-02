@@ -1,7 +1,9 @@
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:comic/widgets/reading_lists.dart';
+import 'package:comic/widgets/press_feedback.dart';
 import 'package:comic/widgets/choice_strip.dart';
+import 'package:comic/widgets/theme_picker.dart';
 import 'package:comic/providers/settings_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:comic/models/chapter.dart';
@@ -254,13 +256,8 @@ void main() {
         final android =
             Theme.of(tester.element(find.text('继续阅读'))).platform ==
             TargetPlatform.android;
-        if (android) {
-          expect(read.height, greaterThanOrEqualTo(kMinInteractiveDimension));
-          expect(
-            favorite.height,
-            greaterThanOrEqualTo(kMinInteractiveDimension),
-          );
-        }
+        expect(read.height, ControlSize.height);
+        expect(favorite.height, ControlSize.height);
         if (width < 720 || android) {
           final content = tester.getRect(find.byType(CustomScrollView));
           expect(read.left, content.left);
@@ -308,17 +305,22 @@ void main() {
       tester.element(find.byType(EditableText)),
     )!;
     final field = border.localToGlobal(Offset.zero) & border.size;
+    expect(find.text('设置'), findsNothing);
+    final headings = [
+      '外观与窗口',
+      '阅读设置',
+      '漫画服务器',
+      '关于',
+    ].map((title) => tester.getTopLeft(find.text(title))).toList();
+    for (var i = 1; i < headings.length; i++) {
+      expect(headings[i].dx, headings.first.dx);
+      expect(headings[i].dy, greaterThan(headings[i - 1].dy));
+    }
+    expect(tester.getTopLeft(find.byType(ThemePicker)).dx, field.left);
+    expect(field.left, greaterThan(headings.first.dx));
     expect(
-      tester.getTopLeft(find.text('外观与窗口')).dy,
-      tester.getTopLeft(find.text('漫画服务器')).dy,
-    );
-    expect(
-      tester.getTopLeft(find.text('阅读设置')).dy,
-      tester.getTopLeft(find.text('关于')).dy,
-    );
-    expect(
-      tester.getTopLeft(find.byType(ChoiceStrip<ThemeMode>)).dx,
       tester.getTopLeft(find.byType(ChoiceStrip<ReadingDirection>)).dx,
+      greaterThan(field.left),
     );
     expect(
       tester.getSize(find.byType(ChoiceStrip<ReadingDirection>)).height,
@@ -328,9 +330,9 @@ void main() {
         .ancestor(of: find.text('从左到右'), matching: find.byType(InkWell))
         .first;
     expect(tester.getSize(segment).height, 28);
-    final tray = find.text('关闭后留在系统托盘');
+    final tray = find.text('关闭窗口时最小化到托盘');
     final track = find.descendant(
-      of: find.widgetWithText(ListTile, '关闭后留在系统托盘'),
+      of: find.widgetWithText(ListTile, '关闭窗口时最小化到托盘'),
       matching: find.byType(AnimatedContainer),
     );
     expect(tester.getSize(track), const Size(40, 24));
@@ -354,7 +356,7 @@ void main() {
       expect(rect.top, field.top);
       expect(rect.bottom, field.bottom);
     }
-    for (final label in ['检查更新', '在 GitHub 打开']) {
+    for (final label in ['检查更新', 'GitHub']) {
       final button = find
           .ancestor(of: find.text(label), matching: find.byType(Material))
           .first;
@@ -616,6 +618,140 @@ void main() {
     );
   });
 
+  testWidgets('手机设置只显示一次地址，控件无额外外边距，选择面板可取消', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.dark),
+          home: const SettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('设置'), findsNothing);
+    expect(find.textContaining('当前生效'), findsNothing);
+    final input = find.byType(TextField);
+    final field = tester.getRect(input);
+    expect(field.height, 32);
+    final actions = find.byWidgetPredicate(
+      (widget) => widget is ButtonStyleButton,
+    );
+    for (final label in ['测试连接', '保存']) {
+      final rect = tester.getRect(
+        find.ancestor(of: find.text(label), matching: actions),
+      );
+      expect(rect.height, 32);
+      expect(rect.top - field.bottom, 10);
+      if (label == '保存') expect(rect.right, field.right);
+    }
+    await tester.enterText(input, 'http://draft.test');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('当前生效'), findsOneWidget);
+    expect(tester.getRect(input), field);
+    expect(find.text('翻页方向'), findsNothing);
+    await tester.tap(find.text('阅读模式'));
+    await tester.pumpAndSettle();
+    expect(find.text('双页阅读'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.text('双页阅读'), findsNothing);
+    expect(find.text('跟随设备'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('手机按钮换行后只在留白扩展点击范围，不抢占上一行', (tester) async {
+    final taps = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.light),
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 100,
+              child: Wrap(
+                runSpacing: 4,
+                children: [
+                  for (final label in ['确认', '取消'])
+                    FilledButton(
+                      onPressed: () => taps.add(label),
+                      child: Text(label),
+                    ).withFeedback(),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final first = tester.getRect(find.widgetWithText(FilledButton, '确认'));
+    final last = tester.getRect(find.widgetWithText(FilledButton, '取消'));
+    expect(last.top - first.bottom, 4);
+    await tester.tapAt(first.bottomCenter - const Offset(0, 2));
+    await tester.pumpAndSettle();
+    await tester.tapAt(last.topCenter - const Offset(0, 1));
+    await tester.pumpAndSettle();
+    expect(taps, ['确认', '取消']);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('32 高按钮在父级空白内可点，短按立即执行，拖动复原，减少动画时不缩放', (tester) async {
+    var taps = 0;
+    for (final reduce in [false, true]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: const Size(390, 844),
+              disableAnimations: reduce,
+            ),
+            child: Scaffold(
+              body: Center(
+                child: FilledButton(
+                  onPressed: () => taps++,
+                  child: const Text('保存'),
+                ).withFeedback(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final button = find.byType(FilledButton);
+      final rect = tester.getRect(button);
+      expect(rect.height, 32);
+      final motion = find
+          .ancestor(of: button, matching: find.byType(AnimatedScale))
+          .first;
+      double scale() => tester.widget<AnimatedScale>(motion).scale;
+      final count = taps;
+      await tester.tapAt(rect.topCenter - const Offset(0, 7));
+      expect(taps, count + 1);
+      await tester.pump();
+      expect(scale(), reduce ? 1 : .97);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(scale(), 1);
+      final gesture = await tester.startGesture(rect.center);
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 30));
+      await tester.pump();
+      expect(scale(), 1);
+      await gesture.cancel();
+      expect(taps, count + 1);
+      Focus.of(tester.element(find.text('保存'))).requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(scale(), reduce ? 1 : .97);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(taps, count + 2);
+      expect(scale(), 1);
+      await tester.pumpAndSettle();
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('手机设置的主题选项在放大字体时自动换行', (tester) async {
     SharedPreferences.setMockInitialValues({});
     PackageInfo.setMockInitialValues(
@@ -655,10 +791,12 @@ void main() {
         .ancestor(of: find.text('跟随系统'), matching: find.byType(InkWell))
         .first;
     expect(tester.getSize(choice).height, greaterThanOrEqualTo(48));
+    await tester.tap(find.text('阅读模式'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('双页阅读'),
       240,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.byType(Scrollable).last,
     );
     await tester.tap(find.text('双页阅读'));
     await tester.pumpAndSettle();
@@ -683,6 +821,7 @@ void main() {
                   width: 204,
                   child: ComicCard(
                     showAuthor: showAuthor,
+                    onTap: () {},
                     comic: const Comic(
                       id: 1,
                       title: longName,
@@ -720,6 +859,17 @@ void main() {
       expect(backdrop().color.a, closeTo(0.05, 0.001));
       expect(backdrop().spreadRadius, showAuthor ? 6 : 4);
       expect(tester.getRect(cover), before);
+      await mouse.down(tester.getCenter(cover));
+      await tester.pump(const Duration(milliseconds: 550));
+      final scale = find
+          .descendant(of: card, matching: find.byType(AnimatedScale))
+          .first;
+      expect(tester.widget<AnimatedScale>(scale).scale, .97);
+      expect(backdrop().color.a, closeTo(.05, .001));
+      expect(Theme.of(tester.element(card)).highlightColor, Colors.transparent);
+      await mouse.cancel();
+      await tester.pumpAndSettle();
+      expect(tester.widget<AnimatedScale>(scale).scale, 1);
       await mouse.moveTo(Offset.zero);
       await tester.pumpAndSettle();
       expect(backdrop().color.a, 0);

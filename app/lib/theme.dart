@@ -1,3 +1,6 @@
+import 'widgets/press_feedback.dart';
+import 'platform.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 // ---- 圆角令牌（浅/深共用） ----
@@ -182,18 +185,23 @@ abstract final class ControlSize {
     vertical: AppSpacing.xxs,
   );
 
+  /// 阅读面板的图标按钮与单行输入框同高，手机横向保留 48。
+  static ButtonStyle inlineIcon(BuildContext context) => IconButton.styleFrom(
+    minimumSize: isDesktopAt(MediaQuery.sizeOf(context).width)
+        ? const Size.square(height)
+        : button,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  );
+
   static BoxConstraints inputConstraints(
     BuildContext context,
     double fontSize,
   ) {
     final lineHeight = MediaQuery.textScalerOf(context).scale(fontSize) * 1.5;
-    final minimum =
-        Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded
-        ? kMinInteractiveDimension
-        : height;
+
     return BoxConstraints.tightFor(
       height: (lineHeight + controlPadding.vertical).clamp(
-        minimum,
+        height,
         double.infinity,
       ),
     );
@@ -269,6 +277,15 @@ ThemeData buildAppTheme(Brightness brightness) {
     labelSmall: TextStyle(fontSize: 14, color: c.text2, letterSpacing: 0),
   ).apply(fontFamily: appFontFamily, fontFamilyFallback: cjkFallback);
 
+  final buttonOverlay = WidgetStateProperty.resolveWith<Color?>((states) {
+    if (states.contains(WidgetState.focused)) {
+      return c.accent.withValues(alpha: .12);
+    }
+    if (states.contains(WidgetState.hovered)) {
+      return c.accent.withValues(alpha: .10);
+    }
+    return Colors.transparent;
+  });
   return ThemeData(
     useMaterial3: true,
     fontFamily: appFontFamily,
@@ -332,18 +349,23 @@ ThemeData buildAppTheme(Brightness brightness) {
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: c.accent,
-        foregroundColor: scheme.onPrimary,
-        minimumSize: ControlSize.button,
-        visualDensity: VisualDensity.standard,
-        padding: ControlSize.controlPadding,
-        textStyle: textTheme.labelMedium,
-        iconSize: ControlSize.icon,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(kRadiusButton),
-        ),
-      ).copyWith(animationDuration: const Duration(milliseconds: 150)),
+      style:
+          FilledButton.styleFrom(
+            backgroundColor: c.accent,
+            foregroundColor: scheme.onPrimary,
+            minimumSize: ControlSize.button,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.standard,
+            padding: ControlSize.controlPadding,
+            textStyle: textTheme.labelMedium,
+            iconSize: ControlSize.icon,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(kRadiusButton),
+            ),
+          ).copyWith(
+            overlayColor: buttonOverlay,
+            animationDuration: const Duration(milliseconds: 150),
+          ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
@@ -351,6 +373,7 @@ ThemeData buildAppTheme(Brightness brightness) {
         backgroundColor: c.surface2,
         side: BorderSide(color: c.border),
         minimumSize: ControlSize.button,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
         padding: ControlSize.controlPadding,
         textStyle: textTheme.labelMedium,
@@ -358,11 +381,12 @@ ThemeData buildAppTheme(Brightness brightness) {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(kRadiusButton),
         ),
-      ),
+      ).copyWith(overlayColor: buttonOverlay),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         minimumSize: ControlSize.button,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         foregroundColor: c.accent,
@@ -371,7 +395,7 @@ ThemeData buildAppTheme(Brightness brightness) {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(kRadiusButton),
         ),
-      ),
+      ).copyWith(overlayColor: buttonOverlay),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: c.surface1,
@@ -503,13 +527,21 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: c.accent),
     iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(
-        iconSize: ControlSize.actionIcon,
-        padding: const EdgeInsets.all(AppSpacing.tight),
-        visualDensity: VisualDensity.standard,
-        minimumSize: const Size.square(ControlSize.height),
-        hoverColor: c.accent.withValues(alpha: 0.12),
-      ),
+      style:
+          IconButton.styleFrom(
+            iconSize: ControlSize.actionIcon,
+            padding: const EdgeInsets.all(AppSpacing.tight),
+            visualDensity: VisualDensity.standard,
+            minimumSize: const Size.square(ControlSize.height),
+            hoverColor: c.accent.withValues(alpha: 0.12),
+            highlightColor: Colors.transparent,
+          ).copyWith(
+            backgroundBuilder: (context, states, child) => PressFeedback(
+              enabled: !states.contains(WidgetState.disabled),
+              scale: .86,
+              child: child!,
+            ),
+          ),
     ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
@@ -526,7 +558,8 @@ ThemeData buildAppTheme(Brightness brightness) {
       radius: const Radius.circular(4),
     ),
     hoverColor: c.accent.withValues(alpha: 0.08),
-    splashColor: c.accent.withValues(alpha: 0.12),
-    highlightColor: c.accent.withValues(alpha: 0.06),
+    splashFactory: NoSplash.splashFactory,
+    splashColor: Colors.transparent,
+    highlightColor: Colors.transparent,
   );
 }

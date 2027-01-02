@@ -11,6 +11,7 @@ import '../providers/reading_progress_provider.dart';
 import '../providers/server_provider.dart';
 import '../services/library_reading_session.dart';
 import '../theme.dart';
+import '../widgets/press_feedback.dart';
 import '../utils/display_title.dart';
 import '../utils/user_error.dart';
 import '../widgets/comic_grid.dart';
@@ -145,15 +146,15 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
               TextButton(
                 onPressed: () => Navigator.pop(dialog),
                 child: const Text('稍后选择'),
-              ),
+              ).withFeedback(),
               TextButton(
                 onPressed: () => Navigator.pop(dialog, false),
                 child: const Text('采用服务器'),
-              ),
+              ).withFeedback(),
               FilledButton(
                 onPressed: () => Navigator.pop(dialog, true),
                 child: const Text('保留本机'),
-              ),
+              ).withFeedback(),
             ],
           ),
         );
@@ -429,7 +430,7 @@ class _Header extends StatelessWidget {
             ? '开始阅读'
             : '暂无章节',
       ),
-    );
+    ).withFeedback();
     final favorite = OutlinedButton.icon(
       onPressed: onToggleFavorite,
       icon: Icon(
@@ -437,7 +438,7 @@ class _Header extends StatelessWidget {
         color: favorited ? c.favorite : c.text2,
       ),
       label: Text(favorited ? '取消收藏' : '收藏漫画'),
-    );
+    ).withFeedback();
     return ComicSummaryActions(read: read, favorite: favorite);
   }
 
@@ -477,7 +478,7 @@ class _Header extends StatelessWidget {
                 iconAlignment: IconAlignment.end,
                 icon: const Icon(Icons.chevron_right, size: 16),
                 label: const Text('看作品'),
-              ),
+              ).withFeedback(),
             ),
             IconButton(
               tooltip: authorFavorited ? '取消收藏作者' : '收藏作者',
@@ -551,7 +552,7 @@ class _CopyTitleState extends State<_CopyTitle> {
             TextButton(
               onPressed: () => setState(() => expanded = !expanded),
               child: Text(expanded ? '收起' : '展开'),
-            ),
+            ).withFeedback(),
         ],
       );
     },
@@ -602,7 +603,7 @@ class _ChapterHeading extends StatelessWidget {
                 reverse();
               },
               label: Text(descending ? '倒序' : '正序'),
-            ),
+            ).withFeedback(),
         ],
       ),
     );

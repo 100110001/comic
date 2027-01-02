@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'cover_favorite.dart';
+import 'press_feedback.dart';
 import 'display_network_image.dart';
 import 'overflow_tooltip.dart';
 import 'loading_placeholders.dart';
@@ -66,109 +67,119 @@ class _ComicCardState extends State<ComicCard> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOut,
-        decoration: BoxDecoration(
-          // 零模糊的底色向外延伸，不占用封面空间，也不改变点击范围。
-          borderRadius: BorderRadius.circular(kRadiusComicHover),
-          boxShadow: [
-            BoxShadow(
-              color: c.text1.withValues(alpha: _hovered ? 0.05 : 0),
-              spreadRadius: widget.showAuthor
-                  ? AppSpacing.tight
-                  : ComicCard.shelfHoverInset,
-            ),
-          ],
-        ),
-        child: Card(
-          color: Colors.transparent,
-          shape: const RoundedRectangleBorder(),
-          clipBehavior: Clip.none,
-          margin: EdgeInsets.zero,
-          child: InkWell(
-            hoverColor: Colors.transparent,
-            borderRadius: BorderRadius.circular(kRadiusCard),
-            onTap: widget.removingFavorite ? null : widget.onTap,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AspectRatio(
-                  aspectRatio: 3 / 4,
-                  child: DecoratedBox(
-                    decoration: comicCoverDecoration,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(kRadiusComicCover),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          comic.coverUrl != null
-                              ? DisplayNetworkImage(
-                                  comic.coverUrl!,
-                                  fit: BoxFit.cover,
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                  errorBuilder: (_, _, _) =>
-                                      _placeholder(context),
-                                )
-                              : _placeholder(context),
-                          Positioned(
-                            top: 8,
-                            left: 8,
-                            child: Consumer(
-                              builder: (context, ref, _) {
-                                final seen = ref.watch(
-                                  personalProvider(comic.serverUrl).select(
-                                    (s) =>
-                                        s.value?.book(comic.id)['seen'] as int?,
-                                  ),
-                                );
-                                final fresh =
-                                    comic.favorited &&
-                                    seen != null &&
-                                    comic.chapterCount > seen;
-                                final status = ref.watch(
-                                  personalProvider(comic.serverUrl)
-                                      .select((s) => s.value?.status(comic.id)),
-                                );
-                                if (status == null ||
-                                    (!fresh && status == ReadingState.unread)) {
-                                  return const SizedBox.shrink();
-                                }
-                                return DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: .7),
-                                    borderRadius: BorderRadius.circular(5),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 3,
+      child: PressFeedback(
+        enabled: widget.onTap != null && !widget.removingFavorite,
+        fade: false,
+        ignoreTopRight: comic.favorited && widget.onRemoveFavorite != null
+            ? CoverFavorite.hitSize(context)
+            : 0,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOut,
+          decoration: BoxDecoration(
+            // 零模糊的底色向外延伸，不占用封面空间，也不改变点击范围。
+            borderRadius: BorderRadius.circular(kRadiusComicHover),
+            boxShadow: [
+              BoxShadow(
+                color: c.text1.withValues(alpha: _hovered ? 0.05 : 0),
+                spreadRadius: widget.showAuthor
+                    ? AppSpacing.tight
+                    : ComicCard.shelfHoverInset,
+              ),
+            ],
+          ),
+          child: Card(
+            color: Colors.transparent,
+            shape: const RoundedRectangleBorder(),
+            clipBehavior: Clip.none,
+            margin: EdgeInsets.zero,
+            child: InkWell(
+              hoverColor: Colors.transparent,
+              borderRadius: BorderRadius.circular(kRadiusCard),
+              onTap: widget.removingFavorite ? null : widget.onTap,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AspectRatio(
+                    aspectRatio: 3 / 4,
+                    child: DecoratedBox(
+                      decoration: comicCoverDecoration,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(kRadiusComicCover),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            comic.coverUrl != null
+                                ? DisplayNetworkImage(
+                                    comic.coverUrl!,
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    errorBuilder: (_, _, _) =>
+                                        _placeholder(context),
+                                  )
+                                : _placeholder(context),
+                            Positioned(
+                              top: 8,
+                              left: 8,
+                              child: Consumer(
+                                builder: (context, ref, _) {
+                                  final seen = ref.watch(
+                                    personalProvider(comic.serverUrl).select(
+                                      (s) =>
+                                          s.value?.book(comic.id)['seen']
+                                              as int?,
                                     ),
-                                    child: Text(
-                                      fresh ? '新章节' : status.label,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 14,
+                                  );
+                                  final fresh =
+                                      comic.favorited &&
+                                      seen != null &&
+                                      comic.chapterCount > seen;
+                                  final status = ref.watch(
+                                    personalProvider(
+                                      comic.serverUrl,
+                                    ).select((s) => s.value?.status(comic.id)),
+                                  );
+                                  if (status == null ||
+                                      (!fresh &&
+                                          status == ReadingState.unread)) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: .7),
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 3,
+                                      ),
+                                      child: Text(
+                                        fresh ? '新章节' : status.label,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 14,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                );
-                              },
+                                  );
+                                },
+                              ),
                             ),
-                          ),
-                          if (comic.favorited)
-                            CoverFavorite(
-                              removing: widget.removingFavorite,
-                              onRemove: widget.onRemoveFavorite,
-                            ),
-                        ],
+                            if (comic.favorited)
+                              CoverFavorite(
+                                removing: widget.removingFavorite,
+                                onRemove: widget.onRemoveFavorite,
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                _Caption(comic: comic, showAuthor: widget.showAuthor),
-              ],
+                  _Caption(comic: comic, showAuthor: widget.showAuthor),
+                ],
+              ),
             ),
           ),
         ),

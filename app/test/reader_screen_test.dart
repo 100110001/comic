@@ -15,6 +15,7 @@ import 'package:comic/models/comic.dart';
 import 'package:comic/models/image_item.dart';
 import 'package:comic/widgets/loading_placeholders.dart';
 import 'package:comic/widgets/reader_images.dart';
+import 'package:comic/widgets/side_panel.dart';
 import 'package:comic/widgets/reader_progress_bar.dart';
 import 'package:comic/providers/comics_providers.dart';
 import 'package:comic/providers/reader_providers.dart';
@@ -169,6 +170,7 @@ void main() {
     int pageCount = 10,
     double pixelRatio = 1,
     double textScale = 1,
+    bool reduceMotion = false,
     MemoryProgressStorage? progressStorage,
     bool routed = false,
     bool viaDetail = false,
@@ -226,8 +228,10 @@ void main() {
         child: MaterialApp(
           theme: buildAppTheme(Brightness.dark),
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              disableAnimations: reduceMotion,
+            ),
             child: child!,
           ),
           home: routed
@@ -740,6 +744,41 @@ void main() {
     expect(find.text('重试加载目录'), findsOneWidget);
   });
 
+  for (final label in ['标记本书已读', '返回书库']) {
+    testWidgets('手机读完后点「$label」下缘不会触发下一个按钮', (t) async {
+      var switches = 0;
+      await pumpReader(
+        t,
+        routed: true,
+        viaDetail: true,
+        pageCount: 1,
+        onNextComic: () async {
+          switches++;
+          return null;
+        },
+      );
+      final c = ProviderScope.containerOf(t.element(find.byType(ReaderScreen)));
+      await t.ensureVisible(find.text('下一本'));
+      await settleReader(t);
+      final button = find.widgetWithText(TextButton, label);
+      final rect = t.getRect(button);
+      expect(rect.height, 32);
+      await t.tapAt(rect.bottomCenter - const Offset(0, 4));
+      await settleReader(t);
+      expect(switches, 0);
+      if (label == '标记本书已读') {
+        expect(find.byType(ReaderScreen), findsOneWidget);
+        expect(
+          c.read(personalProvider('http://example.com')).requireValue.status(1),
+          ReadingState.done,
+        );
+      } else {
+        expect(find.text('阅读入口'), findsOneWidget);
+        expect(c.read(libraryNavigationProvider), 1);
+      }
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }
+
   testWidgets('读完返回书库越过详情并通知首页', (t) async {
     await pumpReader(t, routed: true, viaDetail: true, pageCount: 1);
     final c = ProviderScope.containerOf(t.element(find.byType(ReaderScreen)));
@@ -1002,6 +1041,73 @@ void main() {
     }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
   }
 
+  for (final mobile in [true, false]) {
+    testWidgets(
+      '阅读面板沿贴边方向进出，退场期间连续返回不穿透',
+      (tester) async {
+        await pumpReader(tester, width: mobile ? 390 : 1100, initialPage: 2);
+        if (mobile) {
+          await tester.tapAt(const Offset(160, 260));
+          await tester.pump(const Duration(milliseconds: 80));
+          await tester.tapAt(const Offset(160, 260));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('菜单'));
+        } else {
+          await tester.tapAt(
+            const Offset(200, 200),
+            buttons: kSecondaryMouseButton,
+          );
+        }
+        final panel = find.byType(SidePanel);
+        double position() {
+          final origin = tester.getTopLeft(panel);
+          return mobile ? origin.dy : origin.dx;
+        }
+
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        final entering = position();
+        await tester.pumpAndSettle();
+        final resting = position();
+        expect(entering, greaterThan(resting));
+        await tester.tap(find.text('章节目录'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        final chapter = find.text('共 1 章');
+        final from = tester.getTopLeft(chapter).dx;
+        expect(position(), resting);
+        await tester.pumpAndSettle();
+        expect(from, greaterThan(tester.getTopLeft(chapter).dx));
+        await tester.tap(find.byTooltip('关闭目录'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 90));
+        expect(position(), greaterThan(resting));
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(panel, findsNothing);
+        expect(find.byType(ReaderScreen), findsOneWidget);
+        expectPage(tester, 3);
+      },
+      variant: TargetPlatformVariant.only(
+        mobile ? TargetPlatform.android : TargetPlatform.windows,
+      ),
+    );
+  }
+
+  testWidgets('减少动画时阅读面板立即定位和关闭', (tester) async {
+    await pumpReader(tester, width: 1100, reduceMotion: true);
+    await tester.tapAt(const Offset(200, 200), buttons: kSecondaryMouseButton);
+    await tester.pump();
+    expect(
+      tester.getTopLeft(find.byType(SidePanel)).dx,
+      1100 - SidePanel.width,
+    );
+    await tester.tap(find.byTooltip('关闭阅读设置'));
+    await tester.pump();
+    expect(find.byType(SidePanel), findsNothing);
+    await tester.pumpAndSettle();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('手机系统返回先关闭设置，全部分组展开且关闭入口固定', (tester) async {
     await pumpReader(tester, width: 320, textScale: 2);
     await openReaderSettings(tester);
@@ -1076,6 +1182,68 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('手机阅读面板单行按钮、跳页和分段高 32，独立关闭按钮触控高 48', (tester) async {
+    await pumpReader(
+      tester,
+      width: 390,
+      preferences: const ReaderPreferences(mode: ReaderMode.single),
+    );
+    await openReaderSettings(tester);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(ChoiceStrip<ReaderMode>)).height, 32);
+    expect(
+      tester.getSize(find.byType(ChoiceStrip<ReaderBackground>)).height,
+      32,
+    );
+    expect(
+      tester.getSize(find.byKey(const ValueKey('reader-page-input'))).height,
+      32,
+    );
+    final exit = find.ancestor(
+      of: find.text('退出阅读'),
+      matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+    );
+    expect(tester.getSize(exit).height, 32);
+    expect(tester.getSize(iconButtonWithTooltip('跳转到页码')), const Size(48, 32));
+    expect(tester.getSize(find.byType(SidePanel)).height, 632);
+    expect(find.byTooltip('菜单'), findsNothing);
+    expect(find.byTooltip('下一页'), findsNothing);
+    expect(find.text('测试漫画'), findsOneWidget);
+    final marker = find.byKey(const ValueKey('section-tab-indicator'));
+    final before = tester.getCenter(marker);
+    expect(tester.getSize(marker), const Size(24, 3));
+    await tester.drag(find.text('阅读设置'), const Offset(180, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(marker).dx, greaterThan(before.dx));
+    await tester.tap(find.text('阅读设置'));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(marker), before);
+    final close = tester.getRect(iconButtonWithTooltip('关闭阅读设置'));
+    expect(close.height, 48);
+    await tester.tapAt(close.topCenter + const Offset(0, 2));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('关闭阅读设置'), findsNothing);
+    expect(find.byTooltip('菜单'), findsOneWidget);
+    expect(find.byTooltip('下一页'), findsOneWidget);
+    expect(find.text('测试漫画'), findsOneWidget);
+    expect(find.text('第1话'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('手机横屏可滚动阅读设置，退出操作始终可见', (tester) async {
+    await pumpReader(tester, width: 820);
+    tester.view.physicalSize = const Size(820, 390);
+    await tester.pumpAndSettle();
+    await openReaderSettings(tester);
+    expect(tester.getSize(find.byType(SidePanel)), const Size(640, 390 * .88));
+    expect(tester.getSize(iconButtonWithTooltip('放大')), const Size(48, 32));
+    final bottom = tester.getRect(find.text('退出阅读'));
+    await tester.drag(find.text('阅读模式'), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(find.text('阅读背景').hitTestable(), findsOneWidget);
+    expect(tester.getRect(find.text('退出阅读')), bottom);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('手机阅读背景与设置页双向同步且大字体可用', (tester) async {
     await pumpReader(tester, width: 320, textScale: 2);
     expect(tester.takeException(), isNull);
@@ -1096,13 +1264,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.byType(ChoiceStrip<ReaderBackground>), findsNothing);
+    final current = find.text('护眼米色');
+    await tester.ensureVisible(current);
+    await tester.tap(current);
+    await tester.pumpAndSettle();
     expect(
-      tester
-          .widget<ChoiceStrip<ReaderBackground>>(
-            find.byType(ChoiceStrip<ReaderBackground>),
-          )
-          .value,
-      ReaderBackground.paper,
+      tester.widget<ListTile>(find.widgetWithText(ListTile, '护眼米色')).selected,
+      isTrue,
     );
     final gray = find.text('灰色');
     await tester.ensureVisible(gray);
@@ -1282,7 +1451,7 @@ void main() {
     expect(find.byKey(const ValueKey('reader-zoom')), findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
 
-  testWidgets('单话面板进度在分段切换之前，底部退出与换书同行等高', (tester) async {
+  testWidgets('单话面板进度在标签切换之前，底部退出与换书同行等高', (tester) async {
     await pumpReader(
       tester,
       width: 1200,

@@ -131,14 +131,17 @@ export function Reader() {
           <Images reader={r} />
         )}
       </div>
-      {mobile && r.bar && (
+      {mobile && r.bar && !r.panel && (
         <>
           <div className="readbar row">
             <Tool label="返回上一页" icon="arrow_back" onClick={back} />
-            <span className="grow ellipsis">
-              {r.directoryError ? displayName(r.id) : chapterTitle(r.id, r.current)}
-            </span>
-            <Tool label="菜单" icon="more_horiz" onClick={open} />
+            <div className="grow">
+              <div className="ellipsis">{displayName(r.id)}</div>
+              {!r.directoryError && (
+                <small className="ellipsis">{chapterTitle(r.id, r.current)}</small>
+              )}
+            </div>
+            <Tool label="菜单" icon="tune" onClick={open} />
             <Tool label="关闭控制层" icon="close" onClick={() => r.setBar(false)} />
           </div>
           {!r.stream && !r.failed && (

@@ -1,4 +1,5 @@
 import '../theme.dart';
+import 'press_feedback.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -121,20 +122,20 @@ class AppUpdatePage extends ConsumerWidget {
                         onPressed: busy ? null : notifier.install,
                         icon: const Icon(Icons.download),
                         label: const Text('下载并更新'),
-                      ),
+                      ).withFeedback(),
                       OutlinedButton(
                         onPressed: busy ? null : notifier.check,
                         child: const Text('重新检查'),
-                      ),
+                      ).withFeedback(),
                       if (!state.required)
                         TextButton(
                           onPressed: busy ? null : notifier.dismiss,
                           child: const Text('稍后更新'),
-                        ),
+                        ).withFeedback(),
                       TextButton(
                         onPressed: exitForUpdate,
                         child: const Text('退出应用'),
-                      ),
+                      ).withFeedback(),
                     ],
                   ),
                 ],

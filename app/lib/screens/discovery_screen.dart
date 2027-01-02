@@ -11,6 +11,7 @@ import 'detail_screen.dart';
 import '../widgets/choice_strip.dart';
 import '../platform.dart';
 import '../theme.dart';
+import '../widgets/press_feedback.dart';
 import '../widgets/side_panel.dart';
 import '../widgets/page_heading.dart';
 
@@ -168,13 +169,19 @@ class _DiscoveryState extends ConsumerState<DiscoveryScreen> {
           Flexible(
             fit: FlexFit.tight,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              padding: EdgeInsets.symmetric(
+                horizontal: SidePanel.inset(context),
+                vertical: 16,
+              ),
               child: panel,
             ),
           ),
           const Divider(height: 1),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            padding: EdgeInsets.symmetric(
+              horizontal: SidePanel.inset(context),
+              vertical: 16,
+            ),
             child: LayoutBuilder(
               builder: (context, box) {
                 final stack =
@@ -193,7 +200,7 @@ class _DiscoveryState extends ConsumerState<DiscoveryScreen> {
                           Navigator.pop(context, const LibraryFilters());
                         },
                   child: const Text('清空筛选'),
-                );
+                ).withFeedback();
                 final apply = FilledButton(
                   onPressed: () {
                     widget.onSort!(sort);
@@ -203,7 +210,7 @@ class _DiscoveryState extends ConsumerState<DiscoveryScreen> {
                     );
                   },
                   child: const Text('应用筛选'),
-                );
+                ).withFeedback();
                 return stack
                     ? Column(
                         mainAxisSize: MainAxisSize.min,
@@ -284,7 +291,7 @@ class _DiscoveryState extends ConsumerState<DiscoveryScreen> {
                     days = 0;
                   }),
                   child: const Text('清空筛选'),
-                ),
+                ).withFeedback(),
               ],
             ),
           Expanded(
@@ -298,7 +305,7 @@ class _DiscoveryState extends ConsumerState<DiscoveryScreen> {
                         );
                       },
                       child: const Text('加载失败，点击重试'),
-                    ),
+                    ).withFeedback(),
                   )
                 : ComicGrid(
                     comics: books,

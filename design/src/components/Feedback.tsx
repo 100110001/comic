@@ -2,6 +2,79 @@ import { useLayoutEffect, useRef } from "react";
 import { useApp } from "../model/state";
 import { reduceMotion } from "../model/motion";
 
+// 统一处理触屏、鼠标和键盘。只延长快点时的视觉反馈，不拦截点击或接管手势。
+export function usePressFeedback() {
+  useLayoutEffect(() => {
+    let pressed: HTMLElement | null = null;
+    let pointer: PointerEvent | undefined;
+    let started = 0;
+    let timer: number | undefined;
+    function clear() {
+      clearTimeout(timer);
+      if (pressed) delete pressed.dataset.pressed;
+      pressed = null;
+      pointer = undefined;
+    }
+    function begin(event: PointerEvent | KeyboardEvent) {
+      clear();
+      if (!(event.target instanceof Element)) return;
+      const button = event.target.closest<HTMLElement>("button:enabled, a[href]");
+      if (!button || button.closest(".windowBar, .historyHandle")) return;
+      if (event instanceof PointerEvent) {
+        if (!event.isPrimary || event.button !== 0) return;
+        pointer = event;
+      } else if (event.key === " " && button instanceof HTMLAnchorElement) return;
+      pressed = button;
+      started = performance.now();
+      button.dataset.pressed = "true";
+    }
+    function release() {
+      pointer = undefined;
+      const remaining = 90 - (performance.now() - started);
+      if (remaining > 0) timer = window.setTimeout(clear, remaining);
+      else clear();
+    }
+    const controller = new AbortController();
+    const opts = { capture: true, signal: controller.signal };
+    document.addEventListener("pointerdown", begin, opts);
+    document.addEventListener(
+      "pointermove",
+      (e) => {
+        if (pointer?.pointerId !== e.pointerId) return;
+        if (Math.hypot(e.clientX - pointer.clientX, e.clientY - pointer.clientY) > 6) clear();
+      },
+      opts,
+    );
+    document.addEventListener(
+      "pointerup",
+      (e) => {
+        if (pointer?.pointerId === e.pointerId) release();
+      },
+      opts,
+    );
+    document.addEventListener("pointercancel", clear, opts);
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (!e.repeat && (e.key === " " || e.key === "Enter")) begin(e);
+      },
+      opts,
+    );
+    document.addEventListener(
+      "keyup",
+      (e) => {
+        if (pressed && !pointer && (e.key === " " || e.key === "Enter")) release();
+      },
+      opts,
+    );
+    window.addEventListener("blur", clear, { signal: controller.signal });
+    return () => {
+      controller.abort();
+      clear();
+    };
+  }, []);
+}
+
 // 按钮长按提示和截断文本共用一个顶层浮层。鼠标悬停时不显示。
 export function OverflowTip() {
   const tip = useRef<HTMLDivElement>(null);

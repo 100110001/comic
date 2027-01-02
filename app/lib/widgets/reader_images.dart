@@ -44,6 +44,10 @@ class ReaderPagedView extends StatelessWidget {
       page,
       if (spreadCount == 2) page + 1 < imageCount ? page + 1 : null,
     ];
+    final turnStyle = IconButton.styleFrom(
+      foregroundColor: context.appColors.text1,
+      backgroundColor: context.appColors.readerBar.withValues(alpha: .88),
+    );
     final ordered = rightToLeft ? pages.reversed.toList() : pages;
     return _PageSwipe(
       onLeft: rightToLeft ? onPrevPage : onNextPage,
@@ -90,18 +94,26 @@ class ReaderPagedView extends StatelessWidget {
                       if (controlsVisible) ...[
                         Align(
                           alignment: Alignment.centerLeft,
-                          child: IconButton.filledTonal(
-                            tooltip: rightToLeft ? '下一页' : '上一页',
-                            onPressed: rightToLeft ? onNextPage : onPrevPage,
-                            icon: const Icon(Icons.chevron_left),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: IconButton.filledTonal(
+                              style: turnStyle,
+                              tooltip: rightToLeft ? '下一页' : '上一页',
+                              onPressed: rightToLeft ? onNextPage : onPrevPage,
+                              icon: const Icon(Icons.chevron_left),
+                            ),
                           ),
                         ),
                         Align(
                           alignment: Alignment.centerRight,
-                          child: IconButton.filledTonal(
-                            tooltip: rightToLeft ? '上一页' : '下一页',
-                            onPressed: rightToLeft ? onPrevPage : onNextPage,
-                            icon: const Icon(Icons.chevron_right),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: IconButton.filledTonal(
+                              style: turnStyle,
+                              tooltip: rightToLeft ? '上一页' : '下一页',
+                              onPressed: rightToLeft ? onPrevPage : onNextPage,
+                              icon: const Icon(Icons.chevron_right),
+                            ),
                           ),
                         ),
                       ],

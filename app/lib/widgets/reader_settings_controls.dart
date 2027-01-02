@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/settings_provider.dart';
 import 'choice_strip.dart';
+import 'press_feedback.dart';
+import 'side_panel.dart';
 import '../platform.dart';
 import '../theme.dart';
 
@@ -34,31 +36,37 @@ class _ReaderSettingsControlsState
     extends ConsumerState<ReaderSettingsControls> {
   bool _saving = false;
 
-  Future<void> _save(Future<void> Function() operation) async {
-    setState(() => _saving = true);
-    try {
-      await operation();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('阅读设置保存失败，请重试')));
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  void _update(ReaderPreferences Function(ReaderPreferences) change) =>
-      _save(() => ref.read(readerPreferencesProvider.notifier).update(change));
-
   @override
   Widget build(BuildContext context) {
     final prefs = ref.watch<ReaderPreferences>(readerPreferencesProvider);
+    // 底部面板在窗口跨过断点后仍可操作，保存不能依赖已卸载的设置页。
+    final notifier = ref.watch(readerPreferencesProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    Future<void> update(
+      ReaderPreferences Function(ReaderPreferences) change,
+    ) async {
+      if (mounted) setState(() => _saving = true);
+      try {
+        await notifier.update(change);
+      } catch (_) {
+        if (messenger.mounted) {
+          messenger.showSnackBar(const SnackBar(content: Text('阅读设置保存失败，请重试')));
+        }
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+    }
+
     final desktop = isDesktopAt(MediaQuery.sizeOf(context).width);
     final continuous =
         prefs.effectiveMode(desktop: desktop) == ReaderMode.continuous;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: widget.compact
+          ? 20
+          : desktop
+          ? 16
+          : 0,
       children: [
         _row(
           '阅读模式',
@@ -73,14 +81,10 @@ class _ReaderSettingsControlsState
               Icons.view_day_outlined,
             ],
             prefs.mode,
-            (value) => _update((p) => p.copyWith(mode: value)),
+            (value) => update((p) => p.copyWith(mode: value)),
           ),
         ),
-        if (continuous && widget.zoomControls != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: widget.zoomControls,
-          ),
+        if (continuous && widget.zoomControls != null) widget.zoomControls!,
         if (!continuous) ...[
           _row(
             '翻页方向',
@@ -88,7 +92,7 @@ class _ReaderSettingsControlsState
               readingDirectionLabels,
               const [Icons.arrow_forward, Icons.arrow_back],
               prefs.direction,
-              (value) => _update((p) => p.copyWith(direction: value)),
+              (value) => update((p) => p.copyWith(direction: value)),
             ),
           ),
           _row(
@@ -101,7 +105,7 @@ class _ReaderSettingsControlsState
                 Icons.aspect_ratio,
               ],
               prefs.fit,
-              (value) => _update((p) => p.copyWith(fit: value)),
+              (value) => update((p) => p.copyWith(fit: value)),
             ),
           ),
         ],
@@ -112,7 +116,7 @@ class _ReaderSettingsControlsState
             value: prefs.background,
             onChanged: _saving
                 ? null
-                : (value) => _update((p) => p.copyWith(background: value)),
+                : (value) => update((p) => p.copyWith(background: value)),
             iconBuilder: (value) => Container(
               width: ControlSize.icon,
               height: ControlSize.icon,
@@ -138,11 +142,26 @@ class _ReaderSettingsControlsState
     );
   }
 
-  Widget _row(String title, Widget control) => Padding(
-    padding: EdgeInsets.symmetric(vertical: widget.compact ? 6 : 8),
-    child: ChoiceRow(title, control),
-  );
-  Widget _choices<T>(
+  Widget _row<T>(String title, ChoiceStrip<T> control) {
+    if (!widget.compact && !isDesktopAt(MediaQuery.sizeOf(context).width)) {
+      return _MobileChoice<T>(title, control);
+    }
+    if (!widget.compact) return ChoiceRow(title, control);
+    return Column(
+      spacing: 10,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(fontWeight: FontWeight.w500),
+        ),
+        control,
+      ],
+    );
+  }
+
+  ChoiceStrip<T> _choices<T>(
     Map<T, String> labels,
     List<IconData> icons,
     T selected,
@@ -153,4 +172,137 @@ class _ReaderSettingsControlsState
     value: selected,
     onChanged: _saving ? null : onChanged,
   );
+}
+
+class _MobileChoice<T> extends StatelessWidget {
+  const _MobileChoice(this.title, this.control);
+  final String title;
+  final ChoiceStrip<T> control;
+
+  Future<void> _choose(BuildContext context) async {
+    final selected = await showModalBottomSheet<T>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: false,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 640),
+      backgroundColor: context.appColors.surface1,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (context) => SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PanelHeader(
+              title: Text(title),
+              showDivider: false,
+              onClose: () => Navigator.pop(context),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                child: Column(
+                  children: [
+                    for (final (i, entry) in control.labels.entries.indexed)
+                      PressFeedback(
+                        scale: 1,
+                        child: ListTile(
+                          selected: entry.key == control.value,
+                          selectedColor: context.appColors.text1,
+                          selectedTileColor: context.appColors.surface2,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(kRadiusCard),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                          ),
+                          horizontalTitleGap: 12,
+                          minTileHeight: kMinInteractiveDimension,
+                          minLeadingWidth: 20,
+                          leading:
+                              control.iconBuilder?.call(entry.key) ??
+                              Icon(
+                                control.icons[i],
+                                size: ControlSize.actionIcon,
+                              ),
+                          title: Text(
+                            entry.value,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: entry.key == control.value
+                                  ? FontWeight.w500
+                                  : FontWeight.w400,
+                            ),
+                          ),
+                          trailing: entry.key == control.value
+                              ? const Icon(Icons.check, size: 20)
+                              : null,
+                          onTap: () => Navigator.pop(context, entry.key),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (selected != null && selected != control.value) {
+      control.onChanged?.call(selected);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    final text = Theme.of(context).textTheme;
+    return PressFeedback(
+      scale: 1,
+      enabled: control.onChanged != null,
+      child: InkWell(
+        onTap: control.onChanged == null ? null : () => _choose(context),
+        child: Container(
+          alignment: Alignment.centerLeft,
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(title, style: text.bodyMedium),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    if (control.iconBuilder != null)
+                      control.iconBuilder!(control.value),
+                    Flexible(
+                      child: Text(
+                        control.labels[control.value]!,
+                        style: text.bodySmall,
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right,
+                      color: c.text2,
+                      size: ControlSize.actionIcon,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

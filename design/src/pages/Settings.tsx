@@ -1,21 +1,124 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ComponentProps } from "react";
 import { version } from "../../../version.json";
-import { Choice, Icon, Range, Tool } from "../components/Controls";
+import { Choice, Icon, Range, Segments, Swatch, Tool } from "../components/Controls";
+import { Modal } from "../components/Modal";
 import { options, backgrounds, readingMode, useApp, params } from "../model/state";
 
 const latest = version.replace(/\d+$/, (n) => String(Number(n) + 1));
 const wait = () => new Promise((resolve) => setTimeout(resolve, 600));
+
+// 复用同一幅山景，跟随系统时左右各显示一种主题。
+function ThemePreview({ dark }: { dark: boolean }) {
+  return (
+    <svg viewBox="0 0 160 72" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="160" height="72" fill={dark ? "#272e40" : "#e3e9f1"} />
+      {dark ? (
+        <g fill="#eef2fb">
+          <path d="M124 11a10 10 0 1 0 10 13 11 11 0 0 1-10-13" />
+          <path d="M97 17h2v2h-2zM74 9h1v1h-1zM140 33h1v1h-1zM109 30h1v1h-1zM38 16h2v2h-2zM20 30h1v1h-1z" />
+        </g>
+      ) : (
+        <circle cx="39" cy="22" r="10" fill="#fff" />
+      )}
+      <path
+        d="M0 45 22 32 45 44 79 16 88 24 92 23 118 45 141 34 160 43V72H0Z"
+        fill={dark ? "#48546c" : "#bcc9d8"}
+      />
+      <path
+        d="M60 32 79 16 88 24 92 23 105 34 92 28 86 30 79 24 72 30 70 28Z"
+        fill={dark ? "#818ba1" : "#fff"}
+      />
+      <path
+        d="M0 40 25 50 44 43 91 61 132 42 143 44 160 36V72H0Z"
+        fill={dark ? "#333d51" : "#94a5ba"}
+      />
+      <path d="M0 48 38 59 70 51 112 63 160 48V72H0Z" fill={dark ? "#161d2b" : "#66788e"} />
+    </svg>
+  );
+}
+
+function ThemePicker() {
+  const { settings, configure } = useApp();
+  return (
+    <Segments
+      label="主题模式"
+      items={options.theme}
+      value={settings.theme}
+      change={(theme) => configure({ theme })}
+      preview={(index) => (
+        <span className="themePreview">
+          {index !== 2 && <ThemePreview dark={false} />}
+          {index !== 1 && <ThemePreview dark />}
+          {settings.theme === index && <Icon name="check" />}
+        </span>
+      )}
+    />
+  );
+}
+
+function MobileChoice({
+  label,
+  items,
+  value,
+  change,
+  icons,
+  swatches,
+}: ComponentProps<typeof Choice>) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="preferenceRow" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        {label}
+        <span className="row">
+          {swatches && <Swatch colors={swatches} index={value} />}
+          {items[value]}
+          <Icon name="chevron_right" />
+        </span>
+      </button>
+      {open && (
+        <Modal className="choiceSheet" mode="sheet" label={label} onClose={() => setOpen(false)}>
+          {(dismiss) => (
+            <>
+              <div className="panehead">
+                <h2>{label}</h2>
+                <Tool label="关闭" icon="close" onClick={() => dismiss()} />
+              </div>
+              <div className="pane">
+                {items.map((item, index) => (
+                  <button
+                    key={item}
+                    aria-pressed={index === value}
+                    onClick={() => dismiss(() => change(index))}
+                  >
+                    {icons && <Icon name={icons[index]} />}
+                    {swatches && <Swatch colors={swatches} index={index} />}
+                    {item}
+                    {index === value && <Icon name="check" />}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </Modal>
+      )}
+    </>
+  );
+}
+
 export function ReadingChoices({
   zoom,
   setZoom,
+  compact = false,
 }: {
   zoom?: number;
   setZoom?: (value: number) => void;
+  compact?: boolean;
 }) {
   const { settings, mobile, configure } = useApp();
+  const Option = compact ? MobileChoice : Choice;
   return (
     <div className="readerOptions">
-      <Choice
+      <Option
         label="阅读模式"
         items={options.mode}
         icons={[
@@ -58,14 +161,14 @@ export function ReadingChoices({
         )
       ) : (
         <>
-          <Choice
+          <Option
             label="翻页方向"
             items={options.direction}
             icons={["arrow_forward", "arrow_back"]}
             value={settings.direction}
             change={(direction) => configure({ direction })}
           />
-          <Choice
+          <Option
             label="页面适配"
             items={options.fit}
             icons={["fit_screen_outlined", "swap_horiz", "aspect_ratio"]}
@@ -74,7 +177,7 @@ export function ReadingChoices({
           />
         </>
       )}
-      <Choice
+      <Option
         label="阅读背景"
         items={options.canvas}
         swatches={backgrounds}
@@ -159,45 +262,49 @@ function Server({ server }: { server: ReturnType<typeof useServer> }) {
         <Icon name="dns_outlined" />
         漫画服务器
       </h2>
-      <p className="sub">当前生效：{settings.server}</p>
-      <form
-        className="serverRow"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void run(true);
-        }}
-      >
-        <input
-          className="field grow"
-          inputMode="url"
-          autoCorrect="off"
-          disabled={busy === "save"}
-          aria-label="服务器地址"
-          value={serverDraft}
-          placeholder="http://192.168.1.100:8888"
-          onChange={(e) => edit(e.target.value)}
-        />
-        <div className="wrap">
-          <button className="action" type="button" disabled={!!busy} onClick={() => run(false)}>
-            {busy === "test" ? <span className="spinner" /> : <Icon name="wifi_tethering" />}
-            {busy === "test" ? "测试中…" : "测试连接"}
-          </button>
-          <button className="action solid" disabled={!!busy}>
-            {busy === "save" ? <span className="spinner" /> : <Icon name="save_outlined" />}
-            {busy === "save" ? "保存中…" : "保存"}
-          </button>
-        </div>
-      </form>
-      {result && (
-        <p className="sub" id="testResult" data-success={!!tested} role="status">
-          {result}
-        </p>
-      )}
-      {saved && (
-        <p className="sub" role="status">
-          {saved}
-        </p>
-      )}
+      <div className="preferenceBody">
+        <form
+          className="serverRow"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(true);
+          }}
+        >
+          <label className="serverAddress">
+            <input
+              className="field grow"
+              inputMode="url"
+              autoCorrect="off"
+              disabled={busy === "save"}
+              aria-label="服务器地址"
+              value={serverDraft}
+              placeholder="http://192.168.1.100:8888"
+              onChange={(e) => edit(e.target.value)}
+            />
+          </label>
+          <div className="wrap">
+            <button className="action" type="button" disabled={!!busy} onClick={() => run(false)}>
+              {busy === "test" ? <span className="spinner" /> : <Icon name="wifi_tethering" />}
+              {busy === "test" ? "测试中…" : "测试连接"}
+            </button>
+            <button className="action solid" disabled={!!busy}>
+              {busy === "save" ? <span className="spinner" /> : <Icon name="save_outlined" />}
+              {busy === "save" ? "保存中…" : "保存"}
+            </button>
+          </div>
+        </form>
+        {serverDraft !== settings.server && <p className="sub">当前生效：{settings.server}</p>}
+        {result && (
+          <p className="sub" id="testResult" data-success={!!tested} role="status">
+            {result}
+          </p>
+        )}
+        {saved && (
+          <p className="sub" role="status">
+            {saved}
+          </p>
+        )}
+      </div>
     </section>
   );
 }
@@ -236,34 +343,38 @@ function About({ update }: { update: Session["update"] }) {
         <Icon name="info_outline" />
         关于
       </h2>
-      <div className="wrap spread">
-        <small>Comic v{version}</small>
-        <div className="wrap">
-          <button className="action tonal" disabled={!!busy} onClick={() => check()}>
-            {busy === "正在检查更新…" ? "检查中…" : "检查更新"}
-          </button>
-          <a
-            className="minor"
-            target="_blank"
-            rel="noreferrer"
-            href="https://github.com/100110001/comic/releases/latest"
-          >
-            <Icon name="open_in_new" />在 GitHub 打开
-          </a>
+      <div className="preferenceBody">
+        <div className="wrap spread aboutRow">
+          <span>
+            Comic <small>v{version}</small>
+          </span>
+          <div className="wrap">
+            <button className="action tonal" disabled={!!busy} onClick={() => check()}>
+              {busy === "正在检查更新…" ? "检查中…" : "检查更新"}
+            </button>
+            <a
+              className="minor"
+              target="_blank"
+              rel="noreferrer"
+              href="https://github.com/100110001/comic/releases/latest"
+            >
+              GitHub <Icon name="open_in_new" />
+            </a>
+          </div>
         </div>
+        {busy && <progress aria-label={busy} />}
+        {result && <p role="status">{result}</p>}
+        {available && (
+          <div className="updateNotes">
+            <p>发现新版本 v{latest}</p>
+            <p>{notes}</p>
+            <button className="action solid" disabled={!!busy} onClick={() => check(true)}>
+              <Icon name="download" />
+              下载并更新
+            </button>
+          </div>
+        )}
       </div>
-      {busy && <progress aria-label={busy} />}
-      {result && <p role="status">{result}</p>}
-      {available && (
-        <div className="updateNotes">
-          <p>发现新版本 v{latest}</p>
-          <p>{notes}</p>
-          <button className="action solid" disabled={!!busy} onClick={() => check(true)}>
-            <Icon name="download" />
-            下载并更新
-          </button>
-        </div>
-      )}
     </section>
   );
 }
@@ -319,25 +430,14 @@ export function Settings({ session }: { session: Session }) {
   const { settings, mobile, configure } = useApp();
   const drag = useRef(0);
   return (
-    <>
-      <header className="pageHeader">
-        <div className="head">
-          <h1>设置</h1>
-        </div>
-      </header>
-      <div className="settingsContent">
-        <section className="box">
-          <h2>
-            <Icon name="contrast_rounded" />
-            {mobile ? "外观" : "外观与窗口"}
-          </h2>
-          <Choice
-            label="主题模式"
-            items={options.theme}
-            icons={["desktop_windows_outlined", "light_mode_outlined", "dark_mode_outlined"]}
-            value={settings.theme}
-            change={(theme) => configure({ theme })}
-          />
+    <div className="settingsContent" role="region" aria-label="设置">
+      <section className="box">
+        <h2>
+          <Icon name="contrast_rounded" />
+          {mobile ? "外观" : "外观与窗口"}
+        </h2>
+        <div className="preferenceBody">
+          <ThemePicker />
           {!mobile && (
             <button
               className="item tray"
@@ -356,21 +456,21 @@ export function Settings({ session }: { session: Session }) {
                 })
               }
             >
-              关闭后留在系统托盘
+              关闭窗口时最小化到托盘
               <span className="track" />
             </button>
           )}
-        </section>
-        <section className="box">
-          <h2>
-            <Icon name="menu_book_outlined" />
-            阅读设置<small>适用于所有漫画</small>
-          </h2>
-          <ReadingChoices />
-        </section>
-        <Server server={session.server} />
-        <About update={session.update} />
-      </div>
-    </>
+        </div>
+      </section>
+      <section className="box">
+        <h2>
+          <Icon name="menu_book_outlined" />
+          阅读设置<small>适用于所有漫画</small>
+        </h2>
+        <ReadingChoices compact={mobile} />
+      </section>
+      <Server server={session.server} />
+      <About update={session.update} />
+    </div>
   );
 }
