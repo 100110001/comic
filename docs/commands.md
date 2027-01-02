@@ -18,7 +18,7 @@
 
 | 命令 | 用途及实际影响 |
 | --- | --- |
-| `npm run dev` | 使用 `node --watch --watch-preserve-output src/server.ts` 启动开发服务并保留重启日志。端口被占用时子进程非零退出，不自动清理端口 |
+| `npm run dev` | 启动开发服务并保留重启日志。Windows 只监听 `src`，其他平台监听入口和已加载的模块。端口被占用时子进程非零退出，不自动清理端口 |
 | `npm run stop` | 手动强制终止 Windows 配置端口上的监听进程，不核实进程身份；其他平台提示跳过 |
 | `npm run build` | 编译 TypeScript 到 `dist/` |
 | `npm run start` | 运行已编译的 `dist/server.js`，需先构建 |
@@ -311,7 +311,7 @@ SQLite 开启 WAL，写入使用短事务。图片按最多 200 条一批提交�
 从 `backend/` 启动服务或执行维护命令时，Node.js 使用 `process.loadEnvFile()` 读取当前工作目录的 `.env`，进程中已有的变量优先。若所需变量均已由系统提供，可省略该文件。文件存在但无法读取时，请检查路径和访问权限。路径含空格或 `#` 时请加引号，例如 `COMIC_ROOT='E:/Comic Books #1'`。
 
 在 `backend/.env` 设置 `PORT=8888` 和 `COMIC_ROOT`，再核对 `COMIC_DB_PATH`。端口只接受 1 至 65535 的十进制整数，允许前导零。空白、空串、`1e3` 和 `8888abc` 均无效。SQLite 与 Keyv 无需额外配置数据库或缓存端口。
-`npm run dev` 在入口或已加载的模块变更时重启服务。修改 `.env` 后请手动重启，未导入的文件也不在默认监视范围内。
+Windows 的 `npm run dev` 使用 `--watch-path=src`，修改 `src` 内文件会重启服务，更新依赖或 `package.json` 后请手动重启。其他平台使用 `--watch`，仅入口和已加载的模块变化会触发重启。各平台修改 `.env` 后都需手动重启。维护任务运行时避免修改监听范围内的文件。
 服务子进程失败后，Node.js 监视器可能仍在等待文件变更。
 监视器存活不代表后端已启动，可访问 `/api/ready` 确认。`npm run start` 的启动失败也会返回失败；但控制台中断
 可能同时作用于 npm 和服务子进程，两者的退出状态不一定相同，详见下表。
