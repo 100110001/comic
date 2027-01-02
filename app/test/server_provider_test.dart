@@ -1,11 +1,13 @@
 import 'package:comic/providers/settings_provider.dart';
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:comic/providers/server_provider.dart';
 import 'package:comic/providers/server_data.dart';
 import 'package:comic/services/api_client.dart';
 import 'package:comic/utils/user_error.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -65,6 +67,46 @@ class _ReloadingPreferencesStore extends InMemorySharedPreferencesStore {
 }
 
 void main() {
+  testWidgets('Android 调试版仅在没有保存地址时使用本机调试配置', (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    String? address = '  http://dev.example.test:8888/\n';
+    var reads = 0;
+    messenger.setMockMessageHandler('flutter/assets', (message) async {
+      expect(
+        utf8.decode(message!.buffer.asUint8List()),
+        'comic-debug-server.txt',
+      );
+      reads++;
+      return address == null
+          ? null
+          : ByteData.sublistView(utf8.encode(address));
+    });
+    addTearDown(() {
+      messenger.setMockMessageHandler('flutter/assets', null);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    SharedPreferences.setMockInitialValues({});
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    expect(await loadServerUrl(), defaultServerUrl);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    SharedPreferences.setMockInitialValues({'serverUrl': 'https://saved.test'});
+    expect(await loadServerUrl(), 'https://saved.test');
+    expect(reads, 0);
+    SharedPreferences.setMockInitialValues({});
+    expect(await loadServerUrl(), 'http://dev.example.test:8888');
+    expect(
+      (await SharedPreferences.getInstance()).containsKey('serverUrl'),
+      isFalse,
+    );
+    address = 'http://dev.example.test/invalid';
+    expect(await loadServerUrl(), defaultServerUrl);
+    address = null;
+    expect(await loadServerUrl(), defaultServerUrl);
+    expect(reads, 3);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   test('未配置服务器时仅访问本机，已保存的有效地址优先', () async {
     SharedPreferences.setMockInitialValues({});
     expect(await loadServerUrl(), 'http://127.0.0.1:8888');

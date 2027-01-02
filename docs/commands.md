@@ -65,6 +65,7 @@
 | `dart format --output=none --set-exit-if-changed lib/ test/` | 只检查格式，格式不符时失败；CI 门禁 |
 | `flutter analyze` | 静态分析与 `flutter_lints` 校验，CI 门禁 |
 | `flutter test` | 执行测试，变更完成门禁 |
+| `flutter run` | Windows 上只连接一台 Android 设备且未运行其他模拟器时，自动选中这台设备。要运行桌面或浏览器版本，使用下方指定平台的命令。 |
 | `flutter run -d windows` | 运行 Windows 应用 |
 | `flutter run -d chrome` | 启动 Flutter Web 阅读器，默认地址为 [http://localhost:8080](http://localhost:8080)，端口由 [web_dev_config.yaml](../app/web_dev_config.yaml) 配置 |
 | `flutter devices` | 列出设备，随后可用 `flutter run -d <设备 ID>` |
@@ -84,12 +85,9 @@
 
 Android 仅默认的 debug 模式使用独立应用 ID。`--profile` 和 `--release` 仍使用正式版 ID，保留正式版数据时请勿用这两种模式调试。
 
-Windows 上如果 Kotlin 报 `this and base files have different roots`，在 `app/` 下将 Pub 缓存设到项目所在盘，再在同一 PowerShell 窗口运行调试命令。新开终端需重新设置该变量。
+真机上的 `127.0.0.1` 指向设备自身。要让 `Comic Dev` 默认连接开发电脑，在 `app/android/app/src/debug/assets/flutter_assets/comic-debug-server.txt` 中写一行设备能访问的地址，例如 `http://192.168.1.10:8888`。这个文件由 Git 忽略，只打进调试包，请勿写入凭据。电脑 IP 变化后修改文件，停止调试再执行 `flutter run`。设置页已保存的地址优先。
 
-```powershell
-$env:PUB_CACHE = Join-Path (Split-Path $PWD.Path -Parent) '.dart_tool\pub-cache'
-flutter pub get
-```
+Windows 上可直接使用默认 Pub 缓存。Android 工程与插件源码不在同一盘时，Gradle 只对跨盘插件关闭 Kotlin 增量编译，无需设置 `PUB_CACHE` 或添加 `--no-pub`。
 
 Windows 首次调试需要编译窗口和托盘原生库。建议在同一终端运行测试和调试，避免同时构建
 Debug 和 Release。若启动反复变慢，用 `flutter run -d windows -v` 查看

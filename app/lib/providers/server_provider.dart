@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -44,12 +45,22 @@ String normalizeServerUrl(String input) {
 Future<String> loadServerUrl() async {
   final prefs = await SharedPreferences.getInstance();
   final stored = prefs.get(_serverUrlKey);
-  if (stored is! String) return defaultServerUrl;
   try {
-    return normalizeServerUrl(stored);
+    if (stored is String) return normalizeServerUrl(stored);
+    if (stored == null &&
+        kDebugMode &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android) {
+      final address = await rootBundle.loadString(
+        'comic-debug-server.txt',
+        cache: false,
+      );
+      return normalizeServerUrl(address);
+    }
   } catch (_) {
-    return defaultServerUrl;
+    // 调试地址文件可选。缺少文件或地址无效时仍允许进入设置页。
   }
+  return defaultServerUrl;
 }
 
 final serverSessionProvider =
