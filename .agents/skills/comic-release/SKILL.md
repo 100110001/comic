@@ -23,6 +23,6 @@ description: 评估 Comic 任务 PR 的三端版本影响、准备同一 PR 的�
 
 ## 合并后核对
 
-- 对照 [.github/workflows/ci.yml](../../../.github/workflows/ci.yml) 确认目标 PR 已合并到 `main`。未合并则返回 PR 链接。对合并提交的文件运行 `./scripts/validate-release.ps1 -Version <版本>`，核对主分支三端检查、[发布工作流](../../../.github/workflows/release.yml)、标签指向和正式 Release。
+- 对照 [.github/workflows/ci.yml](../../../.github/workflows/ci.yml) 确认目标 PR 已合并到 `main`。未合并则返回 PR 链接。对合并提交的文件运行 `./scripts/validate-release.ps1 -Version <版本>`，核对主分支四项 CI 检查、[发布工作流](../../../.github/workflows/release.yml)、标签指向和正式 Release。
 - 只有工作流成功且非草稿、非预发布的五项资产完整才报告成功，附工作流和 Release 链接。否则说明失败阶段或尚在等待的检查。
 - 只有用户要求重试时才按发版操作恢复。创建标签前重跑原主分支 CI 失败任务，已有标签时用主分支流程与原标签源码重试。禁止移动标签、覆盖正式版、代替用户合并、擅自部署或迁移。

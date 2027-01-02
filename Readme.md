@@ -168,12 +168,14 @@ Keyv 缓存随进程退出而释放。若需让运行中的后端忽略旧缓存
 | `app/` | `dart format --output=none --set-exit-if-changed lib/ test/`、`flutter analyze`、`flutter test` |
 | `backend/` | `npm run lint`、`npm run test` |
 | `web/` | `pnpm run lint`、`pnpm run build` |
+| `design/`（原型或共用资源变化时） | `pnpm run lint`、`pnpm run build` |
 
 后端测试会先构建，再使用临时文件运行，不扫描真实漫画库。依赖升级、自动修复、
 客户端打包与发版步骤见[项目命令速查](docs/commands.md)。
 
-`main` 只接受 PR。任务分支须包含最新 `main`，且 `check`、`backend-check`、`web-check`
-都通过后才能合并。详见[合并前检查](docs/commands.md#合并前检查)。合并后主分支会再次运行 CI。
+`main` 只接受 PR。任务分支须包含最新 `main`，且 `check`、`backend-check`、`web-check`、`design-check`
+都通过后才能合并。原型检查[按改动范围执行](specs/project-layout.convention.md#主分支保护与-ci)，
+详见[合并前检查](docs/commands.md#合并前检查)。合并后主分支会再次运行 CI。
 
 后端从 `backend/` 执行 `npm run build` 和 `npm run start`，独立提供 API 和图片。管理端按需单独部署，详见[Web 开发说明](web/README.md)。
 
@@ -192,4 +194,4 @@ Keyv 缓存随进程退出而释放。若需让运行中的后端忽略旧缓存
 
 每次改动都要[分别评估系统版本和最低支持版本](specs/versioning.convention.md#每次改动的版本评估)。业务请求携带 `X-Comic-Version`（调用方版本）和 `X-Comic-Minimum-Version`（调用方要求的最低后端版本）。出现 HTTP 412 时，通过 `GET /api/health` 确认需要升级哪一端。健康、就绪和直接图片请求不要求版本头。
 
-需要发布时在同一个 PR [准备版本](docs/commands.md#powershell-手动发版)。用户合并后，主分支三端检查通过即自动打标签并发布，资产核验后才公布更新清单。部署与数据库迁移另行安排。
+需要发布时在同一个 PR [准备版本](docs/commands.md#powershell-手动发版)。用户合并后，主分支四项检查通过即自动打标签并发布，资产核验后才公布更新清单。部署与数据库迁移另行安排。

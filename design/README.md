@@ -69,6 +69,18 @@ pnpm run dev --port 5174
 
 书库、搜索历史和阅读进度按模拟服务器地址分组，存储在当前站点的 `design.books` 中。外观与阅读偏好保存在 `design.settings`。删除这两个本地存储项并刷新可恢复示例数据。服务器验证、同步、打开文件夹、托盘和安装更新只演示交互。原型不读取业务数据库，不请求漫画服务。
 
+## 持续集成
+
+PR 和 `main` 推送都会显示 `design-check`。改动 `design/`、`app/assets/fonts/`、`app/web/icons/`、根目录 `version.json` 或 CI 等共享文件时，检查会安装锁定依赖并执行以下命令。完整范围见[工程约定](../specs/project-layout.convention.md#主分支保护与-ci)。
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm run lint
+pnpm run build
+```
+
+检查覆盖格式、静态分析、类型和生产构建。构建结果在 `dist/`，不随应用发布。界面和手势仍按[交互对照清单](交互对照.md)分别验收。
+
 ## 维护
 
 - `src/pages` 组织页面，`src/components` 存放共用控件、书架卡片和阅读面板。
@@ -77,4 +89,3 @@ pnpm run dev --port 5174
 - 封面与示例页已从早期原型迁入 `src/assets`，多部作品共用示例图片。
 - 图标使用 Flutter SDK 所带的 [Google Material Icons](https://fonts.google.com/icons)，按客户端源码中引用的图标裁剪字体，遵循 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。字体许可随构建输出到 `licenses/`。
 - 日常预览直接使用 `src/assets/MaterialIcons.otf` 和 `icons.json`。客户端更换图标或升级 SDK 后，在 Windows x64 下从 `design/` 运行 `node scripts/sync-icons.mjs "<Flutter SDK 目录>"` 重新生成这两个文件。组件里的 `name` 与 Flutter 的 `Icons` 成员名一致。
-- 修改原型后在本目录运行 `pnpm run lint` 和 `pnpm run build`，构建结果在 `dist/`。

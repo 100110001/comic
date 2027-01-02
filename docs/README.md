@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | 开发与提交 | [命令速查](commands.md) | [提交前检查](../Readme.md#检查与部署) · [版本检查](commands.md#改完代码后检查版本) |
 | 设计 Flutter 客户端界面 | [设计先行流程](../specs/development.convention.md#flutter-客户端设计先行) | [启动原型](../design/README.md#本地预览) · [Windows 和 Android 交互对照](../design/交互对照.md) · [界面验收](../specs/ui-style.convention.md#flutter-原型与客户端验收) |
-| PR 无法合并 | [合并前检查](commands.md#合并前检查) | [主分支保护](../AGENTS.md#主分支保护) · [GitHub 规则集](https://github.com/100110001/comic/rules/29661988) |
+| PR 无法合并 | [合并前检查](commands.md#合并前检查) | [主分支保护](../AGENTS.md#主分支保护) · [GitHub 规则集](https://github.com/100110001/Comic/rules/31040058) |
 | 使用项目技能 | [开发与发布入口](commands.md#项目技能与聊天命令) | [开发与规范维护](../specs/development.convention.md) · [版本与更新](../specs/versioning.convention.md) |
 | 同步失败或出现大量缺失 | [缺失预览与同步](commands.md#缺失预览与同步) | [同步结果与历史](commands.md#同步结果与历史) · [维护锁](commands.md#本地维护互斥) |
 | 接入或修改 API | [接口清单](API接口清单.md) | [字段与响应标准](API字段与响应标准.md) · [输入约束](API字段与响应标准.md#输入约束) |
