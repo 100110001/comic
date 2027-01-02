@@ -1,9 +1,9 @@
 import { Modal } from "../components/Modal";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RefreshList } from "../components/RefreshList";
 import { Grid } from "../components/Catalog";
 import { Choice, Icon, Status, Tool } from "../components/Controls";
-import { age, authors, titles } from "../model/catalog";
+import { age, authors, compareTitles, titles } from "../model/catalog";
 import { defaults, useApp } from "../model/state";
 
 const days = [0, 3, 7, 14, 30, 90];
@@ -12,10 +12,11 @@ function active(filters: typeof defaults) {
 }
 
 function Filters({ close }: { close: () => void }) {
-  const { mobile, filters, setFilters, toTop } = useApp();
+  const { mobile, filters, setFilters, setLoaded, toTop } = useApp();
   const [draft, set] = useState(filters);
   function apply(value: typeof defaults) {
     setFilters(value);
+    setLoaded((old) => ({ ...old, home: 0 }));
     toTop();
   }
   return (
@@ -78,7 +79,9 @@ function Filters({ close }: { close: () => void }) {
 function History({ select }: { select: (word: string) => void }) {
   const {
     library: { history },
-    update,
+    scenario,
+    retry,
+    saveHistory,
   } = useApp();
   return (
     <section className="history">
@@ -86,13 +89,15 @@ function History({ select }: { select: (word: string) => void }) {
         <h2>搜索历史</h2>
         <button
           className="minor"
-          disabled={!history.length}
-          onClick={() => update({ history: [] })}
+          disabled={!history.length || scenario === "history-error"}
+          onClick={() => saveHistory([])}
         >
           清空
         </button>
       </div>
-      {history.length ? (
+      {scenario === "history-error" ? (
+        <Status icon="history" message="搜索历史读取失败" retry={retry} />
+      ) : history.length ? (
         <div className="historyItems">
           {history.map((word) => (
             <div className="row" key={word}>
@@ -103,7 +108,7 @@ function History({ select }: { select: (word: string) => void }) {
               <Tool
                 icon="close"
                 label={"删除历史：" + word}
-                onClick={() => update({ history: history.filter((w) => w !== word) })}
+                onClick={() => saveHistory(history.filter((w) => w !== word))}
               />
             </div>
           ))}
@@ -115,6 +120,66 @@ function History({ select }: { select: (word: string) => void }) {
   );
 }
 
+// 已启用阅读状态或日期过滤时，客户端先收齐结果再筛选。
+function PagedGrid({
+  books,
+  search,
+  query,
+  empty,
+}: {
+  books: number[];
+  search: boolean;
+  query: string;
+  empty: string;
+}) {
+  const { columns, main, loaded, setLoaded, scenario, retry, notify, setToast, shuffled } =
+    useApp();
+  const list = search ? "search" : "home";
+  const pageSize = query ? 30 : columns * 6;
+  const count = loaded[list] || pageSize;
+  const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    const node = main.current;
+    if (
+      !node ||
+      count >= books.length ||
+      (scenario === "search-error" && query) ||
+      ["loading", "empty", "error"].includes(scenario ?? "")
+    )
+      return;
+    let timer: number | undefined;
+    let failed = false;
+    const again = () => load();
+    function load() {
+      if (timer !== undefined) return;
+      setPending(true);
+      timer = window.setTimeout(() => {
+        setPending(false);
+        if (scenario === "page-error" && !failed) {
+          failed = true;
+          timer = undefined;
+          notify("加载更多失败，请重试", again, "重试");
+          return;
+        }
+        if (failed) retry();
+        setLoaded((old) => ({ ...old, [list]: count + pageSize }));
+      }, 280);
+    }
+    function scroll() {
+      if (node && node.scrollHeight - node.scrollTop - node.clientHeight <= 200) load();
+    }
+    node.addEventListener("scroll", scroll);
+    return () => {
+      window.clearTimeout(timer);
+      node.removeEventListener("scroll", scroll);
+      if (failed) setToast((toast) => (toast?.action === again ? undefined : toast));
+      setPending(false);
+    };
+  }, [main, books.length, count, pageSize, list, scenario, query, setLoaded, setToast, shuffled]);
+  return <Grid ids={books} limit={count} sequence={!query} loadingMore={pending} empty={empty} />;
+}
+
 export function Home() {
   const {
     mobile,
@@ -124,9 +189,11 @@ export function Home() {
     filters,
     setFilters,
     library,
-    update,
+    saveHistory,
     shuffled,
+    scenario,
     setOrder,
+    setLoaded,
     searches,
     setSearches,
     toTop,
@@ -139,25 +206,31 @@ export function Home() {
   const close = () => setPopup("");
   function submit(value: string) {
     const word = value.trim();
-    if (word)
-      update({ history: [word, ...library.history.filter((w) => w !== word)].slice(0, 20) });
+    if (word) saveHistory([word, ...library.history.filter((w) => w !== word)].slice(0, 20), true);
     setSearches({ ...searches, [key]: { draft: word, query: word } });
     close();
-    toTop();
+    if (word !== query) {
+      setLoaded((old) => ({ ...old, [key]: 0 }));
+      toTop();
+    }
   }
   const { state, sort, days: range } = search ? defaults : filters;
+  const keyword = query.toLowerCase();
   const books = shuffled.filter(
     (id) =>
-      (!query || (titles[id] + " " + authors[id]).toLowerCase().includes(query.toLowerCase())) &&
+      (!query ||
+        titles[id].toLowerCase().includes(keyword) ||
+        authors[id].toLowerCase().includes(keyword)) &&
       (!state || library.done.includes(id) === (state === 2)) &&
       (!range || age(id) <= days[range]),
   );
-  if (query && !sort) books.sort((a, b) => titles[a].localeCompare(titles[b], "zh-CN"));
+  if (query && !sort) books.sort(compareTitles);
   if (sort) books.sort((a, b) => (sort === 1 ? age(a) - age(b) : b - a));
   function refresh() {
     retry();
-    toTop();
     if (!sort && !query) {
+      toTop();
+      setLoaded((old) => ({ ...old, home: 0 }));
       const next = [...shuffled];
       for (let i = next.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -186,8 +259,8 @@ export function Home() {
       />
       {!search && (
         <>
-          <Tool label="搜索历史" icon="history" onClick={() => setPopup("history")} />
-          {query && <Tool label="清空搜索" icon="close" onClick={() => submit("")} />}
+          {!mobile && <Tool label="搜索历史" icon="history" onClick={() => setPopup("history")} />}
+          {(mobile || query) && <Tool label="清空搜索" icon="close" onClick={() => submit("")} />}
           <button className="round" aria-label="搜索">
             <Icon name="arrow_forward" />
           </button>
@@ -218,7 +291,7 @@ export function Home() {
         </header>
         {query ? (
           <RefreshList refresh={refresh}>
-            <Grid ids={books} empty="没有找到相关漫画" />
+            <PagedGrid key={query} books={books} search query={query} empty="没有找到相关漫画" />
           </RefreshList>
         ) : (
           history
@@ -249,6 +322,7 @@ export function Home() {
               <Tool
                 label={query || sort ? "刷新结果" : "换一批"}
                 icon="refresh"
+                disabled={scenario === "loading"}
                 onClick={refresh}
               />
             )}
@@ -258,26 +332,31 @@ export function Home() {
                 icon="filter_alt_off_outlined"
                 onClick={() => {
                   setFilters(defaults);
+                  setLoaded((old) => ({ ...old, home: 0 }));
                   toTop();
                 }}
               />
             )}
             <Tool
               label="排序和筛选"
-              icon={active(filters) ? "filter_alt" : "filter_list"}
+              icon={state || range ? "filter_alt" : "filter_list"}
               onClick={() => setPopup("filter")}
             />
           </div>
         )}
       </header>
       <RefreshList refresh={refresh}>
-        <Grid
-          ids={books}
-          sequence={!query && !state && !range}
-          empty={
-            state || range ? "没有符合条件的漫画" : query ? "没有找到相关漫画" : "书库里还没有漫画"
-          }
-        />
+        {state || range ? (
+          <Grid ids={books} empty="没有符合条件的漫画" />
+        ) : (
+          <PagedGrid
+            key={sort + "-" + query}
+            books={books}
+            search={false}
+            query={query}
+            empty={query ? "没有找到相关漫画" : "书库里还没有漫画"}
+          />
+        )}
       </RefreshList>
       {popup === "history" && (
         <Modal className="historySheet" mode="sheet" label="搜索历史" onClose={close}>

@@ -10,7 +10,7 @@
 
 ```powershell
 pnpm install --frozen-lockfile
-npm run dev -- --port 5174
+pnpm run dev --port 5174
 ```
 
 打开 [本地预览](http://127.0.0.1:5174/)。如果端口被占用，以终端输出为准。
@@ -45,21 +45,27 @@ npm run dev -- --port 5174
 
 在预览地址末尾加上参数。已有平台参数时用 `&` 连接，例如 `?platform=android&state=conflict`。
 
-| 参数                                             | 查看位置                                                         |
-| ------------------------------------------------ | ---------------------------------------------------------------- |
-| `?state=loading`、`?state=empty`、`?state=error` | 首页的加载、空书库和加载失败状态                                 |
-| `?state=missing`                                 | 详情页暂无章节                                                   |
-| `?state=no-cover`                                | 列表和详情页的无封面占位                                         |
-| `?state=image-loading`                           | 阅读器单图加载中的占位图标和提示文字                             |
-| `?state=image-error`                             | 详情页章节缩略图和阅读器图片加载失败，点击阅读器中的重试按钮恢复 |
-| `?state=chapter-error`、`?state=chapter-empty`   | 阅读器加载失败和空章，点击重试恢复阅读                           |
-| `?state=next-error`                              | Android 连续阅读追加下一章失败，可在正文末尾重试                 |
-| `?state=directory-error`                         | 阅读器目录获取失败，点击重试恢复原章信息                         |
-| `?state=book-error`                              | 从首页网格打开漫画后，首次换书失败，重试仍切到同一本             |
-| `?state=conflict`                                | 在详情页点右上角同步图标，可选择本机或服务器进度                 |
-| `?state=sync`                                    | 阅读设置内的进度同步失败提示                                     |
-| `?state=offline`                                 | 设置页测试连接失败                                               |
-| `?state=update`、`?state=required`               | 启动时可跳过或必须安装的模拟更新                                 |
+| 参数                                             | 查看位置                                                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `?state=loading`、`?state=empty`、`?state=error` | 首页的加载、空书库和加载失败状态                                                                 |
+| `?state=page-error`                              | 首页接近底部时模拟分页失败，保留原列表并通过提示中的“重试”继续加载                               |
+| `?state=history-error`、`?state=search-error`    | 打开搜索历史或提交关键词后查看失败提示，重试后恢复                                               |
+| `?state=detail-loading`、`?state=detail-error`   | 点击漫画，检查详情页的加载骨架或失败重试                                                         |
+| `?state=missing`                                 | 详情页暂无章节                                                                                   |
+| `?state=no-cover`                                | 列表和详情页的无封面占位                                                                         |
+| `?state=image-loading`                           | 阅读器单图加载中的占位图标和提示文字                                                             |
+| `?state=image-error`                             | 详情页章节缩略图和阅读器图片加载失败，点击阅读器中的重试按钮恢复                                 |
+| `?state=chapter-error`、`?state=chapter-empty`   | 阅读器加载失败和空章，点击重试恢复阅读                                                           |
+| `?state=next-error`                              | Android 连续阅读追加下一章失败，可在正文末尾重试                                                 |
+| `?state=position-missing`                        | 从《海边的来信》点“继续阅读”，模拟原图失效。直接退出保留原断点，翻页或在阅读设置确认后保存新位置 |
+| `?state=directory-error`                         | 阅读器目录获取失败，点击重试恢复原章信息                                                         |
+| `?state=book-error`                              | 从首页网格打开漫画后，首次换书失败，重试仍切到同一本                                             |
+| `?state=conflict`                                | 在详情页点右上角同步图标，可选择本机或服务器进度                                                 |
+| `?state=sync`                                    | 阅读设置内的进度同步失败提示                                                                     |
+| `?state=offline`                                 | 设置页测试连接失败                                                                               |
+| `?state=update`、`?state=required`               | 启动时可跳过或必须安装的模拟更新                                                                 |
+
+更新提示里的新版本号与更新说明均为演示内容。首页按列数分页，每批六行。搜索结果每批 30 本，打开阅读状态或更新范围筛选后直接显示全部匹配项。
 
 书库、搜索历史和阅读进度按模拟服务器地址分组，存储在当前站点的 `design.books` 中。外观与阅读偏好保存在 `design.settings`。删除这两个本地存储项并刷新可恢复示例数据。服务器验证、同步、打开文件夹、托盘和安装更新只演示交互。原型不读取业务数据库，不请求漫画服务。
 

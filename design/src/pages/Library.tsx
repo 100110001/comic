@@ -4,7 +4,7 @@ import { labels, libraryTabs, useApp } from "../model/state";
 import { RefreshList } from "../components/RefreshList";
 import { useHorizontalGesture } from "../model/useHorizontalGesture";
 import { Follow, Grid, Tile } from "../components/Catalog";
-import { Header, Icon, Status, Tool } from "../components/Controls";
+import { Header, Icon, SkeletonBlock, Status, Tool } from "../components/Controls";
 
 function Shelf({ id }: { id: number }) {
   const { push, scroll } = useApp();
@@ -113,7 +113,7 @@ export function Works() {
           }}
         />
       </Header>
-      <Grid ids={books} />
+      <Grid ids={books} empty="没有符合条件的作品" />
     </>
   );
 }
@@ -129,8 +129,21 @@ function LibraryList({ tab }: { tab: ShelfTab }) {
       <div className="library">
         {tab !== "follows" ? (
           <Grid ids={ids} empty={empty} />
+        ) : scenario === "loading" ? (
+          <section className="skeleton authorLoading" role="status" aria-label="正在加载书库">
+            {Array.from({ length: 6 }, (_, index) => (
+              <div className="row" key={index}>
+                <SkeletonBlock width={66} height={88} />
+                <div className="grow">
+                  <SkeletonBlock height={18} />
+                  <SkeletonBlock width={120} height={12} />
+                  <SkeletonBlock width={160} height={12} />
+                </div>
+              </div>
+            ))}
+          </section>
         ) : scenario === "error" ? (
-          <Status message="刷新收藏作者失败" retry={retry} />
+          <Status message="加载失败" retry={retry} />
         ) : !ids.length || scenario === "empty" ? (
           <Status icon="inbox_outlined" message={empty} />
         ) : (

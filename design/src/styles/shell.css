@@ -372,6 +372,14 @@ main:has(> .history) {
 .pageField:focus-within {
   border-color: var(--ink);
 }
+.largeType:not(.android) .homeBar {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.largeType:not(.android) .homeBar .search {
+  order: 1;
+  width: 100%;
+}
 @container (max-width: 673px) {
   .homeBar:has(.head) {
     flex-wrap: wrap;

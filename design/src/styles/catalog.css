@@ -9,12 +9,26 @@
   padding-top: 16px;
   min-height: 75dvh;
 }
-.grid[aria-label="正在加载漫画"] {
-  max-height: calc(3 * var(--skeleton-height) + 2 * var(--gap) + 8px);
-  overflow: hidden;
-}
 .skeleton {
   animation: pulse 1s 150ms ease-in-out infinite alternate;
+}
+.skeletonBlock {
+  display: block;
+  max-width: 100%;
+  background: var(--surface);
+  border-radius: 6px;
+}
+.authorLoading {
+  display: grid;
+  gap: 16px;
+}
+.authorLoading .row {
+  gap: 16px;
+}
+.authorLoading .grow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 .skeleton .cover {
   box-shadow: none;

@@ -13,7 +13,7 @@ import {
 import { toggle, useApp, useMedia } from "../model/state";
 import { Art, ratio } from "../components/Art";
 import { Follow } from "../components/Catalog";
-import { Header, Icon, Status, Tool } from "../components/Controls";
+import { Header, Icon, SkeletonBlock, Status, Tool } from "../components/Controls";
 
 function Summary({ id, empty }: { id: number; empty: boolean }) {
   const { expanded, setExpanded, library, update, push, route, notify, scenario } = useApp();
@@ -122,7 +122,11 @@ function ProgressReview({ id }: { id: number }) {
   const position = (page: number) =>
     chapterTitle(id, chapter(id, page)) + " 第 " + ((page % pagesPer(id)) + 1) + " 页";
   function resolve(page: number) {
-    update({ progress: { ...library.progress, [id]: page } });
+    update({
+      progress: { ...library.progress, [id]: page },
+      // 服务器位置不沿用本机另一张图的页内偏移。
+      ...(page !== local ? { fractions: { ...library.fractions, [id]: 0 } } : {}),
+    });
     retry();
   }
   return (
@@ -157,16 +161,39 @@ function ProgressReview({ id }: { id: number }) {
   );
 }
 
+function DetailSkeleton() {
+  return (
+    <div className="work skeleton detailLoading" role="status" aria-label="正在加载漫画">
+      <section className="workIntro">
+        <span className="thumb skeletonBlock" />
+        <div className="summary">
+          <SkeletonBlock width={260} height={28} />
+          <SkeletonBlock width={160} height={16} />
+          <SkeletonBlock width={148} height={24} />
+        </div>
+        <div className="wrap quickread">
+          <SkeletonBlock width={104} height={32} />
+          <SkeletonBlock width={104} height={32} />
+        </div>
+      </section>
+      <SkeletonBlock width={110} height={24} />
+      {Array.from({ length: 5 }, (_, index) => (
+        <SkeletonBlock key={index} height={56} />
+      ))}
+    </div>
+  );
+}
+
 export function Detail() {
   const {
     route: { id, sequence },
     push,
     library,
-    update,
     reverse,
     setReverse,
     notify,
     scenario,
+    retry,
     main,
     mobile,
   } = useApp();
@@ -179,16 +206,36 @@ export function Detail() {
   const desc = reverse.includes(id);
   if (desc) list.reverse();
   const current = chapter(id, library.progress[id]);
-  useLayoutEffect(() => {
-    if (!library.seen.includes(id)) update({ seen: [id, ...library.seen] });
-  }, [id, library.seen, update]);
+  const [opening, setOpening] = useState(false);
+  const request = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => () => window.clearTimeout(request.current), []);
+  function openDirectory() {
+    if (opening) return;
+    setOpening(true);
+    request.current = window.setTimeout(() => {
+      setOpening(false);
+      notify("已请求在后端电脑打开漫画目录");
+    }, 450);
+  }
+  if (scenario === "detail-loading" || scenario === "detail-error")
+    return (
+      <>
+        <Header title="漫画详情" />
+        {scenario === "detail-loading" ? (
+          <DetailSkeleton />
+        ) : (
+          <Status message="加载失败" retry={retry} />
+        )}
+      </>
+    );
   return (
     <>
       <Header title="漫画详情">
         <Tool
           label="在运行后端的电脑上打开漫画原文件夹"
           icon="folder_open_outlined"
-          onClick={() => notify("已请求在后端电脑打开漫画目录")}
+          disabled={opening}
+          onClick={openDirectory}
         />
         {scenario === "conflict" && <ProgressReview id={id} />}
       </Header>

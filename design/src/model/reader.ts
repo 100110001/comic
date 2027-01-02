@@ -28,6 +28,7 @@ export function useReader() {
     settings,
     mobile,
     library,
+    update,
     saveReading,
     checkpoint,
     notify,
@@ -37,25 +38,30 @@ export function useReader() {
     retry,
   } = useApp();
   const [id, setId] = useState(route.id);
-  const [page, setPage] = useState(route.page);
+  const initialPage = Math.max(0, Math.min(route.page, totalPages(route.id) - 1));
+  const [page, setPage] = useState(initialPage);
+  const [fallbackOnly, setFallbackOnly] = useState(
+    route.resume && (initialPage !== route.page || scenario === "position-missing"),
+  );
   const [panel, setPanel] = useState(false);
   const [bar, setBar] = useState(false);
   const [zoom, scale] = useState(100);
-  const [firstLoaded, setFirst] = useState(chapter(route.id, route.page));
+  const [firstLoaded, setFirst] = useState(chapter(route.id, initialPage));
   const [lastLoaded, setLast] = useState(firstLoaded);
   const [jump, setJump] = useState(0);
   const [bottom, setBottom] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const pages = useRef<HTMLDivElement>(null);
   const position = useRef<Position>({
-    page: route.page,
-    fraction: route.resume ? (library.fractions?.[route.id] ?? 0) : 0,
+    page: initialPage,
+    fraction: route.resume && !fallbackOnly ? (library.fractions?.[route.id] ?? 0) : 0,
   });
   const anchor = useRef(position.current);
   const center = useRef(0.5);
   const lastTop = useRef(0);
   const viewport = useRef({ width: 0, height: 0 });
   const dirty = useRef(false);
+  const started = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   const mode = readingMode(settings, mobile);
   const stream = mode === 3;
@@ -72,6 +78,7 @@ export function useReader() {
   const first = mobile && stream ? firstLoaded : current;
   const last = mobile && stream ? lastLoaded : current;
   const atEnd =
+    !fallbackOnly &&
     !failed &&
     !directoryError &&
     current === count - 1 &&
@@ -80,16 +87,32 @@ export function useReader() {
   const prev = route.sequence[index - 1],
     next = route.sequence[index + 1];
 
+  // 进入详情或预览第一页不清除新章，阅读到书末和手动标记已读分别处理。
+  useEffect(() => {
+    if (started.current && atEnd && !library.seen.includes(id))
+      update((book) => ({ seen: [...book.seen, id] }));
+  }, [atEnd, id, library.seen, update]);
+
   function save(done = false) {
     clearTimeout(timer.current);
     if (failed || (!dirty.current && !done)) return true;
     const pos = position.current;
+    // 桌面滚到底可能同一帧就换书，必须在换书前记录已读到末尾。
+    const node = pages.current;
+    const reachedEnd =
+      stream &&
+      !directoryError &&
+      pos.page === total - 1 &&
+      node &&
+      node.scrollTop + node.clientHeight >= node.scrollHeight - 1;
     const ok = saveReading({
       recent: [id, ...library.recent.filter((book) => book !== id)],
       progress: { ...library.progress, [id]: pos.page },
       fractions: { ...library.fractions, [id]: pos.fraction },
       ...(done ? { done: [...new Set([...library.done, id])] } : {}),
+      ...(done || reachedEnd ? { seen: [...new Set([...library.seen, id])] } : {}),
     });
+    if (ok) started.current = true;
     dirty.current = !ok;
     setSaveError(!ok);
     const message = "阅读进度无法保存在本机，请重试";
@@ -119,6 +142,22 @@ export function useReader() {
     };
   }, [checkpoint]);
 
+  // 找不到原图时只预览候选页。切换布局、缩放或直接退出均保留旧断点。
+  useEffect(() => {
+    if (fallbackOnly) notify("当前版本找不到原位置，已保留断点。翻页或在阅读设置中确认后保存");
+  }, [fallbackOnly]);
+
+  function acceptPosition() {
+    if (fallbackOnly) {
+      setFallbackOnly(false);
+      if (scenario === "position-missing") retry();
+    }
+    dirty.current = true;
+  }
+  function confirmPosition() {
+    acceptPosition();
+    save();
+  }
   function finish() {
     if (atEnd && save(true)) notify("已标记读完");
   }
@@ -133,10 +172,7 @@ export function useReader() {
     position.current = anchor.current = { page: value, fraction: 0 };
     setPage(value);
     setJump((n) => n + 1);
-    if (changed) {
-      dirty.current = true;
-      save();
-    }
+    if (changed || fallbackOnly) confirmPosition();
   }
   // 目录与切章按钮重新打开目标章。章内跳页保留手机已加载的前后章节。
   function goChapter(c: number) {
@@ -159,6 +195,8 @@ export function useReader() {
       return;
     }
     if (failed || directoryError) retry();
+    setFallbackOnly(false);
+    started.current = false;
     position.current = anchor.current = { page: 0, fraction: 0 };
     setId(book);
     setPage(0);
@@ -190,10 +228,14 @@ export function useReader() {
     if (last < count - 1) append();
     else switchBook(next);
   }
-  function setZoom(value: number) {
+  function setZoom(value: number | ((current: number) => number)) {
     if (!stream) return;
-    const next = Math.max(50, Math.min(300, value));
-    if (Math.abs(next - zoom) >= 0.1) scale(next);
+    // 同一帧内可能收到多次滚轮事件，每次都以最新比例为基准。
+    scale((current) => {
+      const target = typeof value === "function" ? value(current) : value;
+      const next = Math.max(50, Math.min(300, target));
+      return Math.abs(next - current) >= 0.1 ? next : current;
+    });
   }
   function measureEnd(node: HTMLElement) {
     if (stream) {
@@ -214,7 +256,7 @@ export function useReader() {
   function onSlotScroll(slot: HTMLElement) {
     if (!pages.current || stream || failed) return;
     measureEnd(pages.current);
-    if (slot.scrollTop > 0 && !dirty.current && library.progress[id] !== page) {
+    if (!fallbackOnly && slot.scrollTop > 0 && !dirty.current && library.progress[id] !== page) {
       position.current = { page, fraction: 0 };
       dirty.current = true;
       save();
@@ -241,7 +283,7 @@ export function useReader() {
     position.current = end ? positionAt(node, first * size, true) : anchor.current;
     setPage(position.current.page);
     measureEnd(node);
-    dirty.current = true;
+    acceptPosition();
     if (mobile && !nextError && !directoryError && remaining < 1000 && last < count - 1) append();
     if (
       !mobile &&
@@ -321,6 +363,8 @@ export function useReader() {
     current,
     offset,
     atEnd,
+    fallbackOnly,
+    confirmPosition,
     prev,
     next,
     first,
