@@ -7,7 +7,7 @@ scope: convention
 
 ## 职责
 
-规定仓库根目录、Flutter 阅读器、Node.js 后端和 Web 管理端的职责边界，以及开发、CI、发版和文档的统一入口。
+规定仓库根目录、Flutter 阅读器、客户端交互原型、Node.js 后端和 Web 管理端的职责边界，以及开发、CI、发版和文档的统一入口。
 
 ## 规则
 
@@ -23,6 +23,11 @@ scope: convention
   交互组件放在 components，快照类型、接口目录及轮询逻辑放在 lib；ui 组件保留
   官方 shadcn 源码并统一使用本地 cn，不引入额外同名依赖。
 
+- [`design/`](../design/README.md) 是与 `app/`、`web/` 并列的 React、TypeScript 和 Vite 工程，
+  供 Windows 与 Android 客户端[设计和验收](development.convention.md#flutter-客户端设计先行)使用。
+  在该目录用独立的 pnpm 锁文件安装依赖并运行预览、检查和构建。浏览器仅承载这两种预览。
+  原型使用本地样图和模拟数据，可复用客户端字体、图标及仓库版本信息，不连接业务数据库或漫画服务。
+  三端运行、构建和发布均不依赖原型产物。
 - `app/` 是完整 Flutter 项目，包含源码、测试、平台工程、依赖清单、Flutter
   工具元数据和 Windows 安装器。Flutter、Dart 与 Inno Setup 命令均从该目录执行。
 - 仅 Windows 构建 `cnativeapi`，按窗口、托盘、菜单和图标所需模块编译。新增原生调用时同步核对
@@ -105,7 +110,7 @@ scope: convention
 - fix 先自动修复 lint，再格式化源码；lint 剩余错误或警告使其失败并停止后续格式化。
   修复后仍须执行 lint 和 test；build 保留为独立构建入口，不保留 check、format、format:check、
   lint:fix 等旧质量入口。
-- 仓库根目录只承载三个项目共享的规范、CI、文档、变更工具、发布协调脚本和发布
+- 仓库根目录只承载各项目共享的规范、CI、文档、变更工具、发布协调脚本和发布
   元数据，不同时充当某个项目的构建根目录。
 
 ### 主分支保护与 CI

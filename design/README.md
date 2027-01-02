@@ -1,6 +1,6 @@
 # Comic 客户端交互原型
 
-在仓库的 `design/` 目录运行。原型使用 React、TypeScript 和 Vite，页面以当前 Flutter 客户端为参照。[原 HTML](../docs/prototypes/comic.html) 保留用于对比。
+`design/` 是 Flutter 客户端的交互原型，使用 React、TypeScript 和 Vite。修改 Windows 或 Android 界面时，按[设计先行流程](../specs/development.convention.md#flutter-客户端设计先行)先在这里预览方案，用户确认后再更新规范并在 `app/` 实现。
 
 逐页检查 Windows 和 Android 时，可按[交互对照清单](交互对照.md)操作。清单包含阅读器边界场景、预期结果和对应的 Flutter 源码入口。
 
@@ -74,7 +74,7 @@ pnpm run dev --port 5174
 - `src/pages` 组织页面，`src/components` 存放共用控件、书架卡片和阅读面板。
 - `src/model` 存放示例数据、导航状态和阅读逻辑。修改布局时核对 `app/lib/screens`、`app/lib/widgets` 和 `app/lib/theme.dart`。
 - `src/styles` 按场景分文件。字体、应用图标和当前版本直接从仓库的 Flutter 资源和 `version.json` 读取。
-- `src/assets` 的封面与示例页来自原 HTML，多部作品共用示例图片。
+- 封面与示例页已从早期原型迁入 `src/assets`，多部作品共用示例图片。
 - 图标使用 Flutter SDK 所带的 [Google Material Icons](https://fonts.google.com/icons)，按客户端源码中引用的图标裁剪字体，遵循 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。字体许可随构建输出到 `licenses/`。
 - 日常预览直接使用 `src/assets/MaterialIcons.otf` 和 `icons.json`。客户端更换图标或升级 SDK 后，在 Windows x64 下从 `design/` 运行 `node scripts/sync-icons.mjs "<Flutter SDK 目录>"` 重新生成这两个文件。组件里的 `name` 与 Flutter 的 `Icons` 成员名一致。
-- 提交前可在本目录运行 `npm run lint` 和 `npm run build`，构建结果在 `dist/`。
+- 修改原型后在本目录运行 `pnpm run lint` 和 `pnpm run build`，构建结果在 `dist/`。

@@ -4,6 +4,9 @@
   区域前先搜索相关规范；代码应以规范为准，而不是反过来。
 - 规范格式及变更流程见[开发与规范维护](specs/development.convention.md)。明确需求、
   按需规划、分步实施，在任务 PR 中核对正式规范和验证结果。
+- Windows 和 Android 客户端的界面与交互变更默认遵循[设计先行流程](specs/development.convention.md#flutter-客户端设计先行)。
+  先改 `design/` 并分别预览两端，用户确认方案后再同步正式规范、实现 `app/` 并按平台验收。
+  只要求原型时止于 `design/` 和相关说明。无界面或交互变化的任务可直接实施。
 - 开发与交付按 [comic-workflow](.agents/skills/comic-workflow/SKILL.md) 执行，
   版本评估、准备与发布核对按 [comic-release](.agents/skills/comic-release/SKILL.md) 执行。
   未自动发现技能时直接读取链接中的说明。
@@ -14,6 +17,8 @@
 
 - `app/` 是完整 Flutter 项目。Flutter、Dart、Android、iOS、Web、Windows 和
   Inno Setup 相关命令均从该目录执行。
+- `design/` 是 Windows 和 Android 共用的 [React 交互原型](design/README.md)，使用本地示例数据。
+  修改原型后从该目录运行 `pnpm run lint` 和 `pnpm run build`，并按[交互对照清单](design/交互对照.md)验证受影响场景。
 - `backend/` 是独立 Node.js 后端项目，其命令从该目录执行。
 - `web/` 是独立 React + TypeScript + React Router + Vite + shadcn/ui 管理前端工程，命令从该目录执行；管理端独立运行，开发通过 Vite 代理 API 和图片，Web 端兼容历史 URL，维护预览见 maintenance-tasks.spec.md。
 - 仓库根目录用于共享规范、CI、文档和发版协调；根级 `scripts/release.ps1`
