@@ -36,26 +36,27 @@ class _ReaderSettingsControlsState
     extends ConsumerState<ReaderSettingsControls> {
   bool _saving = false;
 
-  Future<void> _save(Future<void> Function() operation) async {
-    setState(() => _saving = true);
-    try {
-      await operation();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('阅读设置保存失败，请重试')));
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  void _update(ReaderPreferences Function(ReaderPreferences) change) =>
-      _save(() => ref.read(readerPreferencesProvider.notifier).update(change));
-
   @override
   Widget build(BuildContext context) {
     final prefs = ref.watch<ReaderPreferences>(readerPreferencesProvider);
+    // 底部面板在窗口跨过断点后仍可操作，保存不能依赖已卸载的设置页。
+    final notifier = ref.watch(readerPreferencesProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    Future<void> update(
+      ReaderPreferences Function(ReaderPreferences) change,
+    ) async {
+      if (mounted) setState(() => _saving = true);
+      try {
+        await notifier.update(change);
+      } catch (_) {
+        if (messenger.mounted) {
+          messenger.showSnackBar(const SnackBar(content: Text('阅读设置保存失败，请重试')));
+        }
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+    }
+
     final desktop = isDesktopAt(MediaQuery.sizeOf(context).width);
     final continuous =
         prefs.effectiveMode(desktop: desktop) == ReaderMode.continuous;
@@ -80,7 +81,7 @@ class _ReaderSettingsControlsState
               Icons.view_day_outlined,
             ],
             prefs.mode,
-            (value) => _update((p) => p.copyWith(mode: value)),
+            (value) => update((p) => p.copyWith(mode: value)),
           ),
         ),
         if (continuous && widget.zoomControls != null) widget.zoomControls!,
@@ -91,7 +92,7 @@ class _ReaderSettingsControlsState
               readingDirectionLabels,
               const [Icons.arrow_forward, Icons.arrow_back],
               prefs.direction,
-              (value) => _update((p) => p.copyWith(direction: value)),
+              (value) => update((p) => p.copyWith(direction: value)),
             ),
           ),
           _row(
@@ -104,7 +105,7 @@ class _ReaderSettingsControlsState
                 Icons.aspect_ratio,
               ],
               prefs.fit,
-              (value) => _update((p) => p.copyWith(fit: value)),
+              (value) => update((p) => p.copyWith(fit: value)),
             ),
           ),
         ],
@@ -115,7 +116,7 @@ class _ReaderSettingsControlsState
             value: prefs.background,
             onChanged: _saving
                 ? null
-                : (value) => _update((p) => p.copyWith(background: value)),
+                : (value) => update((p) => p.copyWith(background: value)),
             iconBuilder: (value) => Container(
               width: ControlSize.icon,
               height: ControlSize.icon,
@@ -249,7 +250,7 @@ class _MobileChoice<T> extends StatelessWidget {
         ),
       ),
     );
-    if (context.mounted && selected != null && selected != control.value) {
+    if (selected != null && selected != control.value) {
       control.onChanged?.call(selected);
     }
   }
