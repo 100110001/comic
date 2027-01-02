@@ -129,6 +129,7 @@ test("工作进程直接同步并仅记录一次历史，无效命令在校验�
   assert.equal(result.ok, true);
   assert.equal(result.data.database, "completed");
   assert.equal(result.data.scannedComics, 1);
+  assert.equal(messages.some((m) => m.stage === "import" && m.progress?.current === 1 && m.progress.total === 1), true);
   assert.equal(JSON.stringify(messages).includes(root), false);
   assert.equal(records().length, 2);
   assert.deepEqual(records().find((r) => r.runId === result.data.runId), result.data);

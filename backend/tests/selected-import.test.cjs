@@ -334,6 +334,35 @@ test("真实维护子进程绑定预览、校验选择、拒绝重复并完成�
   assert.equal(job.result.items[0].ok, true);
 });
 
+test("部分导入按逐本结果统计，失败后仍完成缓存收尾并释放维护槽位", async () => {
+  const names = ["批次成功", "批次失败"];
+  for (const name of names) create(name + "/01/1.jpg");
+  const preview = await wait(
+    startMaintenance({ operation: "preview-import", ...location }),
+  );
+  const selected = names.map((name) => preview.result.items.find((i) => i.name === name).id);
+  db.exec("CREATE TRIGGER reject_one BEFORE INSERT ON comics WHEN NEW.title='批次失败' BEGIN SELECT RAISE(ABORT,'模拟写入失败'); END");
+  try {
+    const started = startMaintenance({
+      operation: "import-selected",
+      confirmed: true,
+      previewId: preview.id,
+      selected,
+    });
+    assert.equal(started.stage, "starting");
+    assert.equal(started.counts, null);
+    assert.throws(() => startMaintenance({operation: "library-health"}));
+    const done = await wait(started);
+    assert.equal(done.status, "failed");
+    assert.deepEqual(done.counts, { succeeded: 1, failed: 1 });
+    assert.deepEqual(done.result.items.map((item) => item.ok), [true, false]);
+    assert.equal(done.mainCache, "invalidated");
+    assert.equal((await wait(startMaintenance({operation: "library-health"}))).status, "succeeded");
+  } finally {
+    db.exec("DROP TRIGGER reject_one");
+  }
+});
+
 test("导入受维护鉴权保护，旧管理端保持原任务类型", async () => {
   const { Hono } = require("hono");
   const app = new Hono();
@@ -387,9 +416,10 @@ test("导入受维护鉴权保护，旧管理端保持原任务类型", async ()
   const legacy = await app.request("/admin/jobs", { headers });
   const list = await app.request("/admin/jobs?imports=1", { headers });
   assert.equal(legacy.status, 200);
-  assert.equal((await legacy.json()).data.length, 0);
+  const legacyJobs = (await legacy.json()).data;
   assert.equal(list.headers.get("Cache-Control"), "no-store");
   const jobs = (await list.json()).data;
+  assert.deepEqual(legacyJobs, jobs.filter((j) => !["preview-import", "import-selected"].includes(j.operation)));
   assert.ok(jobs.some((j) => j.operation === "preview-import" && j.id === id));
   assert.ok(jobs.every((j) => !("result" in j)));
 });
@@ -527,7 +557,13 @@ test("本机桌面选择独立授权，只能对本次选择预览和确认导�
     "1.jpg",
   );
   assert.equal(fs.existsSync(destination), false);
-  await runJob(confirm);
+  const done = await runJob(confirm);
+  assert.deepEqual(done.counts, { succeeded: 1, failed: 0 });
+  const summaries = (await (await job(undefined, "?imports=1")).json()).data;
+  const summary = summaries.find((item) => item.id === done.id);
+  assert.deepEqual(summary.counts, done.counts);
+  assert.equal("result" in summary, false);
+  assert.equal(preview.counts, null);
   assert.deepEqual(fs.readFileSync(destination), fs.readFileSync(original));
   assert.equal(process.env.COMIC_IMPORT_ROOTS, "[]");
   await pick();

@@ -31,10 +31,28 @@ let activeDone: Promise<void> | undefined;
 let terminateActive: (() => void) | undefined;
 let stopping = false;
 
+// 摘要只从已校验的最终结果计算。扫描数、当前序号和文件数都不能推断部分提交量。
+function serializeJob(job: Job) {
+  const data = maintenanceJobSchema.parse(job);
+  if (data.status !== "succeeded" && data.status !== "failed") return data;
+  if (data.operation === "import-selected" && data.result) {
+    const { items } = data.result;
+    const succeeded = items.filter((item) => item.ok).length;
+    data.counts = { succeeded, failed: items.length - succeeded };
+  } else if (
+    data.operation === "sync" &&
+    data.result?.database === "completed" &&
+    data.result.scannedComics !== null
+  ) {
+    data.counts = { succeeded: data.result.scannedComics, failed: 0 };
+  }
+  return data;
+}
+
 export function listMaintenanceJobs(): MaintenanceSummary[] {
   return [...jobs.values()].reverse().map((job) => {
     const summary: MaintenanceSummary & { result?: MaintenanceJob["result"] } =
-      maintenanceJobSchema.parse(job);
+      serializeJob(job);
     delete summary.result;
     return summary;
   });
@@ -46,7 +64,7 @@ export function getMaintenanceJob(id: string) {
       "not_found",
       "任务不存在或已随服务重启失效，请重新预览",
     );
-  return maintenanceJobSchema.parse(job);
+  return serializeJob(job);
 }
 export function startMaintenance(
   input: MaintenanceInput,
@@ -259,7 +277,7 @@ export function startMaintenance(
   } catch {
     interrupt();
   }
-  return maintenanceJobSchema.parse(job);
+  return serializeJob(job);
 }
 
 export function forceStopMaintenance() {

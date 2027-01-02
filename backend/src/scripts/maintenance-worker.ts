@@ -76,9 +76,22 @@ async function run(input: unknown) {
       report("scan");
       data = previewOrganize();
     } else if (parsed.operation === "sync") {
+      let lastReport = -Infinity;
       const result = await runSync(
         { confirmation: parsed.confirmation },
         report,
+        (event) => {
+          if (event.type !== "import") return;
+          const now = performance.now();
+          if (event.current !== event.total && now - lastReport < 250) return;
+          lastReport = now;
+          report("import", {
+            current: event.current,
+            total: event.total,
+            bytes: 0,
+            totalBytes: 0,
+          });
+        },
       );
       data = result;
       ok = result.status === "success";

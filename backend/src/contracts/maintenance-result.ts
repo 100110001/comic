@@ -140,6 +140,11 @@ export const maintenanceResultSchemas = {
   "fix-chapter-order": chapterOrderResultSchema,
 };
 const common = {
+  counts: z
+    .object({ succeeded: z.int().nonnegative(), failed: z.int().nonnegative() })
+    .strict()
+    .nullable()
+    .default(null),
   progress: importProgressSchema.nullable().default(null),
   id: z.uuid(),
   status: z.enum([

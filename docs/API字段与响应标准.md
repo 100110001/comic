@@ -3,7 +3,7 @@
 ## 唯一来源与覆盖
 
 - [接口清单](API接口清单.md)与`web/types.ts`由`backend/src/contracts/index.ts`公开类型生成，覆盖`routes/root.ts`挂载的JSON 接口。前端使用`import type`，不加载后端代码。
-- `contracts/inputs.ts`、`utils/image-input.ts`、`utils/route-input.ts`、`utils/maintenance-input.ts`保存实际请求校验规则，公开输入从`z.input`推导，区别于转换后的业务参数。维护结果schema同时校验IPC和生成类型，同步历史复用同一schema。
+- `contracts/inputs.ts`、`utils/image-input.ts`、`utils/route-input.ts`、`contracts/maintenance-input.ts`保存实际请求校验规则，公开输入从`z.input`推导，区别于转换后的业务参数。维护结果schema同时校验IPC和生成类型，同步历史复用同一schema。
 - `contracts/api.ts`登记方法、路径、params/query/body/data/顶层附加字段，控制器用`apiOk`受该契约约束。缺少分页等必需字段会编译失败。其他服务以返回注解复用公开类型，数据库原始行通过出口映射，不直接作为公开类型。
 - 在 `backend/` 运行 `npm run types:web` 生成并格式化类型和清单。`npm run lint` 会校验生成物、根挂载位置、方法、路径与控制器响应键。生成过程不启动服务或打开数据库，生成类型禁止使用 `any`、`unknown` 和后端导入类型。
 - 检查器从 `app.ts` 开始，按 Hono 的 `.route()` 追踪导入的子路由。业务接口使用顶层方法和字符串路径，新增注册方式前要扩展检查器。清单只列 JSON 业务接口，排除原图、自动处理的 HEAD 和跨域预检 OPTIONS。

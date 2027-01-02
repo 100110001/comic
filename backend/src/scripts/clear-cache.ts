@@ -1,5 +1,5 @@
-import { clearCache } from "../services/maintenance/clear-cache.ts";
 import "../load-env.ts";
+import { clearCache } from "../services/maintenance/clear-cache.ts";
 import { localLog } from "../utils/local-log.ts";
 import { closeStorage } from "../db/storage.ts";
 
