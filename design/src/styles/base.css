@@ -143,6 +143,8 @@ a {
   text-decoration: none;
   transition:
     background-color 150ms,
+    opacity 120ms ease-out,
+    scale 120ms ease-out,
     transform 120ms;
   -webkit-tap-highlight-color: transparent;
 }

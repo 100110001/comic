@@ -1,40 +1,134 @@
-/* 设置和阅读面板使用同一组分段控件。 */
-.settingsContent,
+/* 设置和阅读面板使用同一组阅读偏好，手机设置用底部弹层选择。 */
 .readerOptions,
-.optionRow {
+.optionRow,
+.preferenceBody {
   display: grid;
   gap: 16px;
   align-content: start;
 }
 .settingsContent {
-  gap: 19px 48px;
-  padding-top: 4px;
+  max-width: 920px;
+  margin-inline: auto;
+  padding-top: 8px;
+}
+.box {
+  display: grid;
+  gap: 14px;
+  padding-block: 24px;
+}
+.box + .box {
+  border-top: 1px solid var(--line);
+}
+.box > h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  line-height: 1.5;
+  align-self: start;
+}
+.box h2 > .icon {
+  color: var(--muted);
+}
+.box h2 small {
+  font-weight: 400;
+}
+.preferenceBody,
+.box .readerOptions {
+  container-type: inline-size;
+}
+.preferenceBody {
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+@container (min-width: 780px) {
+  :root:not(.android) .box {
+    grid-template-columns: 22% 1fr;
+    column-gap: 32px;
+  }
+  :root:not(.android) .box h2 small {
+    flex-basis: 100%;
+    margin-left: 28px;
+  }
+}
+.previewPicker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 3cqw, 18px);
+}
+.previewPicker button {
+  touch-action: pan-y;
+  flex-direction: column;
+  justify-content: flex-start;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.previewPicker button[aria-pressed="true"] {
+  font-weight: 600;
+  color: var(--ink);
+}
+.themePreview {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  max-height: 88px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--panel);
+  transition: transform 120ms;
+}
+.themePreview svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.themePreview svg + svg {
+  clip-path: inset(0 0 0 50%);
+}
+.themePreview .icon {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 20px;
+  height: 20px;
+  color: var(--paper);
+  background: var(--ink);
+  border-radius: 50%;
+  font-size: 16px;
+}
+.previewPicker button[aria-pressed="true"] .themePreview {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .previewPicker button:hover {
+    color: var(--ink);
+  }
+  .previewPicker button[aria-pressed="false"]:hover .themePreview {
+    outline: 1px solid var(--muted);
+    outline-offset: 2px;
+  }
 }
 .serverRow {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
-.serverRow .field {
-  width: 100%;
+.serverAddress {
+  display: flex;
+  align-items: center;
+  flex: 1 1 15rem;
+  min-height: var(--control);
 }
 .serverRow .wrap {
-  gap: 12px;
-}
-.box .sub + .serverRow {
-  margin-top: -4px;
-}
-.serverRow + .sub {
-  margin-top: -4px;
+  margin-left: auto;
 }
 #testResult {
   color: var(--ink);
 }
 #testResult[data-success="false"] {
   color: light-dark(#b3261e, #ffb4ab);
-}
-#testResult + .sub {
-  margin-top: -8px;
 }
 .action.tonal {
   background: var(--surface);
@@ -43,23 +137,16 @@
 .updateNotes .action {
   margin-top: 12px;
 }
-@container (width < 560px) {
-  .serverRow {
-    flex-direction: column;
-  }
-}
-.track {
-  touch-action: none;
-}
 .tray {
-  height: 48px;
-  margin-top: -8px;
-  font-weight: 500;
+  min-height: 40px;
+  text-align: left;
 }
 .tray:hover {
   background: var(--hover);
 }
 .track {
+  touch-action: none;
+  flex: none;
   width: 40px;
   height: 24px;
   background: var(--strong);
@@ -83,47 +170,6 @@
   background: var(--panel);
   transform: translateX(16px);
 }
-.box {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  container-type: inline-size;
-}
-.box + .box {
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-}
-.box:first-child:not(:has(.tray)),
-.box:has(> .readerOptions) {
-  padding-bottom: 8px;
-}
-.box h2 {
-  gap: 8px;
-  line-height: 1.5;
-}
-.box h2 > .icon {
-  color: var(--muted);
-}
-.box h2 small {
-  margin-left: 4px;
-  font-weight: 400;
-}
-.box h2:has(+ .sub, + .wrap) {
-  margin-bottom: -8px;
-}
-.box .sub {
-  overflow-wrap: anywhere;
-}
-@media (min-width: 1260px) {
-  .settingsContent {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .box:nth-child(3) {
-    grid-area: 1/2;
-    border: 0;
-    padding: 0;
-  }
-}
 .optionRow {
   gap: 8px;
 }
@@ -140,12 +186,6 @@
 }
 .scaledLabels .optionRow {
   grid-template-columns: 1fr;
-}
-.scaledFields .serverRow {
-  flex-direction: column;
-}
-.largeType .box h2 {
-  flex-wrap: wrap;
 }
 .largeType .filterActions {
   flex-direction: column;
@@ -200,10 +240,6 @@
 }
 .seg button {
   font-weight: 400;
-}
-.seg button:active,
-.round:active {
-  background: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 .optionRow h3,
 .tray,

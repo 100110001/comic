@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import logo from "../../app/web/icons/Icon-192.png";
 import { AppContext, labels, useApp, useController, libraryTabs } from "./model/state";
 import { Icon, Tool, type SymbolName } from "./components/Controls";
-import { OverflowTip, SnackBar } from "./components/Feedback";
+import { OverflowTip, SnackBar, usePressFeedback } from "./components/Feedback";
 import { ContinueBar } from "./components/Catalog";
 import { Home } from "./pages/Home";
 import { Library, Works } from "./pages/Library";
@@ -100,6 +100,7 @@ const pages = {
   reader: Reader,
 };
 function Shell() {
+  usePressFeedback();
   const {
     route,
     mobile,

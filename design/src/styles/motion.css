@@ -4,6 +4,30 @@
   --emphasized-start: cubic-bezier(0.3, 0, 0.8, 0.15);
   --emphasized-end: cubic-bezier(0.05, 0.7, 0.1, 1);
 }
+/* 不增加按下底色。图标单独缩放，翻页按钮和续读浮条保留自身的定位变换。 */
+.round > .icon {
+  transition: scale 120ms ease-out;
+}
+:is(button, a)[data-pressed]:not(:disabled, .book, .navlink, .previewPicker button) {
+  opacity: 0.74;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.book, .navlink)[data-pressed],
+  .previewPicker [data-pressed] .themePreview {
+    transform: scale(0.97);
+  }
+  :is(.action, .minor, .seg button, .tabs button, .footnav button)[data-pressed]:not(:disabled) {
+    scale: 0.97;
+  }
+  .round[data-pressed]:not(:disabled) > .icon {
+    scale: 0.86;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-pressed]:not(:disabled) {
+    opacity: 0.74;
+  }
+}
 @keyframes routeSlide {
   0% {
     transform: translateX(var(--from));

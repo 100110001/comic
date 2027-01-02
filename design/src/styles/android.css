@@ -1,7 +1,15 @@
+@property --library-index {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 /* Android 设备横屏保留底栏。电脑缩窄窗口时也可预览手机布局。 */
 :root.android {
   --pad: 16px;
   --control: 48px;
+  --button-height: 32px;
+  --tap-pad: calc((var(--control) - var(--button-height)) / 2);
   --title-height: 0px;
   main,
   .pages,
@@ -18,19 +26,91 @@
   .desktop {
     display: none;
   }
-  .seg button {
-    min-height: 48px;
+  /* 单行控件与桌面同高，触控扩展不占用布局空间。 */
+  .action,
+  .minor,
+  .zoomrow :is(.round, output),
+  .seg.wrapped:not(.vertical) button,
+  .seg:not(.vertical, .wrapped) {
+    min-height: var(--button-height);
   }
-  .action {
-    min-height: 32px;
+  .action,
+  .minor {
     padding-block: 4px;
-    position: relative;
-    margin-block: 8px;
   }
-  .action::after {
+  .action,
+  .minor,
+  .zoomrow .round,
+  .seg button,
+  .serverAddress,
+  .serverAddress .field {
+    position: relative;
+  }
+  .serverAddress::before,
+  .action::after,
+  .minor::after,
+  .zoomrow .round::after,
+  .seg button::after {
     content: "";
     position: absolute;
-    inset: -8px 0;
+    inset: calc(-1 * var(--tap-pad)) 0;
+  }
+  .seg:not(.wrapped) button::after {
+    /* 分段条内部另有 2px 内边距。 */
+    inset-block: calc(-2px - var(--tap-pad));
+  }
+  .seg.vertical:not(.wrapped) button::after {
+    inset-block: -2px;
+  }
+  .seg.vertical button {
+    padding-block: 1px;
+  }
+  .seg:not(.vertical) button {
+    letter-spacing: normal;
+    gap: 4px;
+    padding-inline: 1px;
+  }
+  .seg.wrapped.vertical button {
+    min-height: var(--control);
+  }
+  /* 折行后只在组内响应点击，避免相邻按钮互相遮挡。 */
+  .seg.wrapped button::after,
+  .review .wrap button::after {
+    content: none;
+  }
+  .zoomrow :is(.round, output) {
+    height: auto;
+  }
+  .pageField,
+  .topline .search {
+    min-height: var(--button-height);
+    height: max(var(--button-height), 1.6em);
+  }
+  .pageField :is(input, .round),
+  .topline .search input {
+    min-height: var(--control);
+  }
+  .pageField input {
+    min-width: var(--control);
+  }
+  .round:not(.heart, .zoomrow .round) {
+    border: var(--tap-pad) solid transparent;
+    background-clip: padding-box;
+  }
+  .heart.round {
+    width: var(--control);
+    height: var(--control);
+    inset: -2px -2px auto auto;
+  }
+  .authorWorks,
+  .authorLink .copyName,
+  .expandTitle,
+  #toast button {
+    min-height: var(--control);
+    min-width: var(--control);
+  }
+  #toast:has(button) {
+    padding-block: 0;
   }
   .footnav {
     background: var(--nav);
@@ -78,41 +158,42 @@
   .tabs {
     position: relative;
     display: flex;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding: 0 8px;
+    transition: --library-index var(--tab-motion);
   }
   .tabs button {
-    letter-spacing: 0.1px;
-    flex: none;
-    font-weight: 500;
+    flex: 1;
+    font-size: 1rem;
     min-height: 48px;
-    padding: 0 16px;
+    padding: 6px 2px;
+    text-wrap: balance;
     color: var(--muted);
-    border-radius: 0;
-    position: relative;
+    transition:
+      color 160ms,
+      scale 120ms ease-out,
+      opacity 120ms;
   }
   .tabs .current {
-    line-height: 1.43;
     color: var(--ink);
-    font-weight: 500;
+    font-weight: 600;
   }
-  .tabs[data-panning]::after {
+  .tabs[data-panning] {
     transition: none;
   }
   .tabs::after {
+    /* 每跨一页伸缩一次，停在标签中心时恢复为 24px。 */
     content: "";
     position: absolute;
-    inset: auto auto 0 var(--indicator-left);
-    width: var(--indicator-width);
-    transition:
-      left 300ms ease,
-      width 300ms ease;
+    bottom: 0;
+    left: calc((var(--library-index) + 0.5) * 100% / 3);
+    translate: -50% 0;
+    width: calc(24px + 38px * abs(sin(var(--library-index) * 180deg)));
     height: 3px;
     background: currentColor;
-    border-radius: 3px 3px 0 0;
+    border-radius: 3px;
+    pointer-events: none;
   }
   main.mine {
+    --tab-motion: 265ms cubic-bezier(0.33, 1, 0.67, 1);
     display: flex;
     flex-direction: column;
     padding-bottom: 0;
@@ -121,13 +202,84 @@
   }
   .mine .pageHeader {
     flex: none;
+    padding: 4px 0 8px;
+    margin-inline: -8px;
+  }
+  .settingsContent {
+    padding-top: env(safe-area-inset-top, 0px);
+    max-width: 640px;
+  }
+  .box {
+    padding-block: 20px;
+  }
+  .box h2 small {
+    margin-left: auto;
+  }
+  .box:has(.readerOptions),
+  .box:has(.aboutRow) {
+    gap: 6px;
+    padding-bottom: 12px;
+  }
+  .box .readerOptions {
+    gap: 0;
+  }
+  .preferenceRow {
+    min-height: var(--control);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    padding-block: 6px;
+    gap: 4px 12px;
+  }
+  .preferenceRow .row {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  .choiceSheet {
+    margin: auto auto 0;
+    width: min(640px, 100%);
+    max-width: 100%;
+    border-radius: 18px 18px 0 0;
+    --inset: 20px;
+  }
+  .choiceSheet .panehead {
+    border-bottom: 0;
+  }
+  .choiceSheet .pane {
+    padding: 0 12px calc(16px + env(safe-area-inset-bottom, 0px));
+    overscroll-behavior: contain;
+  }
+  .choiceSheet .pane button {
+    width: 100%;
+    min-height: var(--control);
+    padding: 8px;
+    justify-content: flex-start;
+    gap: 12px;
+  }
+  .choiceSheet .pane button[aria-pressed="true"] {
+    background: var(--surface);
+    font-weight: 500;
+  }
+  .choiceSheet [data-icon="check"] {
+    margin-left: auto;
+  }
+  .serverAddress,
+  .serverAddress .field {
+    min-height: var(--button-height);
+  }
+  .aboutRow .wrap {
+    margin-left: auto;
+  }
+  .aboutRow .minor {
+    padding-inline: 6px;
   }
   .libraryTrack {
     margin-inline: calc(-1 * var(--pad));
     display: flex;
     min-height: 0;
     flex: 1;
-    transition: translate 300ms ease;
+    transition: translate var(--tab-motion);
   }
   .libraryPage {
     flex: 0 0 100%;
@@ -164,13 +316,14 @@
     border-radius: 50%;
   }
   .topline .search {
-    min-height: 32px;
-    align-self: flex-start;
-    margin-top: 4px;
     border-radius: 0;
     padding-left: 6px;
     flex: 1;
     width: auto;
+  }
+  .search .round {
+    flex: none;
+    height: var(--control);
   }
   .stream {
     width: calc(100% * var(--zoom));
@@ -187,6 +340,7 @@
     bottom: 90px;
   }
   dialog.drawer {
+    --inset: var(--pad);
     width: min(640px, 100%);
     height: 88dvh;
     max-height: 88dvh;
@@ -199,9 +353,6 @@
   }
   .footbar {
     --safe-pad: 12px;
-  }
-  .footbar .action {
-    margin-block: 5px;
   }
   .directory .indexrow button {
     min-height: 48px;

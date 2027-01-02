@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import { authors, booksByAuthor } from "../model/catalog";
 import { labels, libraryTabs, useApp } from "../model/state";
 import { RefreshList } from "../components/RefreshList";
@@ -154,17 +154,7 @@ function LibraryList({ tab }: { tab: ShelfTab }) {
   );
 }
 
-function moveIndicator(bar: HTMLElement, value: number) {
-  const left = bar.children[Math.floor(value)] as HTMLElement;
-  const right = bar.children[Math.ceil(value)] as HTMLElement;
-  const progress = value % 1;
-  const x = left.offsetLeft + (right.offsetLeft - left.offsetLeft) * progress;
-  const width = left.offsetWidth + (right.offsetWidth - left.offsetWidth) * progress;
-  bar.style.setProperty("--indicator-left", x + 16 + "px");
-  bar.style.setProperty("--indicator-width", width - 32 + "px");
-}
-
-// 每个标签有独立的纵向滚动区。横向手势只移动列表，不移动标题和底栏。
+// 每个标签有独立的纵向滚动区。拖动时列表和指示线共用同一个小数页码。
 function MobileLibrary() {
   const { tab, root, scroll } = useApp();
   const index = libraryTabs.indexOf(tab);
@@ -172,35 +162,20 @@ function MobileLibrary() {
   const tabs = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; y: number; time: number } | null>(null);
   useHorizontalGesture(track, true);
-  useLayoutEffect(() => {
-    const bar = tabs.current!;
-    const selected = bar.children[index] as HTMLElement;
-    function position() {
-      moveIndicator(bar, index);
-      const center = selected.offsetLeft + (selected.offsetWidth - bar.clientWidth) / 2;
-      bar.scrollLeft = center;
-    }
-    position();
-    const observer = new ResizeObserver(position);
-    observer.observe(selected);
-    observer.observe(bar);
-    return () => observer.disconnect();
-  }, [index]);
 
   function finish() {
     start.current = null;
     const node = track.current!;
     delete tabs.current!.dataset.panning;
-    moveIndicator(tabs.current!, index);
+    tabs.current!.style.setProperty("--library-index", String(index));
     node.style.removeProperty("transition");
     node.style.translate = -100 * index + "%";
   }
 
   return (
     <>
-      <header className="pageHeader route">
-        <h2>我的书库</h2>
-        <div className="tabs" ref={tabs}>
+      <header className="pageHeader">
+        <div className="tabs" ref={tabs} style={{ "--library-index": index } as CSSProperties}>
           {libraryTabs.map((view) => (
             <button
               key={view}
@@ -237,7 +212,7 @@ function MobileLibrary() {
             Math.min(libraryTabs.length - 1, index + dx / node.clientWidth),
           );
           tabs.current!.dataset.panning = "true";
-          moveIndicator(tabs.current!, offset);
+          tabs.current!.style.setProperty("--library-index", String(offset));
           node.style.transition = "none";
           node.style.translate = -100 * offset + "%";
         }}
