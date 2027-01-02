@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
+const { spawnSync } = require("node:child_process");
 const {
   initializeStorage,
   openStorage,
@@ -21,6 +22,26 @@ function isolated(t) {
   process.env.COMIC_ROOT = path.join(root, "books");
   return path.join(root, "comic.db");
 }
+
+test("后端启动找不到 SQLite 时提示初始化和升级前备份，不自动建库", (t) => {
+  const file = isolated(t);
+  fs.mkdirSync(process.env.COMIC_ROOT);
+  const result = spawnSync(process.execPath, [path.resolve(__dirname, "../dist/server.js")], {
+    cwd: path.dirname(file),
+    env: {
+      PORT: "8888",
+      COMIC_ROOT: process.env.COMIC_ROOT,
+      COMIC_DB_PATH: file,
+      COMIC_MAINTENANCE_LOCK_DIR: path.dirname(file),
+      COMIC_LOG_DIR: path.join(path.dirname(file), "logs"),
+    },
+    encoding: "utf8",
+    timeout: 10000,
+  });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /新库需先初始化.*升级前请停写并备份/);
+  assert.ok(!fs.existsSync(file));
+});
 
 test("显式建库可重复执行，只读打开拒写，空库和不匹配的版本拒绝启动", (t) => {
   const file = isolated(t);

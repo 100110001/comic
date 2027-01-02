@@ -63,13 +63,13 @@ scope: convention
   services/comic-directory.ts 继续负责路径安全检查与系统调用。文件发送和
   headersSent 判断留在控制器，不将 HTTP 对象传进服务。
 - 后端维护命令按 `db:*`、`comics:*`、`cache:*` 分组，直接调用对应脚本，不保留
-  无分组的旧名称别名。`setup` 组合数据库初始化和 `comics:sync`；日常同步合并扫描、
+  无分组的旧名称别名。`db:init` 负责建库或升级。`comics:sync` 合并扫描、
   导入、可选清缓存，`comics:organize` 独立整理磁盘，不纳入同步。
   `comics:preview-missing` 独立执行只读缺失预览，不调用导入或写入扫描结果。
 - 后端服务和需要配置的独立命令通过 `process.loadEnvFile()` 读取当前工作目录的 `.env`，不覆盖已有进程变量。文件缺失时继续校验所需配置，其他读取错误中止启动。服务在版本检查前加载配置。
 - 服务入口要求 `PORT` 和 `COMIC_ROOT`。端口只接受完整 ASCII 十进制数字，范围 1—65535，允许前导零。配置模块在未指定端口时默认 8888。错误不回显输入。只提交 `.env.example`，本机 `.env` 不跟踪。
 - 书库遵循[本机书库存储](backend-storage.convention.md)。后端包包含当前源码对应的编译产物、包清单、锁文件、迁移 SQL 与日志。开发用结构快照留在仓库，本机数据和配置不打包。
-- 后端启动不隐式执行 stop、不结束占用端口的进程、不自动切换端口。只有实际监听
+- 后端启动不结束占用端口的进程、不自动切换端口。只有实际监听
   成功才报告启动成功；端口占用报告端口、EADDRINUSE 和中文处理提示，由用户确认
   占用者后手动停止旧服务或修改 PORT。其他监听错误也报告端口及错误码、系统调用，
   不输出可能包含配置凭据的原始错误对象。
@@ -88,7 +88,7 @@ scope: convention
 - 初始化期间收到停机信号也不再继续监听；启动失败仍使用独立的 5 秒清理流程。
   非 Windows 仍支持外部发送的 SIGUSR2，成功收尾后恢复该信号退出语义。
 - 信号收尾不适用于强制终止。Windows 上开发监视器重启服务时可能跳过异步清理，
-  手动 stop、任务管理器强杀等也不能保证 JavaScript 清理执行。正常停机实现不改变
+  通过任务管理器强制终止进程也可能跳过 JavaScript 清理。正常停机实现不改变
   监视器行为，平台信号交付与隔离处理路径的验证范围见命令文档。
 - 已安装的进程级处理器收到 uncaughtException 或 unhandledRejection 后，不恢复业务
   执行，也不等待正常停机预算；同步尽力关闭监听与 HTTP 连接、终止自有维护子进程、
@@ -98,10 +98,6 @@ scope: convention
   请求或文件操作，不保证其完成或回滚。
 - 已捕获业务错误、ready 失败及 缓存降级不触发致命退出；服务不自行重启。
   该处理器不承诺覆盖注册前的依赖加载失败、V8/原生崩溃、内存耗尽或外部强杀。
-- stop 是显式手动强制终止命令：Windows 精确匹配本地 TCP 监听端口、去重进程 ID，
-  使用 taskkill /F，不核实进程身份，可能结束非本项目进程，执行前须确认占用者；
-  查询或结束进程失败时返回失败。其他平台提示跳过并成功返回，需自行停止旧服务。
-  加载后的捕获失败以 maintenance.stop 记录安全错误码及固定提示，日志失败仍保留退出码1；不打印原异常对象。taskkill 继承输出不属于该脱敏保证。
 - 本地日志目录不入库、不作为业务备份或 HTTP 静态资源。目录配置、轮转、缓冲和并行写入边界见[后端观测规范](backend-observability.spec.md#请求关联与日志)。
 - 后端 lint、fix、test 分别负责代码检查、自动修复和测试。`npm run lint` 依次执行
   Oxfmt 只读格式检查、Oxlint、`tsc --noEmit` 类型检查和 `types:web:check` 契约校验。任一步失败即停止，不生成 dist、
@@ -191,7 +187,7 @@ scope: convention
 - 业务 HTTP 输入在 Controller 或路由编排的校验中间件使用 Zod；缓存和业务共用规范化值。
   Service 继续验证数据归属、存在性和文件来源，不用输入 schema 替代业务约束。
 - 无输入的接口不添加空 schema。普通接口忽略未使用的查询参数和正文属性，创建维护任务时[严格拒绝额外字段](maintenance-tasks.spec.md#接口与访问)。静态路径和文件代际参数由文件处理中间件处理，不施加全局数字校验。
-- stop、db:init、comics:fix-chapter-order、独立 scan 不接受额外命令参数；
+- db:init、comics:fix-chapter-order、独立 scan 不接受额外命令参数；
   包括 --dry-run 在内的未知参数在实际操作前失败，不能被静默忽略。`comics:preview-missing` 不接受参数。
   `comics:sync` 可选传入一组 `--confirm-missing` 和校验码，详见[导入流程](import-pipeline.spec.md)。
 - organize 拒绝重复 --root 或 --comic，继续拒绝未知参数及互斥目标；重复布尔开关

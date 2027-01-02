@@ -7,7 +7,6 @@ const { spawnSync } = require("node:child_process");
 const { renamePlan, renameCandidates } = require("../dist/scripts/rename-comic");
 const { LibraryPaths } = require("../dist/utils/library-paths");
 const { organizeComic } = require("../dist/scripts/organize");
-const { listeningPids } = require("../dist/scripts/kill-port");
 const { scanComics } = require("../dist/scripts/scan");
 const { resolveComicDirectory } = require("../dist/services/comic-directory");
 
@@ -98,17 +97,6 @@ test("明确指定漫画目录不依赖 COMIC_ROOT，拒绝混用目标和未知
   assert.deepEqual(fs.readdirSync(root), ["001.jpg"]);
 });
 
-test("端口精确匹配、IPv4/IPv6 去重，不匹配远端端口或端口前缀", () => {
-  const output = [
-    "TCP 0.0.0.0:8888 0.0.0.0:0 LISTENING 101",
-    "TCP [::]:8888 [::]:0 LISTENING 101",
-    "TCP 0.0.0.0:88880 0.0.0.0:0 LISTENING 102",
-    "TCP 127.0.0.1:9000 127.0.0.1:8888 ESTABLISHED 103",
-    "UDP 0.0.0.0:8888 *:* 104",
-  ].join("\n");
-  assert.deepEqual(listeningPids(output, 8888), [101]);
-});
-
 test("链接漫画库保留配置路径，图片相对路径与打开目录校验兼容", async (t) => {
   const root = fixture(t);
   const actual = path.join(root, "actual");
@@ -152,24 +140,6 @@ test("拒绝章内链接，整理不移动链接目标", (t) => {
     fs.unlinkSync(link);
   }
 });
-
-for (const platform of ["linux", "darwin"]) {
-  test(`${platform} 运行端口清理入口成功跳过，不执行系统命令`, () => {
-    const script = path.resolve(__dirname, "../dist/scripts/kill-port.js");
-    const preload = `
-      import cp from "node:child_process";
-      import { syncBuiltinESMExports } from "node:module";
-      Object.defineProperty(process, "platform", { value: "${platform}" });
-      cp.execFileSync = () => { throw new Error("测试不允许执行系统命令"); };
-      syncBuiltinESMExports();
-    `;
-    const result = spawnSync(process.execPath, [
-      "--import", "data:text/javascript," + encodeURIComponent(preload), script,
-    ], { encoding: "utf8", env: { ...process.env, PORT: "8888" } });
-    assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /跳过自动端口清理/);
-  });
-}
 
 test("空 original 和 original 下的散图必须先人工归章，整理不猜测章节", (t) => {
   const root = fixture(t);

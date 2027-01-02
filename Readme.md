@@ -72,7 +72,7 @@ comic/
 查阅[文档与设计规范](docs/README.md)，或从[项目技能](docs/commands.md#项目技能与聊天命令)和
 [PowerShell 发版说明](docs/commands.md#powershell-手动发版)进入开发流程。
 在根目录运行 `git -c core.quotepath=false ls-files` 可查看完整清单。
-本机的 `comic.sql`、`backend/data/`、依赖缓存和构建目录不在清单中，清理构建产物时请保留书库数据。
+本机的 `backend/data/`、个人备份、依赖缓存和构建目录不在清单中，清理构建产物时请保留书库数据。
 
 ## 快速开始
 
@@ -91,16 +91,9 @@ pnpm install --frozen-lockfile
 
 首次配置时将 `backend/.env.example` 复制为 `backend/.env`。把 `COMIC_ROOT` 指向漫画原件目录，`COMIC_DB_PATH` 默认使用 `data/comic.db`。数据库应放在漫画目录外的本机磁盘。换盘或切换目录时先看[书库路径迁移](docs/书库路径迁移.md)。
 
-**从 `comic.sql` 迁移**时，保留仓库根目录的原始导出，在当前终端运行以下两条命令。目标文件必须尚不存在，导入前不要运行 `db:init` 或 `setup`。无需启动旧项目或旧数据库。
+**已有 SQLite 书库**时，核对数据库路径与结构版本。需要升级时，先停写并按[数据库维护与恢复](docs/数据库维护与恢复.md)备份，在副本上升级。可设置 `COMIC_DB_READ_ONLY=1` 启动服务抽查封面、章节、收藏和断点，确认后改回 `0` 并重启。
 
-```bash
-npm run db:import -- ../comic.sql data/comic.db
-npm run db:import -- ../comic.sql data/comic.db --verify
-```
-
-第一条命令从导出文件创建 SQLite 书库，保留原有 ID、收藏和阅读进度，漫画原件留在原目录。第二条只读核对导入结果。若自定义了数据库路径，两条命令的目标路径都要一起改。核对通过前请暂停写入。可在 `.env` 设置 `COMIC_DB_READ_ONLY=1` 启动服务抽查封面、章节和断点，确认后改回 `0` 并重启。
-
-**从漫画目录新建书库**时，请先按[书库初始化与同步](#书库初始化与同步)操作。已有当前版本的 SQLite 书库时，核对路径后即可直接启动。
+**只有漫画文件**时，先按[书库初始化与同步](#书库初始化与同步)建库。扫描图片无法恢复收藏和阅读进度。
 
 ```bash
 npm run dev
@@ -137,7 +130,7 @@ pnpm dev
 
 漫画原件必须使用 `漫画名/original/章节名/图片`，单章也要保留章节目录。例如 `[作者] 作品/original/第1話/0001.jpg`。从旧版升级请先阅读[目录整理与迁移步骤](docs/commands.md#目录整理)。旧目录或混合目录会阻止同步。
 
-以下命令均从 `backend/` 执行。只有从漫画目录新建书库时才需要先初始化再同步。已有导出请按[快速开始](#快速开始)直接导入。升级已有 SQLite 书库前先停写并[备份](docs/commands.md#离线导入与备份)。
+以下命令均从 `backend/` 执行。新建书库时先初始化，再预览和同步。升级已有 SQLite 书库前先停写并[备份](docs/commands.md#备份与恢复)。
 
 | 场景 | 命令 |
 | --- | --- |

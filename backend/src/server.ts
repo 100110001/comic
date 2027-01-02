@@ -171,7 +171,7 @@ start().catch(async (err: NodeJS.ErrnoException) => {
   if (stopping) return;
   stopping = true;
   console.error(
-    "启动失败，请检查 SQLite 位置和版本、书库与端口。新库显式初始化，旧数据请离线导入。",
+    "启动失败，请检查 SQLite 位置和版本、书库与端口。新库需先初始化，已有 SQLite 库升级前请停写并备份。",
     {
       code: err.code,
       syscall: err.syscall,

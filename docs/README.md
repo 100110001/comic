@@ -15,7 +15,7 @@
 | 接入或修改 API | [接口清单](API接口清单.md) | [字段与响应标准](API字段与响应标准.md) · [输入约束](API字段与响应标准.md#输入约束) |
 | 配置管理端、维护书库 | [后台维护使用说明](后台维护使用说明.md) | [Web 开发说明](../web/README.md) · [初始化与同步](../Readme.md#书库初始化与同步) |
 | 跟进后台重构和命令精简 | [分阶段实施计划](changes/plans/管理后台重构与命令精简.md) | [管理端规范](../specs/web-frontend.spec.md) · [维护任务](../specs/maintenance-tasks.spec.md) |
-| 从 `comic.sql` 迁移、备份或恢复 SQLite | [离线导入与备份](commands.md#离线导入与备份) | [数据库维护与恢复](数据库维护与恢复.md) |
+| 升级、备份或恢复 SQLite | [备份与恢复](commands.md#备份与恢复) | [数据库维护与恢复](数据库维护与恢复.md) |
 | 更换盘符、漫画目录或挂载点 | [书库路径迁移](书库路径迁移.md) | [导入与缺失保护](../specs/import-pipeline.spec.md) |
 | 复测首页、长章和导入 | [性能基线](性能基线.md) | [路线图](Comic发展路线图.md) |
 | 排查异常、测量慢查询 | [本地日志与排错](本地日志与排错.md) | [慢查询定位](本地日志与排错.md#慢查询定位) · [原图传输](../specs/image-loading.convention.md#后端原图传输) |
