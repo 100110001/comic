@@ -33,6 +33,28 @@ export async function review(
   }
   const r = await renameComic(scope.id, undefined, stamp, { add });
   if (r.kind === "candidates") {
+    if (add) {
+      const source = {
+        book: r.data.from,
+        comicId: r.data.id,
+        before: null,
+        after: null,
+      };
+      for (const file of r.data.candidates)
+        add({
+          ...source,
+          file,
+          kind: "候选目录",
+          advice: "文件名匹配多个目录，请核对原件，排除歧义后重新预览。",
+        });
+      for (const issue of r.data.issues)
+        add({
+          ...source,
+          file: issue.folder,
+          kind: "无法匹配",
+          advice: issue.reason,
+        });
+    }
     result.note = r.data.ambiguous
       ? "存在多个匹配目录，请先排除歧义。"
       : "未找到唯一匹配目录，请核对原目录、章节和图片文件名。";

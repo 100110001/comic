@@ -65,7 +65,7 @@ test("分组失效只影响相关响应，迟到结果不能填入新版本", as
   assert.equal((await detail()).value, null);
 });
 
-test("另一连接已提交的半批导入与独立清缓存命令使主服务淘汰旧命中", async (t) => {
+test("另一连接已提交的半批导入与隔离进程清理缓存使主服务淘汰旧命中", async (t) => {
   const c = await setup(t);
   const before = await c.cacheGet("old");
   await c.cacheSet("old", 1, before.generation);
@@ -89,7 +89,11 @@ test("另一连接已提交的半批导入与独立清缓存命令使主服务�
   assert.equal((await c.cacheGet("old")).value, 3);
   execFileSync(
     process.execPath,
-    [require.resolve("../dist/scripts/clear-cache")],
+    [
+      "-e",
+      'require(process.argv[1]).clearCache().then(() => process.exit(0), () => process.exit(1))',
+      require.resolve("../dist/services/maintenance/clear-cache"),
+    ],
     {
       cwd: path.dirname(storage.databasePath()),
       windowsHide: true,
