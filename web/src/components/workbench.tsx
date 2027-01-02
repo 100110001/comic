@@ -160,7 +160,6 @@ export function MonitorHeader({ poll }: { poll: { error: string; updated?: strin
   return (
     <header className="page-heading">
       <div>
-        <h1>{page.title}</h1>
         <output
           aria-live={poll.error ? "polite" : "off"}
           className={poll.error ? "poll-status text-destructive" : "poll-status muted"}

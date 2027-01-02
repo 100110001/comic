@@ -134,7 +134,7 @@ export function ImportPage() {
           <progress className="transfer-meter mt-2" aria-label="操作中" />
         </output>
       )}
-      <div className="import-grid">
+      <div className={book ? "import-grid" : "import-grid no-preview"}>
         <Panel
           id="books"
           title={"漫画列表 · " + books.length}
@@ -220,75 +220,79 @@ export function ImportPage() {
           </div>
         </Panel>
 
-        <Panel
-          id="chapters"
-          title="章节详情"
-          action={book && <span className="muted">{book.chapters.length} 章</span>}
-          note={book?.dir.name}
-        >
-          {!book ? (
-            <div className="import-empty">
-              <BookOpen size={36} strokeWidth={1.3} />
-              <p>选择漫画后在这里核对章节</p>
-              <p className="muted">
-                默认勾选新增章节，相同章节自动跳过。
-                <br />
-                冲突章节可逐页对比，确认替换前会备份。
-              </p>
-            </div>
-          ) : book.error ? (
-            <p className="text-destructive">{book.error}</p>
-          ) : (
-            <div className="divide-y">
-              {book.chapters.map((c) => (
-                <div key={c.name}>
-                  <div className="flex items-center gap-3 py-2">
-                    <Checkbox
-                      aria-label={"选择 " + c.name}
-                      disabled={c.same || !!busy}
-                      checked={c.selected}
-                      onCheckedChange={(v) => change(book, v === true, c)}
-                    />
-                    <button
-                      aria-expanded={open === c.name}
-                      className="flex min-h-10 min-w-0 grow flex-wrap items-center justify-between gap-2 text-left"
-                      onClick={() => expand(open === c.name ? "" : c.name)}
-                    >
-                      <span className="flex items-center gap-1 break-all">
-                        <ChevronRight size={16} className={open === c.name ? "rotate-90" : ""} />
-                        {c.name}
-                      </span>
-                      <span className="muted">
-                        {c.files.length} 张{c.old && " / 库内 " + c.old.files.length + " 张"} ·{" "}
-                        {bytes(total([c]))}
-                      </span>
-                      <span className={c.old && !c.same ? "text-sm text-destructive" : "text-sm"}>
-                        {c.same
-                          ? "相同 · 跳过"
-                          : c.old
-                            ? c.selected
-                              ? "备份并替换"
-                              : "冲突 · 跳过"
-                            : "新增"}
-                      </span>
-                    </button>
+        {book && (
+          <Panel
+            id="chapters"
+            title="章节详情"
+            action={book && <span className="muted">{book.chapters.length} 章</span>}
+            note={book?.dir.name}
+          >
+            {!book ? (
+              <div className="import-empty">
+                <BookOpen size={36} strokeWidth={1.3} />
+                <p>选择漫画后在这里核对章节</p>
+                <p className="muted">
+                  默认勾选新增章节，相同章节自动跳过。
+                  <br />
+                  冲突章节可逐页对比，确认替换前会备份。
+                </p>
+              </div>
+            ) : book.error ? (
+              <p className="text-destructive">{book.error}</p>
+            ) : (
+              <div className="divide-y">
+                {book.chapters.map((c) => (
+                  <div key={c.name}>
+                    <div className="flex items-center gap-3 py-2">
+                      <Checkbox
+                        aria-label={"选择 " + c.name}
+                        disabled={c.same || !!busy}
+                        checked={c.selected}
+                        onCheckedChange={(v) => change(book, v === true, c)}
+                      />
+                      <button
+                        aria-expanded={open === c.name}
+                        className="flex min-h-10 min-w-0 grow flex-wrap items-center justify-between gap-2 text-left"
+                        onClick={() => expand(open === c.name ? "" : c.name)}
+                      >
+                        <span className="flex items-center gap-1 break-all">
+                          <ChevronRight size={16} className={open === c.name ? "rotate-90" : ""} />
+                          {c.name}
+                        </span>
+                        <span className="muted">
+                          {c.files.length} 张{c.old && " / 库内 " + c.old.files.length + " 张"} ·{" "}
+                          {bytes(total([c]))}
+                        </span>
+                        <span className={c.old && !c.same ? "text-sm text-destructive" : "text-sm"}>
+                          {c.same
+                            ? "相同 · 跳过"
+                            : c.old
+                              ? c.selected
+                                ? "备份并替换"
+                                : "冲突 · 跳过"
+                              : "新增"}
+                        </span>
+                      </button>
+                    </div>
+                    {open === c.name && <SourcePages name={book.dir.name} chapter={c} />}
                   </div>
-                  {open === c.name && <SourcePages name={book.dir.name} chapter={c} />}
-                </div>
-              ))}
-            </div>
-          )}
-        </Panel>
-        <div className="import-submit tool-row rounded-lg border bg-card p-3 text-sm">
-          <span>
-            已选 {pending.length} 本 · {chapters.length} 章 · {bytes(total(chapters))}
-            {replacements.length > 0 && " · 替换 " + replacements.length + " 章"}
-          </span>
-          <Button disabled={!pending.length || !!busy} onClick={() => void submit()}>
-            <Upload />
-            确认加入队列
-          </Button>
-        </div>
+                ))}
+              </div>
+            )}
+          </Panel>
+        )}
+        {!!pending.length && (
+          <div className="import-submit tool-row rounded-lg border bg-card p-3 text-sm">
+            <span>
+              已选 {pending.length} 本 · {chapters.length} 章 · {bytes(total(chapters))}
+              {replacements.length > 0 && " · 替换 " + replacements.length + " 章"}
+            </span>
+            <Button disabled={!pending.length || !!busy} onClick={() => void submit()}>
+              <Upload />
+              确认加入队列
+            </Button>
+          </div>
+        )}
 
         <QueueBoard />
         <BackupPanel />

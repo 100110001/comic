@@ -21,6 +21,7 @@ interface RequestDraft {
   url: string;
   method: string;
   body?: string;
+  headers: Headers;
 }
 interface Result {
   request: string;
@@ -29,6 +30,7 @@ interface Result {
   size?: number;
   text: string;
   failed: boolean;
+  headers?: string;
 }
 const risks =
   "此请求可能修改数据或触发操作。阅读进度会覆盖原位置；打开目录会在后端电脑打开文件夹。";
@@ -39,6 +41,7 @@ export function ApiDebugPage() {
   const [selected, setSelected] = useState<number | null>(0);
   const [url, setUrl] = useState(location.origin + ENDPOINTS[0].url);
   const [method, setMethod] = useState("GET");
+  const [headers, setHeaders] = useState("");
   const [body, setBody] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -77,7 +80,8 @@ export function ApiDebugPage() {
       const response = await apiFetch(draft.url, {
         method: draft.method,
         body: draft.body,
-        headers: draft.body === undefined ? undefined : { "Content-Type": "application/json" },
+        headers: draft.headers,
+        redirect: headers.trim() ? "error" : "follow",
         signal: controller.signal,
         cache: "no-store",
       });
@@ -103,6 +107,7 @@ export function ApiDebugPage() {
         elapsed: performance.now() - started,
         size,
         text,
+        headers: Array.from(response.headers, ([key, value]) => key + ": " + value).join("\n"),
         failed: !response.ok,
       });
     } catch {
@@ -156,7 +161,31 @@ export function ApiDebugPage() {
       setError("请输入有效的 HTTP 或 HTTPS 地址。");
       return;
     }
-    const draft = { url: url.trim(), method, body: serialized };
+    const requestHeaders = new Headers();
+    try {
+      if (headers.trim() && new URL(url.trim(), location.origin).origin !== location.origin)
+        throw Error();
+      for (const line of headers.split(/\r?\n/)) {
+        if (!line.trim()) continue;
+        const at = line.indexOf(":");
+        if (at < 1) throw Error();
+        const key = line.slice(0, at).trim();
+        if (
+          !/^(accept|accept-language|if-none-match|if-modified-since|range|x-request-id)$/i.test(
+            key,
+          )
+        )
+          throw Error();
+        requestHeaders.append(key, line.slice(at + 1).trim());
+      }
+    } catch {
+      setError(
+        "仅同源请求允许附加 Accept、Accept-Language、If-None-Match、If-Modified-Since、Range 或 X-Request-ID。",
+      );
+      return;
+    }
+    if (serialized !== undefined) requestHeaders.set("Content-Type", "application/json");
+    const draft = { url: url.trim(), method, body: serialized, headers: requestHeaders };
     setError("");
     if (method === "GET") void send(draft);
     else setPending(draft);
@@ -199,6 +228,7 @@ export function ApiDebugPage() {
                 aria-pressed={selected === index}
                 onClick={() => {
                   setSelected(index);
+                  setHeaders("");
                   setUrl(location.origin + entry.url);
                   setMethod(entry.method);
                   setBody(entry.body ? JSON.stringify(entry.body, null, 2) : "");
@@ -248,7 +278,50 @@ export function ApiDebugPage() {
                   }}
                 />
               </div>
+              <Button
+                ref={sendButton}
+                type="submit"
+                disabled={locked}
+                variant={method === "DELETE" ? "destructive" : "default"}
+              >
+                {busy ? "请求中…" : method === "DELETE" ? "发送删除请求" : "发送请求"}
+              </Button>
+              {busy && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => active.current?.abort("cancel")}
+                >
+                  取消等待
+                </Button>
+              )}
             </div>
+            <details>
+              <summary>查询参数与请求头</summary>
+              <div className="grid gap-2 mt-2">
+                <Label htmlFor="query">查询参数</Label>
+                <Input
+                  id="query"
+                  disabled={locked}
+                  placeholder="key=value&..."
+                  value={url.split("#")[0].split("?").slice(1).join("?")}
+                  onChange={(e) => {
+                    const value = e.target.value.replace(/^\?/, "");
+                    setUrl(url.split(/[?#]/)[0] + (value ? "?" + value : ""));
+                    setSelected(null);
+                  }}
+                />
+                <Label htmlFor="headers">附加请求头（每行一个，仅同源）</Label>
+                <Textarea
+                  id="headers"
+                  autoComplete="off"
+                  disabled={locked}
+                  value={headers}
+                  onChange={(e) => setHeaders(e.target.value)}
+                  placeholder="Accept: application/json"
+                />
+              </div>
+            </details>
             <p className="muted">{hint}</p>
             {method !== "GET" && (
               <div className="space-y-2">
@@ -284,67 +357,58 @@ export function ApiDebugPage() {
               </div>
             )}
             <output className="block text-sm text-destructive empty:hidden">{error}</output>
-            <div className="flex flex-wrap gap-3">
-              <Button
-                ref={sendButton}
-                type="submit"
-                disabled={locked}
-                variant={method === "DELETE" ? "destructive" : "default"}
-              >
-                {busy ? "请求中…" : method === "DELETE" ? "发送删除请求" : "发送请求"}
-              </Button>
-              {busy && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => active.current?.abort("cancel")}
-                >
-                  取消等待
-                </Button>
-              )}
-            </div>
           </form>
         </Panel>
-        <Panel
-          title="响应结果"
-          note="耗时包括正文读取，大小按实际响应字节计算；内容仅作为文本展示。"
-        >
-          <div className="flex flex-wrap items-center gap-4 mb-4">
-            <Badge className="text-sm" variant={result?.failed ? "destructive" : "secondary"}>
-              {busy ? "请求中" : (result?.status ?? "尚未发送")}
-            </Badge>
-            <span className="text-sm">{result ? `${Math.round(result.elapsed)} ms` : "—"}</span>
-            <span className="text-sm">{result?.size === undefined ? "—" : bytes(result.size)}</span>
-            <Button
-              variant="outline"
-              disabled={busy || !result?.text}
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(result?.text ?? "");
-                  setCopy("已复制");
-                } catch {
-                  setCopy("复制不可用，请选中响应内容复制。");
-                }
-              }}
-            >
-              复制响应
-            </Button>
-            <output className="muted">{copy}</output>
-          </div>
-          {result && <p className="muted break-all mb-2">{result.request}</p>}
-          <Textarea
-            readOnly
-            className="response-body min-h-64"
-            aria-label="响应正文"
-            value={
-              busy
-                ? "正在等待后端响应…"
-                : result
-                  ? result.text || "响应内容为空。"
-                  : "选择接口并发送后，在此查看结果。"
-            }
-          />
-        </Panel>
+        {(busy || result) && (
+          <Panel
+            title="响应结果"
+            note="耗时包括正文读取，大小按实际响应字节计算；内容仅作为文本展示。"
+          >
+            <div className="flex flex-wrap items-center gap-4 mb-4">
+              <Badge className="text-sm" variant={result?.failed ? "destructive" : "secondary"}>
+                {busy ? "请求中" : (result?.status ?? "尚未发送")}
+              </Badge>
+              <span className="text-sm">{result ? `${Math.round(result.elapsed)} ms` : "—"}</span>
+              <span className="text-sm">
+                {result?.size === undefined ? "—" : bytes(result.size)}
+              </span>
+              <Button
+                variant="outline"
+                disabled={busy || !result?.text}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(result?.text ?? "");
+                    setCopy("已复制");
+                  } catch {
+                    setCopy("复制不可用，请选中响应内容复制。");
+                  }
+                }}
+              >
+                复制响应
+              </Button>
+              <output className="muted">{copy}</output>
+            </div>
+            {result && <p className="muted break-all mb-2">{result.request}</p>}
+            <Textarea
+              readOnly
+              className="response-body min-h-64"
+              aria-label="响应正文"
+              value={
+                busy
+                  ? "正在等待后端响应…"
+                  : result
+                    ? result.text || "响应内容为空。"
+                    : "选择接口并发送后，在此查看结果。"
+              }
+            />
+            {result?.headers && (
+              <details>
+                <summary>响应头</summary>
+                <pre className="mt-2 whitespace-pre-wrap break-all text-sm">{result.headers}</pre>
+              </details>
+            )}
+          </Panel>
+        )}
       </div>
       <Dialog
         open={pending !== null}
