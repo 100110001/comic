@@ -8,7 +8,6 @@ type Operation =
   | "maintenance.sync"
   | "maintenance.preview-missing"
   | "maintenance.clear-cache"
-  | "maintenance.stop"
   | "maintenance.fix-chapter-order"
   | "db.initialize"
   | "http.unhandled"

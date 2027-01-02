@@ -144,7 +144,6 @@ const maintenance = new Set([
   "preview-missing",
   "clear-cache",
   "fix-chapter-order",
-  "kill-port",
 ]);
 const defaultDirectory = maintenance.has(entry)
   ? path.join(import.meta.dirname, "../../logs/maintenance", entry)

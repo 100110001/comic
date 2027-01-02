@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
+const { spawnSync } = require("node:child_process");
 const {
   initializeStorage,
   openStorage,
@@ -21,6 +22,26 @@ function isolated(t) {
   process.env.COMIC_ROOT = path.join(root, "books");
   return path.join(root, "comic.db");
 }
+
+test("后端启动找不到 SQLite 时提示初始化和升级前备份，不自动建库", (t) => {
+  const file = isolated(t);
+  fs.mkdirSync(process.env.COMIC_ROOT);
+  const result = spawnSync(process.execPath, [path.resolve(__dirname, "../dist/server.js")], {
+    cwd: path.dirname(file),
+    env: {
+      PORT: "8888",
+      COMIC_ROOT: process.env.COMIC_ROOT,
+      COMIC_DB_PATH: file,
+      COMIC_MAINTENANCE_LOCK_DIR: path.dirname(file),
+      COMIC_LOG_DIR: path.join(path.dirname(file), "logs"),
+    },
+    encoding: "utf8",
+    timeout: 10000,
+  });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /新库需先初始化.*升级前请停写并备份/);
+  assert.ok(!fs.existsSync(file));
+});
 
 test("显式建库可重复执行，只读打开拒写，空库和不匹配的版本拒绝启动", (t) => {
   const file = isolated(t);
@@ -100,6 +121,38 @@ test("从前两次迁移升级时保留断点原值及时间，重复执行不�
     );
   } finally {
     sqlite.close();
+  }
+});
+
+test("原图删除后快照保留阅读断点，恢复后同章新增图片不复用原图 ID", async (t) => {
+  const file = isolated(t);
+  initializeStorage(file);
+  const { sqlite } = openStorage(file, false);
+  try {
+    sqlite.exec(`INSERT INTO comics(title) VALUES('书');
+      INSERT INTO chapters(comic_id,title) VALUES(1,'章');
+      INSERT INTO images(id,chapter_id,filename,path) VALUES(11,1,'旧.jpg','旧.jpg');
+      INSERT INTO reading_progress(comic_id,chapter_id,image_id,page_number,revision)
+      VALUES(1,1,11,0,99);
+      DELETE FROM images WHERE id=11`);
+  } finally {
+    sqlite.close();
+  }
+  await backupStorage(file, file + ".bak");
+  await backupStorage(file + ".bak", file + ".restore");
+  const restored = openStorage(file + ".restore", false).sqlite;
+  try {
+    const inserted = restored
+      .prepare("INSERT INTO images(chapter_id,filename,path) VALUES(1,'新.jpg','新.jpg')")
+      .run();
+    assert.ok(inserted.lastInsertRowid > 11);
+    const progress = restored
+      .prepare("SELECT image_id,page_number,revision FROM reading_progress WHERE comic_id=1")
+      .get();
+    assert.deepEqual({ ...progress }, { image_id: 11, page_number: 0, revision: 99 });
+    assert.deepEqual(restored.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally {
+    restored.close();
   }
 });
 

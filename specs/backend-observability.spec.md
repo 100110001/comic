@@ -38,12 +38,12 @@ scope: feature
 - 已捕获的漫画、章节、收藏失败使用结构化 `backend_failure` 日志：固定 `operation`、有效 `requestId`（缺失为 null）及白名单 `code`（未识别为 UNKNOWN）。不输出原异常 message、stack、cause、SQL、参数或配置；仅检查异常自身的 `code` 数据属性，遇到 `ERR_SQLITE_ERROR` 时仅额外读取自身的 `errcode` 数值数据属性并映射为白名单名称，不执行 getter/序列化方法，日志检查或输出失败不改变原业务流程。
 - 成功加载模块后的 db:init CLI 捕获失败也复用该安全日志，operation 为 db.initialize、requestId 为 null，并尽力输出固定中文排查提示后退出1；日志通道失败不能阻止退出。initializeStorage() 仍向调用方抛原异常。模块加载、`.env` 读取及第三方自身输出和其他维护入口不因此获得同等保证。
 - 后台尺寸补齐不绑定单次请求，requestId 为 null。预期 ServiceError 的输入或不存在响应不额外记为系统故障。
-- 独立扫描、章节排序修复和手动端口清理加载后的捕获失败分别使用 maintenance.scan、maintenance.fix-chapter-order、maintenance.stop，requestId 为 null；先设置退出码1，再尽力记录安全日志及固定提示。非法参数保留固定用法且不执行对应维护操作。正常进度、文件路径和外部系统命令自身输出不在错误对象脱敏范围内。
+- 独立扫描和章节排序修复加载后的捕获失败分别使用 maintenance.scan、maintenance.fix-chapter-order，requestId 为 null；先设置退出码1，再尽力记录安全日志及固定提示。非法参数保留固定用法且不执行对应维护操作。正常进度和文件路径不在错误对象脱敏范围内。
 - 访问日志同时送终端和本地 access.log；安全 backend_failure 记录带 UTC timestamp，同时送终端和本地 error.log。不接管任意 console、第三方或致命异常输出。访问记录在响应完成/断连时生成，耗时仍为 Morgan response-time（响应头写出前耗时），不能替代面板含传输等待的 elapsedMs。
 - 文件写入异步串行，等待和在写记录共至多1024条、文本至多1MiB，单条至多16KiB；拒绝嵌入换行和超长记录，不截断JSON。满载丢新记录，写失败丢弃该条及冷却期队列、暂停30秒后由后续记录重试；固定终端警告至多30秒一次，不输出原I/O异常，不递归记错误文件。文件故障不改变业务结果，但可能丢日志。
 - 每类文件写入前超过5MiB则轮转，固定保留当前及 .1/.2/.3（.1最新）；只操作固定普通文件名，不递归清理其他文件，拒绝日志目录及目标文件为链接。单写入进程、正常I/O下每目录两类新建日志至多40MiB；无天数保留承诺。不是审计存储，不保证强杀、断电、部分写入或轮转失败后的完整性。
-- 默认服务日志位于 backend/logs；init、scan、organize、sync、preview-missing、clear-cache、fix-chapter-order、kill-port 入口分别使用 logs/maintenance/<入口名>，避免常规维护与服务争用。启动前环境变量 COMIC_LOG_DIR 可覆盖目录（相对路径按工作目录解析）；同一入口的并行进程须使用不同目录，不支持多进程共享轮转。目录不提交Git，不增加日志HTTP下载入口。
-- db:init、独立扫描、排序修复及stop捕获失败后，最多等待1秒文件队列再强制退出1；服务业务收尾完成后只用原5秒期限剩余预算、最多1秒等待日志，超时不改变业务退出状态。不承诺最后记录必达，致命退出及模块加载失败不承诺落盘。目录在首次写入时读取环境，支持入口此前从 `.env` 加载的值。
+- 默认服务日志位于 backend/logs；init、scan、organize、sync、preview-missing、clear-cache、fix-chapter-order 入口分别使用 logs/maintenance/<入口名>，避免常规维护与服务争用。启动前环境变量 COMIC_LOG_DIR 可覆盖目录（相对路径按工作目录解析）；同一入口的并行进程须使用不同目录，不支持多进程共享轮转。目录不提交Git，不增加日志HTTP下载入口。
+- db:init、独立扫描及排序修复捕获失败后，最多等待1秒文件队列再强制退出1；服务业务收尾完成后只用原5秒期限剩余预算、最多1秒等待日志，超时不改变业务退出状态。不承诺最后记录必达，致命退出及模块加载失败不承诺落盘。目录在首次写入时读取环境，支持入口此前从 `.env` 加载的值。
 - Hono 转交到最终中间件的5xx或已发头错误使用 `http.unhandled` 操作记录安全日志，并关联已有 requestId；普通4xx不额外产生失败日志，访问日志和原观测规则继续适用。已开始传输后断开仍按中断统计，不补写成功或伪造500正文。CLI、第三方库自行输出、脱离请求错误链的异步故障不属于此请求级保证；进程致命异常继续既有退出策略。
 
 ### 请求完成与耗时
