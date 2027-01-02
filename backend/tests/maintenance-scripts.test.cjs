@@ -213,3 +213,21 @@ test("维护入口拒绝外部命令、绝对路径和调用方提供的同步�
   assert.equal(maintenanceInput.safeParse(sync).success, false);
   assert.equal(workerMaintenanceInput.safeParse(sync).success, true);
 });
+
+test("整理报告区分标准目录、迁移和冲突，重复预览零写入",async t=>{
+ const root=fixture(t);
+ const {previewOrganize}=require("../dist/services/organize-preview");
+ for(const name of ["标准/original/01","迁入/01","混合/original/01","混合/02","散图"]) {
+  fs.mkdirSync(path.join(root,name),{recursive:true});
+  fs.writeFileSync(path.join(root,name,"01.jpg"),"abc");
+ }
+ const before=fs.readdirSync(root,{recursive:true});
+ const rows=[];
+ const result=await previewOrganize(r=>rows.push(r),root);
+ assert.equal(result.issues,1);
+ assert.deepEqual(rows.map(r=>r.kind).sort(),["章节迁入","无需整理","散图归章","冲突"].sort());
+ assert.ok(rows.some(r=>r.after==="迁入/original/01/"&&r.advice.includes("3 字节")));
+ assert.equal(JSON.stringify(rows).includes(root),false);
+ assert.deepEqual(await previewOrganize(undefined,root),result);
+ assert.deepEqual(fs.readdirSync(root,{recursive:true}),before);
+});
