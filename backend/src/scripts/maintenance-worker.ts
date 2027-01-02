@@ -24,9 +24,12 @@ if (!process.send) process.exitCode = 1;
 
 async function run(input: unknown) {
   let writeOperation = false;
+  let importing = false;
   try {
     const parsed = workerMaintenanceInput.parse(input);
     const { operation } = parsed;
+    importing =
+      operation === "preview-import" || operation === "import-selected";
     writeOperation =
       operation === "sync" ||
       operation === "fix-chapter-order" ||
@@ -94,9 +97,13 @@ async function run(input: unknown) {
     process.send?.(
       {
         type: "failed",
-        message: writeOperation
-          ? "维护任务失败，可能已有部分更新，请检查任务阶段、数据库及日志"
-          : "预览失败，请检查维护锁、数据库连接及漫画库目录",
+        message: importing
+          ? writeOperation
+            ? "导入未完成，请核对目录和任务状态，重新扫描后再确认"
+            : "目录读取或扫描失败，请检查来源配置、书库位置、权限和维护锁"
+          : writeOperation
+            ? "维护任务失败，可能已有部分更新，请检查任务阶段、数据库及日志"
+            : "预览失败，请检查维护锁、数据库连接及漫画库目录",
       },
       () => process.exit(1),
     );

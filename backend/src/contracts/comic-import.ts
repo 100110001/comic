@@ -62,6 +62,7 @@ export const importPreviewSchema = importLocation.extend({
           images: count,
           bytes: count,
           added: count,
+          chapterNames: z.array(z.string().max(70)).max(6),
           copyBytes: count,
           normalize: z.boolean(),
           reason: z.string(),

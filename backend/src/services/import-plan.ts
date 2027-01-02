@@ -71,7 +71,7 @@ export function inspectLibrary(sqlite: DatabaseSync) {
   const pages = sqlite.prepare(
     "SELECT c.title,c.sort_order,p.filename,p.page_number,p.path FROM chapters c LEFT JOIN image_paths p ON p.chapter_id=c.id WHERE c.comic_id=? ORDER BY c.id,p.id",
   );
-  return function plan(dir: string) {
+  return function plan(dir: string, compareContents = true) {
     const name = path.basename(dir);
     const { title, author } = parseFolderName(name);
     const item: Item = {
@@ -83,6 +83,7 @@ export function inspectLibrary(sqlite: DatabaseSync) {
       status: "blocked",
       chapters: 0,
       added: 0,
+      chapterNames: [],
       bytes: 0,
       copyBytes: 0,
       images: 0,
@@ -127,7 +128,7 @@ export function inspectLibrary(sqlite: DatabaseSync) {
       for (const [order, ch] of (book?.chapters ?? []).entries()) {
         for (const [i, img] of ch.images.entries()) {
           const stamp = fileStamp(img.path);
-          diskState.push(stamp);
+          diskState.push(JSON.stringify([img.path, stamp]));
           disk.set(
             JSON.stringify([ch.name, img.filename]),
             JSON.stringify([order, i, library.store(img.path)]),
@@ -170,7 +171,7 @@ export function inspectLibrary(sqlite: DatabaseSync) {
             check(
               old.filename === filename &&
                 fs.statSync(old.path).size === size &&
-                checksum(old.path) === checksum(file),
+                (!compareContents || checksum(old.path) === checksum(file)),
               "同名章节文件不同，不覆盖原件",
             );
           } else item.copyBytes += size;
@@ -178,12 +179,30 @@ export function inspectLibrary(sqlite: DatabaseSync) {
         });
         if (!chapter) pending.push({ name: group.name, files });
       }
+      // 旧索引若指向两边都没有的页面，局部导入无法修复，也不能默默把它当作恢复成功。
+      const incoming = new Set(
+        pending.flatMap((ch) =>
+          ch.files.map((f) => JSON.stringify([ch.name, f.name])),
+        ),
+      );
+      for (const p of index) {
+        const key = JSON.stringify([p.title, p.filename]);
+        check(
+          p.filename === null || disk.has(key) || incoming.has(key),
+          "旧索引有缺页，请先核对书库健康检查结果",
+        );
+      }
       item.added = pending.length;
+      item.chapterNames = pending
+        .slice(0, 6)
+        .map((c) => (c.name.length > 70 ? c.name.slice(0, 69) + "…" : c.name));
       item.status =
         row?.deleted_at != null
           ? "restore"
-          : !exists && !row
-            ? "new"
+          : !exists
+            ? row
+              ? "restore"
+              : "new"
             : pending.length
               ? "append"
               : indexed

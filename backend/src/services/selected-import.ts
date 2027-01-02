@@ -28,17 +28,13 @@ import {
   resolveSource,
 } from "./import-source.ts";
 
-export function location({
-  mode,
-  trail,
-  offset,
-}: ImportLocation): ImportLocation {
+function location({ mode, trail, offset }: ImportLocation): ImportLocation {
   return { mode, trail, offset };
 }
 export async function previewImport(
   input: ImportLocation,
 ): Promise<ImportPreview> {
-  const { label, paths, total } = candidates(input);
+  const { label, paths, total, allPaths } = candidates(input);
   const base = { ...location(input), label, total };
   if (input.mode === "browse")
     return {
@@ -52,8 +48,32 @@ export async function previewImport(
   return withImportLock("read", (sqlite) => {
     const inspect = inspectLibrary(sqlite);
     const items = paths.map((dir) => inspect(dir).item);
+    const duplicates = duplicateNames(allPaths);
+    for (const item of items) {
+      if (duplicates.has(item.name)) {
+        item.status = "blocked";
+        item.reason = "多个下载目录匹配同一本，请核对后单独选择";
+      }
+    }
     return { ...base, items, folders: [] };
   });
+}
+
+// 同一批来源的不同页也可能命中同一个目标。
+function duplicateNames(paths: string[]) {
+  const seen = new Map<string, string>();
+  const duplicates = new Set<string>();
+  for (const dir of paths) {
+    const name = path.basename(dir);
+    for (const key of ["book:" + bookKey(name), "path:" + name.toLowerCase()]) {
+      const previous = seen.get(key);
+      if (previous) {
+        duplicates.add(previous);
+        duplicates.add(name);
+      } else seen.set(key, name);
+    }
+  }
+  return duplicates;
 }
 
 type Report = (
@@ -65,11 +85,12 @@ function publish(
   report: Report,
   progress: ImportProgress,
   recheck: () => void,
+  result: SelectedImport["items"][number],
 ) {
   if (!plan.pending.length) return;
   const root = config.library.root;
   const staging = fs.mkdtempSync(path.join(root, ".import-"));
-  const real = directory(staging);
+  const owned = fs.lstatSync(staging, { bigint: true });
   try {
     const container = path.join(staging, ORIGINAL);
     fs.mkdirSync(container);
@@ -98,6 +119,7 @@ function publish(
     if (!plan.exists) {
       check(!fs.existsSync(plan.dest), "目标目录已出现，请重新扫描");
       fs.renameSync(staging, plan.dest);
+      result.copied = plan.item.copyBytes;
     } else {
       directory(plan.dest);
       const original = path.join(plan.dest, ORIGINAL);
@@ -106,11 +128,21 @@ function publish(
         const dest = path.join(original, chapter.name);
         check(!fs.existsSync(dest), "目标章节已出现，请重新扫描");
         fs.renameSync(path.join(container, chapter.name), dest);
+        result.copied += chapter.files.reduce((sum, f) => sum + f.size, 0);
       }
     }
   } finally {
     // 仅清理本次在目标盘创建的临时目录。已落盘的完整章节留给下次核对。
-    if (fs.existsSync(staging) && directory(staging) === real)
+    const current = fs.lstatSync(staging, {
+      bigint: true,
+      throwIfNoEntry: false,
+    });
+    if (
+      current?.isDirectory() &&
+      !current.isSymbolicLink() &&
+      current.dev === owned.dev &&
+      current.ino === owned.ino
+    )
       fs.rmSync(staging, { recursive: true });
   }
 }
@@ -126,44 +158,46 @@ export async function importSelected(
       bytes: 0,
       totalBytes: 0,
     };
-    report("scan", progress);
-    const { paths } = candidates(input);
+    const { paths, allPaths } = candidates(input);
+    const duplicates = duplicateNames(allPaths);
     const inspect = inspectLibrary(sqlite);
+    report("scan", progress);
+    // 整批预检只保留确认信息。每本复制前再读取文件，避免在内存中积累整批页清单。
     const plans = input.selected.map(({ id, stamp }) => {
       const dir = paths.find((p) => digest(p) === id);
       check(dir, "目录已变化，请重新扫描");
       const plan = inspect(dir);
       check(
-        plan.item.stamp === stamp &&
+        !duplicates.has(plan.item.name) &&
+          plan.item.stamp === stamp &&
           !["blocked", "same"].includes(plan.item.status),
         "预览已失效，请重新扫描",
       );
       progress.totalBytes += plan.item.copyBytes;
-      return plan;
+      return { dir, item: plan.item };
     });
-    const keys = plans.map((p) => bookKey(p.item.name));
     check(
-      new Set(keys).size === keys.length &&
-        new Set(plans.map((p) => p.item.name.toLowerCase())).size ===
-          plans.length,
-      "所选漫画存在重名",
+      new Set(plans.map((p) => p.dir)).size === plans.length,
+      "重复选择同一目录",
     );
     const items: SelectedImport["items"] = [];
-    for (const plan of plans) {
+    for (const { item, dir } of plans) {
       progress.current++;
-      const result = { name: plan.item.name, ok: false, copied: 0, reason: "" };
+      const result = { name: item.name, ok: false, copied: 0, reason: "" };
       const recheck = () => {
         resolveSource(input.trail);
+        // 已在批次预检对同名章节做逐文件内容比对。此处复核文件身份、大小、时间和索引。
+        const plan = inspectLibrary(sqlite)(dir, false);
         check(
-          inspectLibrary(sqlite)(plan.dir).item.stamp === plan.item.stamp,
+          plan.item.status !== "blocked" && plan.item.stamp === item.stamp,
           "导入预览已变化，请重新扫描",
         );
+        return plan;
       };
       try {
-        recheck();
+        const plan = recheck();
         report("copy", progress);
-        publish(plan, report, progress, recheck);
-        result.copied = plan.item.copyBytes;
+        publish(plan, report, progress, recheck, result);
         report("import", progress);
         directory(plan.dest);
         const book = scanBook(plan.dest);

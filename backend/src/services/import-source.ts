@@ -87,10 +87,22 @@ export function resolveSource(trail: string[]) {
   let dir = root;
   for (const id of trail.slice(1)) {
     const next = children(dir).find((p) => digest(p) === id);
-    check(next && contains(base, directory(next)), "来源已变化");
+    check(
+      next &&
+        path.basename(next).toLowerCase() !== ORIGINAL &&
+        contains(base, directory(next)),
+      "来源已变化",
+    );
     dir = next;
   }
-  return { dir, label: path.basename(dir), folders: children(dir) };
+  // original 只是标准布局里的容器，不能当作一批漫画继续下钻。
+  const subs = children(dir);
+  check(path.basename(dir).toLowerCase() !== ORIGINAL, "请直接选择漫画目录");
+  return {
+    dir,
+    label: path.basename(dir),
+    folders: subs.filter((p) => path.basename(p).toLowerCase() !== ORIGINAL),
+  };
 }
 
 export function candidates({ trail, mode, offset }: ImportLocation) {
@@ -104,6 +116,7 @@ export function candidates({ trail, mode, offset }: ImportLocation) {
   return {
     label,
     paths: paths.slice(offset, offset + pageSize),
+    allPaths: paths,
     total: paths.length,
   };
 }

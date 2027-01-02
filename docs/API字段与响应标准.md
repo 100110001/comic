@@ -16,6 +16,7 @@
 - 历史snake_case字段暂保留兼容，由同一规范值派生，标注deprecated；不接受两份不同值。历史客户端读取的字段不删除，时间别名也保留原HTTP兼容。新调用方只使用camelCase。移除别名需要另行评估客户端版本。
 - 列表、随机、收藏与详情的favorited统一boolean；当前Flutter同时识别true和1。计数转成number，原始数据库中未公开的列不通过对象展开泄漏。
 - 分页pageOffset/pageSize/total以及最近阅读deletedComicIds保持响应顶层，不再额外在data内复制；pageOffset是从1开始的页号，不是SQL偏移量。
+- `preview-import` 返回目录分页或候选状态、章节样例和复制量，`import-selected` 返回逐本复制量、成功状态和原因。任务摘要的 `progress` 为当前序号、总本数、已校验及计划复制字节数，无进度时为 `null`。列表仅在 `imports=1` 时包含这两种任务。
 - 维护结果按operation区分：library-health 含磁盘图片数量、异常分组、样例和截断标志，preview-missing含候选/保护/确认码；preview-organize含建议事件；sync含数据库与缓存阶段、耗时、历史运行编号；fix-chapter-order含修复计数。任务尚未完成或异常退出且没有结果时，详情中的 `result` 为 `null`。查询摘要省略 `result`。
 
 ## 输入约束
@@ -31,7 +32,7 @@
 | 列表查询 author | 单字符串，trim 后 1～200 个 UTF-16 单元，精确匹配作者 |
 | 收藏正文 author | 字符串trim后1～100个Unicode码点，保留内部空白和大小写 |
 | dimensions | 逗号分隔1～11个不重复正安全整数图片ID，必须属于该章节；先校验格式，格式非法返回 400，再读取章节并检查图片归属 |
-| 维护创建请求 | 严格对象，operation决定字段；sync必须previewId及confirmed:true；fix-chapter-order必须confirmed:true；预览只有operation；未知字段拒绝 |
+| 维护创建请求 | 严格对象，operation决定字段；sync必须previewId及confirmed:true；fix-chapter-order必须confirmed:true；preview-import 需 mode、trail 和 offset，import-selected 需 previewId、selected 和 confirmed:true，其他预览只有 operation；未知字段拒绝 |
 | 维护凭据 | Authorization: Bearer；服务端MAINTENANCE_TOKEN需32～256字符。不得放URL；浏览器Origin存在时要求同源 |
 
 普通历史正文保留Zod strip行为，未知字段忽略；普通查询未使用的字段忽略，不一刀切改为strict。没有业务正文的操作不会读取任意命令或目录。类型中的never表示不要求业务参数，不表示运行时必然拒绝所有额外内容。

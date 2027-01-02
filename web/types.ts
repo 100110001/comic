@@ -296,6 +296,7 @@ export type ImportPreview = {
     images: number;
     bytes: number;
     added: number;
+    chapterNames: string[];
     copyBytes: number;
     normalize: boolean;
     reason: string;
