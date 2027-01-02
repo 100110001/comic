@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { once } = require("node:events");
 const { createServer } = require("node:http");
 const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require("node:fs");
+const { readFile } = require("node:fs/promises");
 const path = require("node:path");
 const os = require("node:os");
 const versionHeaders = require("./version-headers.cjs");
@@ -223,7 +224,7 @@ test("Hono 真实请求保留校验顺序、请求标识、维护鉴权和原图
     const longPath = "/static/A/" + encodeURIComponent("第1話".repeat(40));
     await request(longPath + "?token=private");
     await request("/static/%0A%1B%5B31m%2B%2520");
-    await request("/static/%ZZ");
+    const last = await request("/static/%ZZ");
     stdout.mock.restore();
     const imageId = part.headers.get("x-request-id");
     const output = logs.join("");
@@ -243,11 +244,16 @@ test("Hono 真实请求保留校验顺序、请求标识、维护鉴权和原图
       (r) => r.path === longPath.slice(0, 512),
     );
     assert.equal(row.pathTruncated, true);
-    // 并行运行时为临时磁盘排队留出时间，不改变服务自身的停机预算。
-    await require("../dist/utils/local-log").localLog.flush(5000);
-    const file = require("node:fs").readFileSync(
-      path.join(temp, "logs/access.log"),
-      "utf8",
+    // 服务停机时最多等待一秒。测试要核对整批日志，等最后一条记录落盘。
+    const lastId = last.headers.get("x-request-id");
+    assert.ok(lastId);
+    let file;
+    await t.waitFor(
+      async () => {
+        file = await readFile(path.join(temp, "logs/access.log"), "utf8");
+        assert.ok(file.includes(lastId) && file.endsWith("\n"));
+      },
+      { timeout: 5000, interval: 50 },
     );
     assert.ok(file.includes(imageId));
     assert.ok(file.includes(image.split("?")[0]));
