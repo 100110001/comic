@@ -68,6 +68,7 @@
 | `flutter run -d windows` | 运行 Windows 应用 |
 | `flutter run -d chrome` | 启动 Flutter Web 阅读器，默认地址为 [http://localhost:8080](http://localhost:8080)，端口由 [web_dev_config.yaml](../app/web_dev_config.yaml) 配置 |
 | `flutter devices` | 列出设备，随后可用 `flutter run -d <设备 ID>` |
+| `flutter run -d <Android 设备 ID>` | 默认安装调试版 `Comic Dev`，可与正式版 `comic` 共存。调试版不会继承正式版保存的服务器地址。连接同一服务器时，两者仍共享服务端数据。 |
 | `flutter doctor` | 检查开发环境 |
 | `dart format lib/ test/` | 格式化应用与测试代码 |
 | `flutter pub outdated` | 查看可升级依赖 |
@@ -80,6 +81,15 @@
 | `flutter pub run msix:create` | 构建 MSIX，需先构建 Windows 应用；MSIX 版本由发版脚本同步为系统版本加第四段零 |
 
 运行中的 Flutter 终端可按 `r` 热重载、`R` 热重启。
+
+Android 仅默认的 debug 模式使用独立应用 ID。`--profile` 和 `--release` 仍使用正式版 ID，保留正式版数据时请勿用这两种模式调试。
+
+Windows 上如果 Kotlin 报 `this and base files have different roots`，在 `app/` 下将 Pub 缓存设到项目所在盘，再在同一 PowerShell 窗口运行调试命令。新开终端需重新设置该变量。
+
+```powershell
+$env:PUB_CACHE = Join-Path (Split-Path $PWD.Path -Parent) '.dart_tool\pub-cache'
+flutter pub get
+```
 
 Windows 首次调试需要编译窗口和托盘原生库。建议在同一终端运行测试和调试，避免同时构建
 Debug 和 Release。若启动反复变慢，用 `flutter run -d windows -v` 查看
