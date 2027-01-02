@@ -101,6 +101,7 @@ function Chapter({ id }: { id: number }) {
 function BookDetail({ id }: { id: number }) {
   const { data, error } = useCatalog<ComicDetail>("/api/comics/" + id);
   const [chapter, setChapter] = useState<number>();
+  const [query, filter] = useState("");
   const [message, setMessage] = useState("");
   async function open() {
     if (!window.confirm("在后端电脑上打开这本漫画所在的文件夹？")) return;
@@ -135,30 +136,38 @@ function BookDetail({ id }: { id: number }) {
             <span className="muted">首次入库 {data.createdAt ?? "—"}</span>
           </div>
           {message && <p aria-live="polite">{message}</p>}
+          <Input
+            value={query}
+            onChange={(e) => filter(e.target.value)}
+            placeholder="筛选章节"
+            aria-label="筛选章节"
+          />
           <div className="divide-y">
-            {data.chapters.map((c) => (
-              <div key={c.id}>
-                <button
-                  className="flex w-full items-center gap-3 py-2 text-left"
-                  aria-expanded={chapter === c.id}
-                  onClick={() => setChapter(chapter === c.id ? undefined : c.id)}
-                >
-                  {c.previewUrl && (
-                    <img
-                      loading="lazy"
-                      src={c.previewUrl}
-                      alt=""
-                      className="h-14 w-11 rounded object-cover"
-                    />
-                  )}
-                  <span className="grow break-all">{c.title}</span>
-                  <span className="muted shrink-0">
-                    {c.imageCount} 张 · {chapter === c.id ? "收起" : "查看"}
-                  </span>
-                </button>
-                {chapter === c.id && <Chapter id={c.id} />}
-              </div>
-            ))}
+            {data.chapters
+              .filter((c) => c.title.toLowerCase().includes(query.trim().toLowerCase()))
+              .map((c) => (
+                <div key={c.id}>
+                  <button
+                    className="flex w-full items-center gap-3 py-2 text-left"
+                    aria-expanded={chapter === c.id}
+                    onClick={() => setChapter(chapter === c.id ? undefined : c.id)}
+                  >
+                    {c.previewUrl && (
+                      <img
+                        loading="lazy"
+                        src={c.previewUrl}
+                        alt=""
+                        className="h-14 w-11 rounded object-cover"
+                      />
+                    )}
+                    <span className="grow break-all">{c.title}</span>
+                    <span className="muted shrink-0">
+                      {c.imageCount} 张 · {chapter === c.id ? "收起" : "查看"}
+                    </span>
+                  </button>
+                  {chapter === c.id && <Chapter id={c.id} />}
+                </div>
+              ))}
           </div>
         </>
       )}
@@ -215,9 +224,14 @@ export function LibraryPage() {
     <Panel
       title={total === undefined ? "全部漫画" : "共 " + total + " 本"}
       action={
-        <Link className="quick-action" to="/maintenance">
-          书库维护
-        </Link>
+        <div className="flex flex-wrap gap-4">
+          <Link className="quick-action" to="/import">
+            导入漫画
+          </Link>
+          <Link className="quick-action" to="/maintenance">
+            书库维护
+          </Link>
+        </div>
       }
     >
       <form

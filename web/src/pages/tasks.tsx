@@ -1,0 +1,337 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowUp, ArrowDown, FolderPlus } from "lucide-react";
+import type { TransferJob, WorkCommand } from "../../types";
+import { Panel, Choice } from "@/components/workbench";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { TransferShell, useQueue, Meter, live } from "@/components/transfer";
+import { attach, bytes, pick, scan, cleanupSource } from "@/lib/browser-import";
+import {
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+const states = {
+  upload: "待上传",
+  waiting: "等待入库",
+  running: "入库中",
+  paused: "已暂停",
+  completed: "已完成",
+  failed: "失败",
+  cancelled: "已取消",
+};
+type Command = Extract<WorkCommand, { action: "control" }>["command"];
+export function QueueSummary() {
+  const { jobs, rate } = useQueue();
+  const list = jobs.filter(live);
+  const total = list.reduce((n, j) => n + j.bytes, 0),
+    uploaded = list.reduce((n, j) => n + j.uploaded, 0);
+  const active = list.find((j) => j.status === "running");
+  const up = list.find((j) => j.status === "upload" && j.received > 0);
+  return (
+    <Panel
+      title={"队列中 " + list.length + " 本"}
+      action={
+        rate > 0 &&
+        up && (
+          <span className="muted">
+            上传 {bytes(rate)}/秒 · 预计剩余 {Math.ceil((total - uploaded) / rate)} 秒
+          </span>
+        )
+      }
+    >
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Meter label="队列上传" total={total} current={uploaded} />
+        {active ? (
+          <Meter
+            label={"入库校验 · " + active.name}
+            current={active.verified}
+            total={active.bytes}
+          />
+        ) : (
+          <p className="muted">上传完一本即开始入库。未上传完的文件需要保持页面打开。</p>
+        )}
+      </div>
+      {up && (
+        <p className="mt-2 break-all">
+          上传《{up.name}》 · {up.chapter} · {up.current} / {up.pages} 张 · {up.filename}
+        </p>
+      )}
+      {active && (
+        <p className="mt-2 break-all">
+          {active.message} · {active.chapter} {active.current} / {active.pages} 张 ·{" "}
+          {active.filename}
+        </p>
+      )}
+    </Panel>
+  );
+}
+export function TasksPage() {
+  return (
+    <TransferShell>
+      <QueueBoard />
+    </TransferShell>
+  );
+}
+export function QueueBoard({ recent = false }: { recent?: boolean }) {
+  const q = useQueue();
+  const [filter, set] = useState("all");
+  const [focus, select] = useState("");
+  const [clean, choose] = useState<TransferJob>();
+  const [dupes, include] = useState(false);
+  const [empty, prune] = useState(true);
+  const [notice, notify] = useState("");
+  const list = (recent ? q.jobs.filter((j) => live(j) || q.sources.has(j.id)) : q.jobs).filter(
+    (j) => filter === "all" || (filter === "live" ? live(j) : j.status === filter),
+  );
+  const job = list.find((j) => j.id === focus) ?? list.find(live) ?? list.at(-1);
+  const source = job && q.sources.get(job.id);
+  const current = q.jobs.filter(live);
+  const duplicates = clean
+    ? (q.sources
+        .get(clean.id)
+        ?.book.chapters.filter(
+          (c) => c.same && !q.sources.get(clean.id)?.plan.chapters.some((ch) => ch.name === c.name),
+        ) ?? [])
+    : [];
+  async function control(j: TransferJob, command: Command) {
+    if (
+      command === "cancel" &&
+      !window.confirm("取消《" + j.name + "》的任务？已入库内容保留，未使用的暂存图片将移除。")
+    )
+      return;
+    try {
+      await q.command({ action: "control", id: j.id, command });
+      q.retry();
+    } catch (e) {
+      q.fail(e);
+    }
+  }
+  async function reconnect(j: TransferJob) {
+    q.setBusy("请选择《" + j.name + "》的单本目录");
+    try {
+      const dir = await pick();
+      const { plan } = await q.command({ action: "manifest", id: j.id });
+      if (!plan) throw Error("无法恢复清单");
+      const book = await scan(dir, q.token, q.setBusy);
+      q.bind(j.id, attach(book, plan));
+    } catch (e) {
+      q.fail(e);
+    } finally {
+      q.setBusy("");
+    }
+  }
+  async function remove(j: TransferJob) {
+    const s = q.sources.get(j.id);
+    if (!s) return;
+    choose(undefined);
+    q.setBusy("正在核验并清理来源…");
+    try {
+      const n = await cleanupSource(q.token, s, dupes, empty);
+      notify("已清理 " + n + " 张来源图片，正式书库保留。");
+    } catch (e) {
+      q.fail(e);
+    } finally {
+      q.setBusy("");
+    }
+  }
+  return (
+    <>
+      {current.length > 0 && <QueueSummary />}
+      {q.busy && <output>{q.busy}</output>}
+      {notice && <output>{notice}</output>}
+      <div className="transfer-split">
+        <Panel
+          title="导入与恢复"
+          action={
+            <Choice
+              label="任务状态"
+              value={filter}
+              onChange={set}
+              options={{
+                all: "全部任务",
+                live: "未完成",
+                completed: "已完成",
+                failed: "失败",
+                cancelled: "已取消",
+              }}
+            />
+          }
+        >
+          {!list.length && <p className="muted py-6 text-center">暂无匹配的任务</p>}
+          <div className="divide-y">
+            {list.map((j) => (
+              <button
+                key={j.id}
+                className={
+                  "block w-full space-y-1 rounded-md p-3 text-left " +
+                  (j === job ? "bg-accent" : "")
+                }
+                onClick={() => select(j.id)}
+              >
+                <span className="tool-row">
+                  <strong className="break-all font-medium">{j.name}</strong>
+                  <span className="text-sm">{states[j.status]}</span>
+                </span>
+                <span className="muted block break-all">
+                  {j.message} · {j.chapters} 章 · {bytes(j.bytes)}
+                </span>
+                {live(j) && (
+                  <progress
+                    className="transfer-meter"
+                    aria-label={j.name}
+                    max={j.bytes}
+                    value={j.received < j.count ? j.uploaded : j.verified}
+                  />
+                )}
+              </button>
+            ))}
+          </div>
+          {!recent && (
+            <Link to="/import" className="quick-action mt-4">
+              <FolderPlus size={16} />
+              继续添加
+            </Link>
+          )}
+        </Panel>
+        <Panel
+          title={job?.name ?? "任务详情"}
+          note={
+            job &&
+            new Date(job.createdAt).toLocaleString() + " · " + (job.move ? "移动" : "复制或恢复")
+          }
+        >
+          {job && (
+            <div className="space-y-4">
+              <p className="break-all">{job.message}</p>
+              <Meter
+                label={"上传 " + job.received + " / " + job.count + " 张"}
+                current={job.uploaded}
+                total={job.bytes}
+              />
+              <Meter label="入库校验" current={job.verified} total={job.bytes} />
+              {job.chapter && (
+                <p className="break-all">
+                  第 {job.chapterIndex} / {job.chapters} 章 · {job.chapter} · {job.current} /{" "}
+                  {job.pages} 张 · {job.filename}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {job.status !== "cancelled" &&
+                  !source &&
+                  (job.received < job.count || (job.move && job.status === "completed")) && (
+                    <Button disabled={!!q.busy} onClick={() => void reconnect(job)}>
+                      重新授权单本目录
+                    </Button>
+                  )}
+                {(live(job) || job.status === "failed") && (
+                  <>
+                    {job.status === "paused" || job.status === "failed" ? (
+                      <Button onClick={() => void control(job, "continue")}>
+                        {job.status === "failed" ? "重试" : "继续"}
+                      </Button>
+                    ) : (
+                      <Button variant="outline" onClick={() => void control(job, "pause")}>
+                        暂停
+                      </Button>
+                    )}
+                    {live(job) && job.status !== "running" && (
+                      <>
+                        <Button
+                          variant="outline"
+                          disabled={
+                            current.indexOf(job) < 1 ||
+                            current[current.indexOf(job) - 1]?.status === "running"
+                          }
+                          onClick={() => void control(job, "up")}
+                        >
+                          <ArrowUp />
+                          上移
+                        </Button>
+                        <Button
+                          variant="outline"
+                          disabled={current.at(-1) === job}
+                          onClick={() => void control(job, "down")}
+                        >
+                          <ArrowDown />
+                          下移
+                        </Button>
+                      </>
+                    )}
+                    <Button variant="outline" onClick={() => void control(job, "cancel")}>
+                      取消任务
+                    </Button>
+                  </>
+                )}
+                {job.status === "completed" && (
+                  <>
+                    <Link
+                      className="quick-action"
+                      to={
+                        "/library?keyword=" +
+                        encodeURIComponent(job.name.replace(/^\[[^\]]+\]\s*/, ""))
+                      }
+                    >
+                      查看漫画
+                    </Link>
+                    {job.move && source && (
+                      <Button
+                        disabled={!!q.busy}
+                        variant="outline"
+                        onClick={() => {
+                          include(false);
+                          choose(job);
+                        }}
+                      >
+                        清理来源
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </Panel>
+      </div>
+      {clean && (
+        <Dialog open onOpenChange={() => choose(undefined)}>
+          <DialogContent>
+            <DialogTitle>确认清理来源文件</DialogTitle>
+            <DialogDescription className="break-all">
+              永久移除《{clean.name}》已入库的 {clean.count} 张来源图片（{bytes(clean.bytes)}
+              ）。清理前重新核对书库与来源，失败时已移除的文件不会回滚。
+            </DialogDescription>
+            <Label>
+              <Checkbox
+                disabled={!duplicates.length}
+                checked={dupes}
+                onCheckedChange={(v) => include(v === true)}
+              />
+              同时清理已核对相同的其他章节（{duplicates.length} 章，
+              {duplicates.reduce((n, c) => n + c.files.length, 0)} 张）
+            </Label>
+            <Label>
+              <Checkbox checked={empty} onCheckedChange={(v) => prune(v === true)} />
+              移除清理后为空的章节目录
+            </Label>
+            {dupes && (
+              <p className="break-all text-sm">{duplicates.map((c) => c.name).join("、")}</p>
+            )}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => choose(undefined)}>
+                取消
+              </Button>
+              <Button variant="destructive" onClick={() => void remove(clean)}>
+                确认永久移除
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
+  );
+}
