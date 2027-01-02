@@ -7,6 +7,8 @@ import type {
 } from "../../types";
 
 type PickResult = ApiEndpoints["POST /api/admin/maintenance/pick"]["data"];
+export class MaintenanceUnauthorized extends Error {}
+
 export async function pickDirectory(token: string, signal: AbortSignal): Promise<PickResult> {
   const response = await apiFetch("/api/admin/maintenance/pick", {
     method: "POST",
@@ -16,7 +18,7 @@ export async function pickDirectory(token: string, signal: AbortSignal): Promise
   });
   if (response.status === 404)
     throw new Error("后端尚未提供目录选择功能，请重启更新后的后端服务。");
-  if (response.status === 401) throw new Error("后端已启用维护凭据，请先在「维护连接」中连接。");
+  if (response.status === 401) throw new MaintenanceUnauthorized("后端已启用维护凭据");
   const body = await response.json();
   if (!response.ok || body.code !== 0) throw new Error(body.message || "选择目录失败");
   if (body.data === null) return null;
@@ -94,6 +96,12 @@ async function request(
     },
     ...(operation ? { body: JSON.stringify(operation) } : {}),
   });
+  if (response.status === 401) {
+    const body = await response.json().catch(() => null);
+    throw new MaintenanceUnauthorized(
+      typeof body?.message === "string" ? body.message : "维护凭据无效",
+    );
+  }
   const body = await response.json();
   if (!response.ok || body.code !== 0)
     throw new Error(typeof body.message === "string" ? body.message : "任务请求失败");

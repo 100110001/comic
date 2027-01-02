@@ -12,7 +12,7 @@ async function exercise() {
   const button = (name) =>
     Array.from(document.querySelectorAll("button")).find((b) => b.textContent.trim() === name);
   async function until(check, step) {
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 180; i++) {
       if (check()) return;
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
@@ -34,8 +34,7 @@ async function exercise() {
     await connect("x".repeat(32));
     await until(() => document.body.innerText.includes("测试拒绝"), "显示授权错误");
     if (!button("检查书库").disabled) throw Error("连接失败仍可提交");
-    button("断开").click();
-    await until(() => button("连接"), "断开");
+    if (!button("连接") || button("断开")) throw Error("401 后没有退出无效连接");
     await connect("y".repeat(32));
     for (const expected of ["样本任务中断", "共 0 项需核对", "仅展示 1 项样例"]) {
       await until(() => !button("检查书库").disabled, "等待连接");
@@ -74,6 +73,21 @@ async function exercise() {
     await press("扫描上次目录");
     await until(() => button("导入选中漫画"), "再次扫描");
     if (!document.body.innerText.includes("第一话")) throw Error("章节预览缺失");
+
+    // 模拟导入刚开始后服务重启，原授权在下一次列表轮询时失效。
+    document.querySelector('[aria-label="选择 样本"]').click();
+    await press("导入选中漫画");
+    await press("确认执行");
+    await until(() => document.body.innerText.includes("正在执行：启动"), "显示运行中任务");
+    await until(() => document.body.innerText.includes("无法确认上次任务结果"), "授权过期提示");
+    if (document.getElementById("job-result") || button("选择目录").disabled || button("确认执行"))
+      throw Error("授权失效后仍保留旧任务或阻塞选择");
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await press("选择目录");
+    await until(
+      () => button("批量扫描子目录") && !button("批量扫描子目录").disabled,
+      "重新选择成功",
+    );
     document.body.dataset.result = "pass";
   } catch (error) {
     document.body.dataset.result = error.message;
@@ -97,7 +111,8 @@ test("维护页授权、健康检查、选择来源、排除冲突、取消及�
   const jobs = [];
   const operations = [];
   let picks = 0;
-  const session = "local-import-" + "d".repeat(64);
+  let expiredRequests = 0;
+  const session = (n) => "local-import-" + String(n).repeat(64);
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, "http://localhost").pathname;
     if (path === "/version.json" || path === "/api/health") {
@@ -136,10 +151,12 @@ test("维护页授权、健康检查、选择来源、排除冲突、取消及�
       !req.headers.authorization
     ) {
       res.setHeader("content-type", "application/json");
+      picks++;
+      if (picks === 3) jobs.length = 0;
       res.end(
         JSON.stringify({
           code: 0,
-          data: ++picks === 1 ? null : { session, rootId: "a".repeat(64) },
+          data: picks === 1 ? null : { session: session(picks), rootId: "a".repeat(64) },
         }),
       );
       return;
@@ -149,7 +166,12 @@ test("维护页授权、健康检查、选择来源、排除冲突、取消及�
       return;
     }
     res.setHeader("content-type", "application/json");
-    if (req.headers.authorization !== "Bearer " + (picks === 2 ? session : "y".repeat(32))) {
+    if (operations.length >= 9 && req.headers.authorization === "Bearer " + session(2)) {
+      expiredRequests++;
+      res.writeHead(401).end(JSON.stringify({ code: 1, message: "旧授权无效" }));
+      return;
+    }
+    if (req.headers.authorization !== "Bearer " + (picks >= 2 ? session(picks) : "y".repeat(32))) {
       res.writeHead(401).end(JSON.stringify({ code: 1, message: "测试拒绝" }));
       return;
     }
@@ -212,9 +234,10 @@ test("维护页授权、健康检查、选择来源、排除冲突、取消及�
         id: String(i),
         operation: op.operation,
         startedAt: new Date().toISOString(),
-        status: i === 1 ? "interrupted" : "succeeded",
+        status: i === 1 ? "interrupted" : i === 9 ? "running" : "succeeded",
+        stage: i === 9 ? "starting" : undefined,
         message: i === 1 ? "样本任务中断" : null,
-        result: i === 1 ? null : result,
+        result: i === 1 || i === 9 ? null : result,
       });
       res.writeHead(202);
     }
@@ -246,14 +269,15 @@ test("维护页授权、健康检查、选择来源、排除冲突、取消及�
       "--user-data-dir=" + profile,
       "--disable-background-networking",
       "--no-first-run",
-      "--virtual-time-budget=14000",
+      "--virtual-time-budget=22000",
       "--dump-dom",
       "http://127.0.0.1:" + server.address().port + "/maintenance",
     ],
     { windowsHide: true, timeout: 30000 },
   );
   assert.equal(stdout.match(/data-result="([^"]+)"/)?.[1], "pass");
-  assert.equal(picks, 2);
+  assert.equal(picks, 3);
+  assert.equal(expiredRequests, 1, "401 后不应再使用失效授权轮询");
   assert.deepEqual(operations, [
     ...Array.from({ length: 3 }, () => ({ operation: "library-health" })),
     { operation: "preview-import", mode: "browse", trail: [], offset: 0 },
@@ -261,5 +285,7 @@ test("维护页授权、健康检查、选择来源、排除冲突、取消及�
     { operation: "preview-import", mode: "batch", trail: ["a".repeat(64)], offset: 0 },
     { operation: "import-selected", previewId: "6", selected: ["b".repeat(64)], confirmed: true },
     { operation: "preview-import", mode: "batch", trail: ["a".repeat(64)], offset: 0 },
+    { operation: "import-selected", previewId: "8", selected: ["b".repeat(64)], confirmed: true },
+    { operation: "preview-import", mode: "browse", trail: ["a".repeat(64)], offset: 0 },
   ]);
 });

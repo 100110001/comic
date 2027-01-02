@@ -14,8 +14,9 @@ import {
   getJob,
   submitJob,
   pickDirectory,
+  MaintenanceUnauthorized,
 } from "@/lib/maintenance";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Choice, Panel } from "@/components/workbench";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -79,6 +80,39 @@ export function MaintenancePage() {
   );
   const selectedJob = jobs.find((job) => job.id === selected);
 
+  const resetConnection = useCallback(() => {
+    revision.current++;
+    pendingScan.current = "";
+    setInput("");
+    setJobs([]);
+    setDetail(null);
+    setSelected("");
+    setUpdated("");
+    setConfirmation(null);
+    setConnectionError("");
+    setError("");
+    setDetailError("");
+    setFilter("all");
+    setPickMessage("");
+    setLocal(null);
+  }, []);
+
+  const disconnectUnauthorized = useCallback(
+    (cause: MaintenanceUnauthorized, isLocal: boolean) => {
+      // 授权失效后不能再用旧任务的 running 状态禁用选择入口，也不能重放写入。
+      resetConnection();
+      setAdmin("");
+      if (isLocal) {
+        setPickMessage(
+          "本机导入授权已失效，无法确认上次任务结果。请重新选择目录并扫描，核对已入库的漫画后再决定是否导入。",
+        );
+      } else {
+        setError(cause.message + "。请核对维护凭据后重新连接。");
+      }
+    },
+    [resetConnection],
+  );
+
   useEffect(() => {
     if (!token) return;
     let stopped = false;
@@ -98,8 +132,10 @@ export function MaintenancePage() {
           setConnectionError("");
         }
       } catch (cause) {
-        if (!stopped && started === revision.current)
-          setConnectionError(cause instanceof Error ? cause.message : "任务列表读取失败");
+        if (!stopped && started === revision.current) {
+          if (cause instanceof MaintenanceUnauthorized) disconnectUnauthorized(cause, !!local);
+          else setConnectionError(cause instanceof Error ? cause.message : "任务列表读取失败");
+        }
       } finally {
         clearTimeout(timeout);
         inFlight = false;
@@ -114,7 +150,7 @@ export function MaintenancePage() {
       clearInterval(timer);
       controller?.abort();
     };
-  }, [token]);
+  }, [token, local, disconnectUnauthorized]);
 
   useEffect(() => {
     if (
@@ -125,11 +161,12 @@ export function MaintenancePage() {
     )
       return;
     let disposed = false;
+    const started = revision.current;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort("timeout"), 10000);
     void getJob(selected, token, controller.signal)
       .then((data) => {
-        if (!controller.signal.aborted && !disposed) {
+        if (!controller.signal.aborted && !disposed && started === revision.current) {
           if (
             data.id === pendingScan.current &&
             data.operation === "preview-import" &&
@@ -144,14 +181,15 @@ export function MaintenancePage() {
         }
       })
       .catch((cause) => {
-        if (!disposed)
-          setDetailError(
-            controller.signal.reason === "timeout"
-              ? "任务详情读取超时，请重试"
-              : cause instanceof Error
-                ? cause.message
-                : "任务详情读取失败",
-          );
+        if (disposed || started !== revision.current) return;
+        if (cause instanceof MaintenanceUnauthorized) return disconnectUnauthorized(cause, !!local);
+        setDetailError(
+          controller.signal.reason === "timeout"
+            ? "任务详情读取超时，请重试"
+            : cause instanceof Error
+              ? cause.message
+              : "任务详情读取失败",
+        );
       })
       .finally(() => clearTimeout(timer));
     return () => {
@@ -166,6 +204,8 @@ export function MaintenancePage() {
     token,
     detailAttempt,
     rememberScan,
+    local,
+    disconnectUnauthorized,
   ]);
 
   async function submit(operation: MaintenanceInput, newSession?: string) {
@@ -173,10 +213,12 @@ export function MaintenancePage() {
       return;
     setSubmitting(true);
     setError("");
+    const started = revision.current;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
     try {
       const data = await submitJob(operation, newSession ?? token, controller.signal);
+      if (started !== revision.current) return;
       pendingScan.current = operation.operation === "preview-import" ? data.id : "";
       // 提交前发出的轮询可能稍后才返回，不能覆盖刚创建的任务。
       revision.current++;
@@ -186,6 +228,9 @@ export function MaintenancePage() {
       setJobs((previous) => [data, ...previous.filter((job) => job.id !== data.id)].slice(0, 20));
       setSelected(data.id);
     } catch (cause) {
+      if (started !== revision.current) return;
+      if (cause instanceof MaintenanceUnauthorized)
+        return disconnectUnauthorized(cause, !!newSession || !!local);
       setError(
         cause instanceof Error
           ? `${cause.message}；若提交超时，请先刷新列表确认，勿重复提交。`
@@ -195,23 +240,6 @@ export function MaintenancePage() {
       clearTimeout(timer);
       setSubmitting(false);
     }
-  }
-
-  function resetConnection() {
-    revision.current++;
-    pendingScan.current = "";
-    setInput("");
-    setJobs([]);
-    setDetail(null);
-    setSelected("");
-    setUpdated("");
-    setConfirmation(null);
-    setConnectionError("");
-    setError("");
-    setDetailError("");
-    setFilter("all");
-    setPickMessage("");
-    setLocal(null);
   }
 
   async function choose() {
@@ -235,6 +263,7 @@ export function MaintenancePage() {
         result.session,
       );
     } catch (cause) {
+      if (cause instanceof MaintenanceUnauthorized) return disconnectUnauthorized(cause, false);
       setPickMessage(
         controller.signal.aborted
           ? "选择超时，请重试。"
@@ -310,6 +339,7 @@ export function MaintenancePage() {
               e.preventDefault();
               if (!picking && input.trim().length >= 32) {
                 setPickMessage("");
+                setError("");
                 setAdmin(input.trim());
               }
             }}
