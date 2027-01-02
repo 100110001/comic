@@ -195,6 +195,7 @@ export function startMaintenance(
       ...process.env,
       COMIC_JOB_REPORT:
         input.operation === "review" ||
+        input.operation === "preview-organize" ||
         input.operation === "library-health" ||
         input.operation === "preview-missing"
           ? allocateReport(job.id)

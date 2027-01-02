@@ -92,7 +92,7 @@ async function run(input: unknown) {
       };
     } else if (operation === "preview-organize") {
       report("scan");
-      data = previewOrganize();
+      data = await writeReport(process.env.COMIC_JOB_REPORT, previewOrganize);
     } else if (parsed.operation === "sync") {
       let lastReport = -Infinity;
       const result = await runSync(

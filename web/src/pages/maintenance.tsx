@@ -589,7 +589,21 @@ export function MaintenancePage() {
           )}
           {detail?.id === selected &&
             detail?.result &&
-            (detail.operation === "review" || detail.operation === "apply-review" ? (
+            (detail.operation === "preview-organize" ? (
+              <>
+                <p>
+                  检查 {detail.result.directories} 个目录 · 冲突或错误 {detail.result.issues} 项
+                </p>
+                <p className="muted">
+                  点击书名查看迁入前后的层级。这里只做预览，实际整理请停服并备份，再使用离线整理命令。整理后重新预览同步并体检。
+                </p>
+                <Report
+                  key={detail.id}
+                  id={detail.id}
+                  session={{ token, unauthorized: disconnectUnauthorized }}
+                />
+              </>
+            ) : detail.operation === "review" || detail.operation === "apply-review" ? (
               <div className="space-y-3 break-all">
                 <p>{detail.result.note}</p>
                 {detail.result.cache === "skipped" && (
