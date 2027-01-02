@@ -1,30 +1,30 @@
 {
-  "latestVersion": "3.7.0",
+  "latestVersion": "3.8.0",
   "minimumSupportedVersion": "2.0.0",
-  "buildNumber": 34,
+  "buildNumber": 35,
   "platforms": {
     "windows": {
-      "downloadUrl": "https://github.com/100110001/comic/releases/download/v3.7.0/comic-setup.exe",
+      "downloadUrl": "https://github.com/100110001/comic/releases/download/v3.8.0/comic-setup.exe",
       "minimumSupportedVersion": "2.0.0",
       "minimumSupportReason": "2.0.0 \u5df2\u79fb\u9664\u8d85\u5206\u63a5\u53e3\uff0c\u65e7\u7248\u4ecd\u4f1a\u8c03\u7528\u8fd9\u4e9b\u63a5\u53e3\uff0c\u8bf7\u5347\u7ea7\u81f3 2.0.0 \u6216\u66f4\u9ad8\u7248\u672c\u3002"
     },
     "android": {
-      "downloadUrl": "https://github.com/100110001/comic/releases/download/v3.7.0/app-release.apk",
+      "downloadUrl": "https://github.com/100110001/comic/releases/download/v3.8.0/app-release.apk",
       "minimumSupportedVersion": "2.0.0",
       "minimumSupportReason": "2.0.0 \u5df2\u79fb\u9664\u8d85\u5206\u63a5\u53e3\uff0c\u65e7\u7248\u4ecd\u4f1a\u8c03\u7528\u8fd9\u4e9b\u63a5\u53e3\uff0c\u8bf7\u5347\u7ea7\u81f3 2.0.0 \u6216\u66f4\u9ad8\u7248\u672c\u3002"
     },
     "web": {
-      "downloadUrl": "https://github.com/100110001/comic/releases/download/v3.7.0/comic-web.zip",
+      "downloadUrl": "https://github.com/100110001/comic/releases/download/v3.8.0/comic-web.zip",
       "minimumSupportedVersion": "2.0.0",
       "minimumSupportReason": "2.0.0 \u5df2\u79fb\u9664\u8d85\u5206\u63a5\u53e3\uff0c\u65e7\u7248\u4ecd\u4f1a\u8c03\u7528\u8fd9\u4e9b\u63a5\u53e3\uff0c\u8bf7\u5347\u7ea7\u81f3 2.0.0 \u6216\u66f4\u9ad8\u7248\u672c\u3002"
     },
     "backend": {
-      "downloadUrl": "https://github.com/100110001/comic/releases/download/v3.7.0/comic-backend.zip",
+      "downloadUrl": "https://github.com/100110001/comic/releases/download/v3.8.0/comic-backend.zip",
       "minimumSupportedVersion": "2.0.0",
       "minimumSupportReason": "2.0.0 \u5df2\u79fb\u9664\u8d85\u5206\u63a5\u53e3\uff0c\u65e7\u7248\u4ecd\u4f1a\u8c03\u7528\u8fd9\u4e9b\u63a5\u53e3\uff0c\u8bf7\u5347\u7ea7\u81f3 2.0.0 \u6216\u66f4\u9ad8\u7248\u672c\u3002"
     }
   },
-  "releaseNotes": "\u9884\u89c8\u5e76\u786e\u8ba4\u6539\u540d\u5173\u8054\u3001\u7ae0\u8282\u6392\u5e8f\u4e0e\u5c01\u9762\u4fee\u590d\u3002",
+  "releaseNotes": "\u6309\u4e66\u9884\u89c8\u76ee\u5f55\u6574\u7406\u3001\u6587\u4ef6\u4f53\u79ef\u4e0e\u51b2\u7a81\u3002",
   "changeType": "minor",
   "compatibilityNotes": "\u4fdd\u7559\u5ba2\u6237\u7aef\u8bfb\u5199\u534f\u8bae\u548c\u6700\u4f4e\u652f\u6301\u7248\u672c 2.0.0\uff0c\u65e0\u9700\u6570\u636e\u5e93\u8fc1\u79fb\u3002\u5148\u66f4\u65b0\u540e\u7aef\uff0c\u518d\u66f4\u65b0\u7ba1\u7406\u7aef\u3002"
 }

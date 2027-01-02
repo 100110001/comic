@@ -1,6 +1,6 @@
 {
-  "version": "3.7.0",
-  "releaseFrom": "3.6.0",
-  "buildNumber": 34,
+  "version": "3.8.0",
+  "releaseFrom": "3.7.0",
+  "buildNumber": 35,
   "minimumSupportedVersion": "2.0.0"
 }
