@@ -152,7 +152,7 @@ export function QueueBoard({ recent = false }: { recent?: boolean }) {
   const [focus, select] = useState("");
   const [clean, choose] = useState<TransferJob>();
   const [dupes, include] = useState(false);
-  const [empty, prune] = useState(true);
+  const [empty, prune] = useState(false);
   const [notice, notify] = useState("");
   const list = (recent ? q.jobs.filter((j) => live(j) || q.sources.has(j.id)) : q.jobs).filter(
     (j) => filter === "all" || (filter === "live" ? live(j) : j.status === filter),
@@ -353,6 +353,7 @@ export function QueueBoard({ recent = false }: { recent?: boolean }) {
                         variant="outline"
                         onClick={() => {
                           include(false);
+                          prune(false);
                           choose(job);
                         }}
                       >

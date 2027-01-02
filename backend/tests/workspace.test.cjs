@@ -138,7 +138,8 @@ test("替换备份、恢复再备份，保留章节 ID、收藏和断点，确�
   db.prepare(
     "INSERT INTO reading_progress(comic_id,chapter_id,page_number,image_id) VALUES(?,?,0,?)",
   ).run(before.comic, before.chapter, before.image);
-  const replace = await submit(plan(name, 4, (await inspect()).stamp));
+  const previous = await inspect();
+  const replace = await submit(plan(name, 4, previous.stamp));
   acceptFile(replace.id, 0, image(4));
   await done(replace.id);
   assert.equal(read().length, 1);
@@ -149,6 +150,10 @@ test("替换备份、恢复再备份，保留章节 ID、收藏和断点，确�
     read()[0].image,
   );
   const backup = (await workspace({ action: "state" })).backups[0];
+  assert.deepEqual(
+    (await workspace({ action: "backup", id: backup.id })).disk[0],
+    previous,
+  );
   assert.ok(
     (
       await workspace({ action: "backup", id: backup.id, index: 0 })

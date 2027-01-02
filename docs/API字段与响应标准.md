@@ -33,7 +33,7 @@
 | 收藏正文 author | 字符串trim后1～100个Unicode码点，保留内部空白和大小写 |
 | dimensions | 逗号分隔1～11个不重复正安全整数图片ID，必须属于该章节；先校验格式，格式非法返回 400，再读取章节并检查图片归属 |
 | 维护创建请求 | 严格对象，operation决定字段；sync必须previewId及confirmed:true；fix-chapter-order必须confirmed:true；preview-import 需 mode、trail 和 offset，import-selected 需 previewId、selected 和 confirmed:true，其他预览只有 operation；未知字段拒绝 |
-| 导入工作台 | POST `/api/admin/maintenance/workspace` 使用 `application/json`，上限 16 MiB。`uploads/:id/:index` 使用 `application/octet-stream`，单图上限 64 MiB。要求 `X-Comic-Workbench: 1`，配置凭据时认证，否则仅支持回环同源浏览器。只读模式禁用。成功返回 200，超限返回 413，媒体类型不匹配返回 415 |
+| 导入工作台 | POST `/api/admin/maintenance/workspace` 使用 `application/json`，上限 16 MiB。`uploads/:id/:index` 使用 `application/octet-stream`，单图上限 64 MiB。配置凭据时认证，否则仅支持回环同源浏览器并要求 `X-Comic-Workbench: 1`。只读模式禁用。成功返回 200，超限返回 413，媒体类型不匹配返回 415 |
 | 旧版本机选目录 | `POST /api/admin/maintenance/pick` 无正文，本机同源且有交互桌面，已配置维护凭据时须认证。取消返回空值，成功返回 rootId 和只限本次导入的临时 Bearer 凭据 session，最长有效一小时 |
 | 维护凭据 | Authorization: Bearer；服务端MAINTENANCE_TOKEN需32～256字符。不得放URL；浏览器Origin存在时要求同源 |
 

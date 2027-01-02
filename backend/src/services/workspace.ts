@@ -15,6 +15,7 @@ import {
   createSpace,
   backupInfo,
   backupList,
+  stamp,
   inspect,
   readPlan,
   validate,
@@ -386,7 +387,7 @@ export async function workspace(input: WorkCommand): Promise<WorkspaceData> {
           {
             name: chapter.name,
             files: chapter.files,
-            stamp: digest(chapter.files),
+            stamp: stamp(chapter.files),
           },
         ];
       else {

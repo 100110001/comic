@@ -176,6 +176,7 @@ export function saveBackup(name: string, ch: DiskChapter, source: string) {
     move: false,
     chapters: [{ name: ch.name, files: ch.files, replace: null }],
   };
+  check(planSchema.safeParse(plan).success, "旧章超出备份恢复限制，请先核对");
   validate(plan);
   check(
     ch.files.length > 0 && readEntries(source).length === ch.files.length,

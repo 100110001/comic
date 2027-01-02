@@ -102,14 +102,14 @@ function useTransfers() {
     }
     void refresh();
     const timer = setInterval(() => {
-      if (!document.hidden || lock.current) void refresh();
+      if (!document.hidden || sending) void refresh();
     }, 1200);
     return () => {
       disposed = true;
       abort.abort();
       clearInterval(timer);
     };
-  }, [polling, auth, token, rev]);
+  }, [polling, auth, token, rev, sending]);
   async function command(cmd: WorkCommand) {
     const result = await request(token, cmd);
     generation.current++;
