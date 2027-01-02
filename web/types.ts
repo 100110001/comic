@@ -216,6 +216,18 @@ export interface JsonEndpoint<Data, Params = never, Query = never, Body = never,
 }
 
 export interface ApiEndpoints {
+  "POST /api/admin/maintenance/workspace": JsonEndpoint<
+    WorkspaceData,
+    never,
+    never,
+    WorkCommand
+  > & { headers: Partial<MaintenanceHeaders> };
+  "POST /api/admin/maintenance/uploads/:id/:index": JsonEndpoint<
+    TransferJob,
+    { id: string; index: string },
+    never,
+    Blob
+  > & { headers: Partial<MaintenanceHeaders> };
   "GET /": JsonEndpoint<{ name: string; version: string }>;
   "GET /api/health": JsonEndpoint<{
     status: "ok";
@@ -492,3 +504,81 @@ export type FavoriteAuthorBody = { author: string };
 export type IdParams = { id: string };
 
 export type ChapterImagesQuery = { dimensions?: string | undefined };
+
+export type UploadPlan = {
+  name: string;
+  move: boolean;
+  chapters: {
+    name: string;
+    files: { name: string; bytes: number; sha: string }[];
+    replace: string | null;
+  }[];
+};
+
+export type WorkCommand =
+  | { action: "manifest"; id: string }
+  | { action: "state" }
+  | { action: "inspect"; name: string; marker?: string | undefined }
+  | {
+      action: "enqueue";
+      plan: {
+        name: string;
+        move: boolean;
+        chapters: {
+          name: string;
+          files: { name: string; bytes: number; sha: string }[];
+          replace: string | null;
+        }[];
+      };
+      confirmed: true;
+    }
+  | { action: "control"; id: string; command: "cancel" | "continue" | "down" | "pause" | "up" }
+  | { action: "backup"; id: string; index?: number | undefined }
+  | { action: "delete"; ids: string[]; confirmed: true }
+  | { action: "restore"; id: string; replace: string; confirmed: true };
+
+export interface TransferJob {
+  id: string;
+  name: string;
+  signature: string;
+  move: boolean;
+  status: "upload" | "waiting" | "running" | "paused" | "failed" | "completed" | "cancelled";
+  message: string;
+  createdAt: string;
+  count: number;
+  received: number;
+  bytes: number;
+  uploaded: number;
+  verified: number;
+  chapter: string;
+  filename: string;
+  current: number;
+  pages: number;
+  chapters: number;
+  chapterIndex: number;
+}
+
+export interface ChapterBackup {
+  id: string;
+  name: string;
+  chapter: string;
+  createdAt: string;
+  count: number;
+  bytes: number;
+}
+
+export interface DiskChapter {
+  name: string;
+  stamp: string;
+  files: UploadPlan["chapters"][number]["files"];
+}
+
+export interface WorkspaceData {
+  plan: UploadPlan | null;
+  jobs: TransferJob[] | null;
+  backups: ChapterBackup[] | null;
+  disk: DiskChapter[] | null;
+  job: TransferJob | null;
+  image: string | null;
+  halted: boolean | null;
+}

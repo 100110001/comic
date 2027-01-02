@@ -79,6 +79,22 @@ export function DashboardPage({ requests = false }: { requests?: boolean }) {
   return (
     <>
       <MonitorHeader poll={poll} />
+      {!requests && (
+        <div className="flex flex-wrap items-center gap-4">
+          <Link className="quick-action" to="/library">
+            <Library size={18} />
+            漫画列表
+          </Link>
+          <Link className="quick-action" to="/import">
+            <HardDriveDownload size={18} />
+            导入漫画
+          </Link>
+          <Link className="quick-action" to="/import#tasks">
+            任务队列
+            <ArrowUpRight size={16} />
+          </Link>
+        </div>
+      )}
       {data ? (
         <>
           {requests ? <Requests data={data} /> : <Overview data={data} />}
@@ -126,6 +142,7 @@ function Overview({ data: { infrastructure: i, traffic: t, timestamp } }: { data
         <Metric
           icon={Library}
           label="书库漫画"
+          href="/library"
           value={num(i.library.comics)}
           note={`${num(i.library.chapters)} 章 · ${num(i.library.images)} 张`}
         />

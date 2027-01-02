@@ -1,7 +1,24 @@
-import { Activity, FlaskConical, Wrench, ChartNoAxesCombined } from "lucide-react";
-import { DashboardPage } from "@/pages/dashboard";
-import { ApiDebugPage } from "@/pages/api-debug";
-import { MaintenancePage } from "@/pages/maintenance";
+import { lazy } from "react";
+import {
+  Library,
+  Activity,
+  FlaskConical,
+  Wrench,
+  ChartNoAxesCombined,
+  FolderInput,
+} from "lucide-react";
+import { ImportPage } from "@/pages/import";
+
+const LibraryPage = lazy(() => import("@/pages/library").then((m) => ({ default: m.LibraryPage })));
+const DashboardPage = lazy(() =>
+  import("@/pages/dashboard").then((m) => ({ default: m.DashboardPage })),
+);
+const ApiDebugPage = lazy(() =>
+  import("@/pages/api-debug").then((m) => ({ default: m.ApiDebugPage })),
+);
+const MaintenancePage = lazy(() =>
+  import("@/pages/maintenance").then((m) => ({ default: m.MaintenancePage })),
+);
 
 export const routes = [
   {
@@ -13,19 +30,33 @@ export const routes = [
     element: <DashboardPage />,
   },
   {
+    path: "/library",
+    title: "漫画列表",
+    description: "搜索漫画和作者，查看章节与原图",
+    icon: Library,
+    element: <LibraryPage />,
+  },
+  {
+    path: "/import",
+    title: "导入漫画",
+    icon: FolderInput,
+    description: "选择目录、核对章节、管理任务与备份",
+    element: <ImportPage />,
+  },
+  {
+    path: "/maintenance",
+    title: "书库维护",
+    description: "健康检查、全库同步、目录整理预览与排序修复",
+    icon: Wrench,
+    element: <MaintenancePage />,
+  },
+  {
     path: "/requests",
     title: "请求与缓存",
     polling: true,
     description: "观察请求链路、缓存与接口耗时",
     icon: ChartNoAxesCombined,
     element: <DashboardPage requests />,
-  },
-  {
-    path: "/maintenance",
-    title: "书库维护",
-    description: "缺失预览、同步与章节排序修复",
-    icon: Wrench,
-    element: <MaintenancePage />,
   },
   {
     path: "/api-debug",

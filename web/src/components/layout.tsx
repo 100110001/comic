@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { TransferProvider, QueueLink } from "./transfer";
+import { Suspense, useEffect, useState } from "react";
 import { Link, matchPath, NavLink, Outlet, useLocation } from "react-router-dom";
 import { BookOpen, Menu, Monitor, Moon, Sun, X } from "lucide-react";
 import { RadioGroup } from "radix-ui";
@@ -36,7 +37,11 @@ function ThemePicker() {
 
 export function WorkbenchLayout() {
   const location = useLocation();
-  return <PageLayout key={location.pathname} />;
+  return (
+    <TransferProvider>
+      <PageLayout key={location.pathname} />
+    </TransferProvider>
+  );
 }
 
 function PageLayout() {
@@ -96,6 +101,7 @@ function PageLayout() {
         <div id="main-navigation" className={open ? "nav-body is-open" : "nav-body"}>
           <nav className="nav-links" aria-label="主导航">
             {links}
+            <QueueLink />
           </nav>
           <div className="nav-footer">
             <div className="flex justify-between muted">
@@ -115,7 +121,9 @@ function PageLayout() {
             </div>
           </header>
         )}
-        <Outlet key={location.search} context={{ page, wall, setFocused }} />
+        <Suspense fallback={<output>加载页面…</output>}>
+          <Outlet key={location.search} context={{ page, wall, setFocused }} />
+        </Suspense>
       </main>
     </div>
   );

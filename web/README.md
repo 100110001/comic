@@ -7,11 +7,13 @@ React + TypeScript + React Router + Vite + Tailwind CSS + shadcn/ui 的独立管
 - `/`：运行总览。
 - `/requests`：请求、缓存、趋势、接口耗时和数据库观测。
 - `/api-debug`：接口目录、请求编辑、写操作确认与响应查看。
-- `/maintenance`：需维护凭据的缺失/整理预览与任务结果；同步与排序修复需明确确认，文件移动仍未开放。配置见[后台维护使用说明](../docs/后台维护使用说明.md)。
+- `/library` 提供漫画表格、网格、搜索排序及单本详情。
+- `/import` 使用浏览器目录选择器。宽屏左列选漫画，中列核对章节，右列管理任务队列与章节备份。任务详情抽屉提供续传、排序和来源清理。旧的 `/tasks`、`/backups` 及对应的 `.html` 地址会跳转到本页相应区域。
+- `/maintenance` 提供健康检查、缺失预览、全库同步、整理预览与排序修复。配置见[后台维护使用说明](../docs/后台维护使用说明.md)。
 
 `src/routes.tsx` 维护路由及导航元信息；`components/layout.tsx` 提供公共布局。页面放在 `pages/`，快照类型、接口目录及轮询生命周期放在 `lib/`，通用展示放在 `components/`，官方 shadcn 组件源码放在 `components/ui/`。
 
-内部导航使用 React Router 的 Link/NavLink，Web 端旧的 `.html` 地址自动跳到无后缀路径，保留查询参数和片段，支持前进后退和直接刷新。改变页面或定位查询会重建该页面状态，并取消旧页面的请求。未知页面显示不存在；生产后端没有通用 SPA 回退。
+内部导航使用 React Router 的 Link/NavLink，Web 端旧的 `.html` 地址自动跳到无后缀路径，保留查询参数和片段，支持前进后退和直接刷新。切换页面或定位查询会重建页面状态。导入连接与上传由公共布局管理，站内切换仍可继续上传。未知页面显示不存在；生产后端没有通用 SPA 回退。
 
 ## 开发与检查
 
@@ -55,7 +57,8 @@ Button、Card、Badge、Table、Tabs、Select、Dialog、Input、Textarea、Labe
 生产环境按需在 `web/` 运行 `pnpm run build`，由独立静态服务托管 `dist/`，站点根目录只公开构建产物。
 
 - 将 `/api`、`/static` 及其子路径原样代理至后端，保留 Host 和协议以满足维护接口同源校验。按完整路径段匹配，避免拦截 `/api-debug`。
-- 首页、上述三个子页面和相应的 `.html` 旧路径返回 `index.html`，入口禁用缓存。带哈希的 `/assets/` 资源可长期缓存。缺失资源和未匹配的接口不回退到首页。
+- 代理需接受最大 16 MiB 的清单和 64 MiB 的单张图片。目录选择使用本机回环地址或 HTTPS，远程工作台需维护凭据。
+- 首页、上述子页面和相应的 `.html` 旧路径返回 `index.html`，入口禁用缓存。带哈希的 `/assets/` 资源可长期缓存。缺失资源和未匹配的接口不回退到首页。
 - 反向代理须保留业务请求的 `X-Comic-Version` 和 `X-Comic-Minimum-Version`。最低版本非零时，缺少两个版本头的业务请求会收到 HTTP 412。
 
 ## 验证边界

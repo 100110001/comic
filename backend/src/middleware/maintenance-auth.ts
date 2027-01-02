@@ -82,3 +82,10 @@ const adminAuth: Middleware = async (c, next) => {
   }
   return next();
 };
+export const workspaceAuth: Middleware = async (c, next) => {
+  c.header("Cache-Control", "no-store");
+  if (process.env.MAINTENANCE_TOKEN) return adminAuth(c, next);
+  if (!desktopOrigin(c) || c.req.header("x-comic-workbench") !== "1")
+    return fail(c, "请在本机同源页面操作，远程访问需配置维护凭据", 1, 403);
+  return next();
+};

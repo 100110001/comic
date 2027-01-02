@@ -1,3 +1,8 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Choice } from "./workbench";
+import { Input } from "./ui/input";
+import type { HealthResult } from "../../types";
 import type { MaintenanceJob as Job } from "../../types";
 import { stages } from "@/lib/maintenance";
 import {
@@ -12,36 +17,7 @@ import {
 export function MaintenanceResult({ job }: { job: Job }) {
   if (!job.result || job.operation === "preview-import" || job.operation === "import-selected")
     return null;
-  if (job.operation === "library-health")
-    return (
-      <div className="mt-4 space-y-3">
-        <p>
-          已检查 {job.result.images} 张图片，共 {job.result.total} 项需核对
-          {job.result.truncated ? `，仅展示 ${job.result.items.length} 项样例` : ""}。
-        </p>
-        <p className="muted">{job.result.groups.map((g) => g.kind + " " + g.count).join(" · ")}</p>
-        {job.result.total > 0 && (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>类型</TableHead>
-                <TableHead>位置</TableHead>
-                <TableHead>处理建议</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {job.result.items.map((item, i) => (
-                <TableRow key={i}>
-                  <TableCell>{item.kind}</TableCell>
-                  <TableCell className="break-all whitespace-normal">{item.file}</TableCell>
-                  <TableCell>{item.advice}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </div>
-    );
+  if (job.operation === "library-health") return <HealthReport key={job.id} result={job.result} />;
   if (job.operation === "sync")
     return (
       <div className="mt-4 space-y-3">
@@ -128,6 +104,82 @@ export function MaintenanceResult({ job }: { job: Job }) {
           )}
         </TableBody>
       </Table>
+    </div>
+  );
+}
+function HealthReport({ result }: { result: HealthResult }) {
+  const [kind, filter] = useState("all");
+  const [query, search] = useState("");
+  const items = result.items.filter(
+    (item) =>
+      (kind === "all" || item.kind === kind) &&
+      item.file.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  return (
+    <div className="mt-4 space-y-3">
+      <p>
+        已检查 {result.images} 张图片，共 {result.total} 项需核对
+        {result.truncated ? "，仅展示 " + result.items.length + " 项样例" : ""}。
+      </p>
+      {result.total > 0 && (
+        <>
+          <p className="muted">{result.groups.map((g) => g.kind + " " + g.count).join(" · ")}</p>
+          <div className="flex flex-wrap gap-2">
+            <Choice
+              label="异常类型"
+              value={kind}
+              onChange={filter}
+              options={{
+                all: "全部类型",
+                ...Object.fromEntries(result.groups.map((g) => [g.kind, g.kind + " · " + g.count])),
+              }}
+            />
+            <Input
+              className="min-w-36 flex-1"
+              aria-label="在检查结果中查找"
+              placeholder="筛选已展示的漫画或路径"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+          </div>
+          {!items.length ? (
+            <p>当前样例没有匹配结果。</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>类型</TableHead>
+                  <TableHead>位置</TableHead>
+                  <TableHead>处理建议</TableHead>
+                  <TableHead>核对</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((item, i) => (
+                  <TableRow key={i}>
+                    <TableCell>{item.kind}</TableCell>
+                    <TableCell className="break-all whitespace-normal">{item.file}</TableCell>
+                    <TableCell className="whitespace-normal">{item.advice}</TableCell>
+                    <TableCell>
+                      <Link
+                        target="_blank"
+                        rel="noopener"
+                        className="underline"
+                        to={
+                          "/library?keyword=" +
+                          encodeURIComponent(item.file.split("/")[0].replace(/^\[[^\]]+\]\s*/, ""))
+                        }
+                      >
+                        查找漫画
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </>
+      )}
     </div>
   );
 }

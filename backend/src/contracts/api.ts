@@ -1,3 +1,4 @@
+import type { WorkCommand, WorkspaceData, TransferJob } from "./workbench.ts";
 import type { MaintenanceIdParams } from "../utils/maintenance-input.ts";
 import type { ApiResponse } from "../utils/response.ts";
 import type {
@@ -51,6 +52,18 @@ export interface JsonEndpoint<
 }
 // 方法与路径共同标识接口；参数是原始HTTP输入，非schema转换后的内部值。
 export interface ApiEndpoints {
+  "POST /api/admin/maintenance/workspace": JsonEndpoint<
+    WorkspaceData,
+    never,
+    never,
+    WorkCommand
+  > & { headers: Partial<MaintenanceHeaders> };
+  "POST /api/admin/maintenance/uploads/:id/:index": JsonEndpoint<
+    TransferJob,
+    { id: string; index: string },
+    never,
+    Blob
+  > & { headers: Partial<MaintenanceHeaders> };
   "GET /": JsonEndpoint<{ name: string; version: string }>;
   "GET /api/health": JsonEndpoint<{
     status: "ok";
