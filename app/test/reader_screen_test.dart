@@ -744,6 +744,41 @@ void main() {
     expect(find.text('重试加载目录'), findsOneWidget);
   });
 
+  for (final label in ['标记本书已读', '返回书库']) {
+    testWidgets('手机读完后点「$label」下缘不会触发下一个按钮', (t) async {
+      var switches = 0;
+      await pumpReader(
+        t,
+        routed: true,
+        viaDetail: true,
+        pageCount: 1,
+        onNextComic: () async {
+          switches++;
+          return null;
+        },
+      );
+      final c = ProviderScope.containerOf(t.element(find.byType(ReaderScreen)));
+      await t.ensureVisible(find.text('下一本'));
+      await settleReader(t);
+      final button = find.widgetWithText(TextButton, label);
+      final rect = t.getRect(button);
+      expect(rect.height, 32);
+      await t.tapAt(rect.bottomCenter - const Offset(0, 4));
+      await settleReader(t);
+      expect(switches, 0);
+      if (label == '标记本书已读') {
+        expect(find.byType(ReaderScreen), findsOneWidget);
+        expect(
+          c.read(personalProvider('http://example.com')).requireValue.status(1),
+          ReadingState.done,
+        );
+      } else {
+        expect(find.text('阅读入口'), findsOneWidget);
+        expect(c.read(libraryNavigationProvider), 1);
+      }
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }
+
   testWidgets('读完返回书库越过详情并通知首页', (t) async {
     await pumpReader(t, routed: true, viaDetail: true, pageCount: 1);
     final c = ProviderScope.containerOf(t.element(find.byType(ReaderScreen)));

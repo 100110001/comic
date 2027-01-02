@@ -149,6 +149,25 @@ class ControlHitArea extends SingleChildRenderObjectWidget {
 class ControlHitBox extends RenderProxyBox {
   bool mobile = false;
 
+  // Column 和 Wrap 会逆序命中子项。扩展区域必须让位于其他子项的布局区域。
+  bool _overlapsSibling(Offset position) {
+    final group = parent;
+    if (group
+        is! ContainerRenderObjectMixin<
+          RenderBox,
+          ContainerBoxParentData<RenderBox>
+        >) {
+      return false;
+    }
+    final point = position + (parentData! as BoxParentData).offset;
+    for (var box = group.firstChild; box != null; box = group.childAfter(box)) {
+      if (box == this) continue;
+      final offset = (box.parentData! as BoxParentData).offset;
+      if ((offset & box.size).contains(point)) return true;
+    }
+    return false;
+  }
+
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     if (!mobile ||
@@ -156,13 +175,12 @@ class ControlHitBox extends RenderProxyBox {
         size.height >= kMinInteractiveDimension) {
       return super.hitTest(result, position: position);
     }
-    if (!Rect.fromCenter(
+    final area = Rect.fromCenter(
       center: size.center(Offset.zero),
       width: size.width,
       height: kMinInteractiveDimension,
-    ).contains(position)) {
-      return false;
-    }
+    );
+    if (!area.contains(position) || _overlapsSibling(position)) return false;
     return result.addWithPaintOffset(
       offset: Offset(0, position.dy - size.height / 2),
       position: position,

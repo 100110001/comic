@@ -661,6 +661,40 @@ void main() {
     expect(find.text('跟随设备'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
+  testWidgets('手机按钮换行后只在留白扩展点击范围，不抢占上一行', (tester) async {
+    final taps = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.light),
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 100,
+              child: Wrap(
+                runSpacing: 4,
+                children: [
+                  for (final label in ['确认', '取消'])
+                    FilledButton(
+                      onPressed: () => taps.add(label),
+                      child: Text(label),
+                    ).withFeedback(),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final first = tester.getRect(find.widgetWithText(FilledButton, '确认'));
+    final last = tester.getRect(find.widgetWithText(FilledButton, '取消'));
+    expect(last.top - first.bottom, 4);
+    await tester.tapAt(first.bottomCenter - const Offset(0, 2));
+    await tester.pumpAndSettle();
+    await tester.tapAt(last.topCenter - const Offset(0, 1));
+    await tester.pumpAndSettle();
+    expect(taps, ['确认', '取消']);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('32 高按钮在父级空白内可点，短按立即执行，拖动复原，减少动画时不缩放', (tester) async {
     var taps = 0;
     for (final reduce in [false, true]) {
