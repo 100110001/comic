@@ -1,3 +1,10 @@
+import {
+  ImportPanel,
+  ImportPreviewList,
+  ImportedBooks,
+  useImportPreference,
+  formatBytes,
+} from "@/components/comic-import";
 import { MaintenanceResult } from "@/components/maintenance-result";
 import { labels, states, stages, listJobs, getJob, submitJob } from "@/lib/maintenance";
 import { useEffect, useRef, useState } from "react";
@@ -27,6 +34,9 @@ import {
 type WriteInput = Extract<MaintenanceInput, { confirmed: true }>;
 
 export function MaintenancePage() {
+  const preference = useImportPreference();
+  const { rememberScan } = preference;
+  const pendingScan = useRef("");
   const [input, setInput] = useState("");
   const [token, setToken] = useState("");
   const [jobs, setJobs] = useState<MaintenanceSummary[]>([]);
@@ -106,6 +116,15 @@ export function MaintenancePage() {
     void getJob(selected, token, controller.signal)
       .then((data) => {
         if (!controller.signal.aborted && !disposed) {
+          if (
+            data.id === pendingScan.current &&
+            data.operation === "preview-import" &&
+            data.status === "succeeded" &&
+            data.result
+          ) {
+            pendingScan.current = "";
+            rememberScan(data.result);
+          }
           setDetail(data);
           setDetailError("");
         }
@@ -126,7 +145,14 @@ export function MaintenancePage() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [selected, selectedJob?.status, selectedJob?.terminationPending, token, detailAttempt]);
+  }, [
+    selected,
+    selectedJob?.status,
+    selectedJob?.terminationPending,
+    token,
+    detailAttempt,
+    rememberScan,
+  ]);
 
   async function submit(operation: MaintenanceInput) {
     if (submitting || active || connectionError || !token || !updated) return;
@@ -136,6 +162,7 @@ export function MaintenancePage() {
     const timer = setTimeout(() => controller.abort(), 10000);
     try {
       const data = await submitJob(operation, token, controller.signal);
+      pendingScan.current = operation.operation === "preview-import" ? data.id : "";
       // 提交前发出的轮询可能稍后才返回，不能覆盖刚创建的任务。
       revision.current++;
       setDetail(null);
@@ -196,6 +223,7 @@ export function MaintenancePage() {
               variant="outline"
               disabled={submitting}
               onClick={() => {
+                pendingScan.current = "";
                 setToken("");
                 setInput("");
                 setJobs([]);
@@ -245,6 +273,7 @@ export function MaintenancePage() {
           </p>
         )}
       </Panel>
+      <ImportPanel preference={preference} disabled={disabled} submit={submit} />
       <Panel
         title="同步书库"
         action={
@@ -347,6 +376,23 @@ export function MaintenancePage() {
               正在执行：{stages[selectedJob.stage ?? "starting"] ?? "处理中"}。
             </p>
           )}
+          {selectedJob?.status === "running" && selectedJob.progress && (
+            <output>
+              {selectedJob.progress.current > 0
+                ? "第 " +
+                  selectedJob.progress.current +
+                  " / " +
+                  selectedJob.progress.total +
+                  " 本 · 已复制并校验 "
+                : "正在复核所选 " + selectedJob.progress.total + " 本 "}
+              {selectedJob.progress.totalBytes > 0 && (
+                <>
+                  {formatBytes(selectedJob.progress.bytes)} /{" "}
+                  {formatBytes(selectedJob.progress.totalBytes)}
+                </>
+              )}
+            </output>
+          )}
           {selectedJob?.status === "finalizing" && (
             <p className="mt-3">正在处理主服务缓存，完成前不能启动新任务。</p>
           )}
@@ -368,6 +414,30 @@ export function MaintenancePage() {
             </p>
           )}
           {detail?.id === selected && detail?.result && <MaintenanceResult job={detail} />}
+          {detail?.id === selected &&
+            detail.operation === "preview-import" &&
+            detail.result &&
+            detail.status === "succeeded" && (
+              <ImportPreviewList
+                key={detail.id}
+                previewId={detail.id}
+                data={detail.result}
+                disabled={disabled}
+                submit={submit}
+                confirm={setConfirmation}
+              />
+            )}
+          {detail?.id === selected && detail.operation === "import-selected" && detail.result && (
+            <ImportedBooks data={detail.result} disabled={disabled} submit={submit} />
+          )}
+          {detail?.id === selected &&
+            detail.operation === "import-selected" &&
+            !detail.result &&
+            !!detail.completedAt && (
+              <p className="mt-3">
+                请重新选择目录并扫描，已落盘的漫画可以补录。若任务中断，请先检查维护锁。
+              </p>
+            )}
           {detail?.id === selected &&
             detail.operation === "preview-missing" &&
             detail.status === "succeeded" && (
@@ -471,6 +541,12 @@ export function MaintenancePage() {
               此操作会更新数据库。关闭页面不会取消任务，失败时已提交的更新不会自动回滚。
             </DialogDescription>
           </DialogHeader>
+          {confirmation?.operation === "import-selected" && (
+            <p>
+              将选中的 {confirmation.selected.length}{" "}
+              本漫画复制或补录到正式书库。保留下载原件，不覆盖同名文件，不标记其他漫画缺失。请确认下载已完成。
+            </p>
+          )}
           {confirmation?.operation === "sync" && (
             <p className="break-all">
               使用预览 {confirmation.previewId}

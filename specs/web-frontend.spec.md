@@ -8,7 +8,7 @@ scope: feature
 ## 职责与边界
 
 - `web/` 是独立 React、TypeScript、React Router、Vite 工程，使用 Tailwind CSS 与官方 shadcn/ui 本地组件源码；依赖由独立 pnpm 锁文件管理。Flutter 与业务后端保持各自目录和 API 合同。
-- 页面包括运行总览 `/`、请求与缓存 `/requests`、API 调试 `/api-debug` 和书库维护 `/maintenance`。维护页支持缺失预览、目录整理预览、同步与章节排序修复。写操作的确认与互斥规则见[维护任务](maintenance-tasks.spec.md#后台交互)。
+- 页面包括运行总览 `/`、请求与缓存 `/requests`、API 调试 `/api-debug` 和书库维护 `/maintenance`。维护页支持选中漫画导入、书库健康检查、缺失预览、目录整理预览、同步与章节排序修复。写操作的确认与互斥规则见[维护任务](maintenance-tasks.spec.md#后台交互)。
 - 总览读取生成的监控类型，按快照显示 SQLite 读写模式和 Keyv 容量及策略，兼容旧快照。只读后端允许读取任务状态，维护入口必须处理创建任务被拒绝的结果。详细展示见[后台页面](backend-pages.spec.md)。
 - `routes.tsx` 集中定义页面与导航元信息。公共布局使用 `NavLink` 和 `Outlet`，页面通过 `Link` 内部跳转。三个旧 `.html` 路径以替换历史记录的方式跳转至无后缀路径，保留查询参数和片段。支持前进、后退和刷新。页面路径或定位查询变化时重建页面状态，卸载取消在途读取。未知路径显示不存在。
 - 页面位于 `pages/`；类型、接口目录、格式化和轮询在 `lib/`；公共展示在 `components/`。不把业务访问、DOM 拼装和页面导航混入官方 UI 组件。
