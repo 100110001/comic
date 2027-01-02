@@ -1,5 +1,6 @@
 import {
   allocateReport,
+  reportAvailable,
   expireReport,
   finishReport,
 } from "./maintenance/report.ts";
@@ -108,7 +109,17 @@ export function startMaintenance(
         "conflict",
         "缺失预览超过数量保护或结果无效，不能执行同步",
       );
-    workerInput = { operation: "sync", confirmation };
+    if (
+      !parsedPreview.success ||
+      !parsedPreview.data.fingerprint ||
+      !reportAvailable(input.previewId)
+    )
+      throw new ServiceError("conflict", "差异报告已过期，请重新预览");
+    workerInput = {
+      operation: "sync",
+      confirmation,
+      fingerprint: parsedPreview.data.fingerprint,
+    };
   } else if (input.operation === "import-selected") {
     const preview = jobs.get(input.previewId);
     const data = importPreviewSchema.safeParse(preview?.result);
@@ -161,7 +172,8 @@ export function startMaintenance(
     env: {
       ...process.env,
       COMIC_JOB_REPORT:
-        input.operation === "library-health"
+        input.operation === "library-health" ||
+        input.operation === "preview-missing"
           ? allocateReport(job.id)
           : undefined,
       // 桌面授权只覆盖这一次子进程的来源，不改服务环境和配置文件。

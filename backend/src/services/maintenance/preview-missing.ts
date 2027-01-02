@@ -1,3 +1,5 @@
+import type { AddRow } from "./report.ts";
+import { syncDiff } from "./sync-diff.ts";
 import path from "node:path";
 import { config } from "../../config.ts";
 import { scanComics } from "./scan.ts";
@@ -11,7 +13,7 @@ import { evaluateMissingGuard } from "../../utils/missing-guard.ts";
 
 import { createMissingConfirmation } from "../../utils/missing-confirmation.ts";
 
-export async function previewMissing() {
+export async function previewMissing(add?: AddRow) {
   return withImportLock("read", (conn) => {
     // scanComics 只扫描；不能调用会写 scan.json 的 scan()。
     const comics = scanComics(config.comicRoot);
@@ -26,6 +28,9 @@ export async function previewMissing() {
         .map((change) => change.id),
     );
     return {
+      ...(add
+        ? syncDiff(conn, config.library, comics, missingIds, add)
+        : { fingerprint: null, unchanged: null }),
       event: "comic_missing_preview" as const,
       sourceRoot: path.resolve(config.comicRoot),
       scannedComics: comics.length,

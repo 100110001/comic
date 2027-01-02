@@ -907,3 +907,17 @@ test("混合书库先拒绝写入，显式整理后沿用原索引、收藏和�
   });
   assert.equal((await require("../dist/services/maintenance/library-health").libraryHealth()).total, 0);
 });
+
+test("同步差异覆盖新增及未变化，预览后原件变化在首次写入前中止",async t=>{
+ library(t);
+ const {one}=fixture(t),file=diskBook("预览样本"),rows=[];
+ const preview=await previewMissing(row=>rows.push(row));
+ assert.deepEqual(rows.map(r=>r.kind),["新增漫画","新增章节","新增图片"]);
+ fs.appendFileSync(file,"changed");
+ await assert.rejects(syncComics(()=>scanComics(root),root,async()=>{},undefined,preview.confirmation,undefined,preview.fingerprint),/变化/);
+ assert.equal(one("SELECT COUNT(*) AS n FROM comics").n,0);
+ const fresh=await previewMissing(()=>{});
+ await syncComics(()=>scanComics(root),root,async()=>{},undefined,fresh.confirmation,undefined,fresh.fingerprint);
+ const same=await previewMissing(()=>{});
+ assert.equal(same.unchanged,1);
+});
