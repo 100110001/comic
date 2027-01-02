@@ -1,30 +1,30 @@
 {
-  "latestVersion": "3.9.0",
+  "latestVersion": "3.10.0",
   "minimumSupportedVersion": "2.0.0",
-  "buildNumber": 36,
+  "buildNumber": 37,
   "platforms": {
     "windows": {
-      "downloadUrl": "https://github.com/100110001/comic/releases/download/v3.9.0/comic-setup.exe",
+      "downloadUrl": "https://github.com/100110001/comic/releases/download/v3.10.0/comic-setup.exe",
       "minimumSupportedVersion": "2.0.0",
       "minimumSupportReason": "2.0.0 \u5df2\u79fb\u9664\u8d85\u5206\u63a5\u53e3\uff0c\u65e7\u7248\u4ecd\u4f1a\u8c03\u7528\u8fd9\u4e9b\u63a5\u53e3\uff0c\u8bf7\u5347\u7ea7\u81f3 2.0.0 \u6216\u66f4\u9ad8\u7248\u672c\u3002"
     },
     "android": {
-      "downloadUrl": "https://github.com/100110001/comic/releases/download/v3.9.0/app-release.apk",
+      "downloadUrl": "https://github.com/100110001/comic/releases/download/v3.10.0/app-release.apk",
       "minimumSupportedVersion": "2.0.0",
       "minimumSupportReason": "2.0.0 \u5df2\u79fb\u9664\u8d85\u5206\u63a5\u53e3\uff0c\u65e7\u7248\u4ecd\u4f1a\u8c03\u7528\u8fd9\u4e9b\u63a5\u53e3\uff0c\u8bf7\u5347\u7ea7\u81f3 2.0.0 \u6216\u66f4\u9ad8\u7248\u672c\u3002"
     },
     "web": {
-      "downloadUrl": "https://github.com/100110001/comic/releases/download/v3.9.0/comic-web.zip",
+      "downloadUrl": "https://github.com/100110001/comic/releases/download/v3.10.0/comic-web.zip",
       "minimumSupportedVersion": "2.0.0",
       "minimumSupportReason": "2.0.0 \u5df2\u79fb\u9664\u8d85\u5206\u63a5\u53e3\uff0c\u65e7\u7248\u4ecd\u4f1a\u8c03\u7528\u8fd9\u4e9b\u63a5\u53e3\uff0c\u8bf7\u5347\u7ea7\u81f3 2.0.0 \u6216\u66f4\u9ad8\u7248\u672c\u3002"
     },
     "backend": {
-      "downloadUrl": "https://github.com/100110001/comic/releases/download/v3.9.0/comic-backend.zip",
+      "downloadUrl": "https://github.com/100110001/comic/releases/download/v3.10.0/comic-backend.zip",
       "minimumSupportedVersion": "2.0.0",
       "minimumSupportReason": "2.0.0 \u5df2\u79fb\u9664\u8d85\u5206\u63a5\u53e3\uff0c\u65e7\u7248\u4ecd\u4f1a\u8c03\u7528\u8fd9\u4e9b\u63a5\u53e3\uff0c\u8bf7\u5347\u7ea7\u81f3 2.0.0 \u6216\u66f4\u9ad8\u7248\u672c\u3002"
     }
   },
-  "releaseNotes": "\u7ba1\u7406 SQLite \u68c0\u67e5\u3001\u5907\u4efd\u4e0e\u4e0b\u8f7d\u3002",
+  "releaseNotes": "\u5728\u8bf7\u6c42\u4e0e\u7f13\u5b58\u9875\u786e\u8ba4\u6e05\u7406\u7f13\u5b58\u5e76\u6838\u5bf9\u7ed3\u679c\u3002",
   "changeType": "minor",
   "compatibilityNotes": "\u4fdd\u7559\u5ba2\u6237\u7aef\u8bfb\u5199\u534f\u8bae\u548c\u6700\u4f4e\u652f\u6301\u7248\u672c 2.0.0\uff0c\u65e0\u9700\u6570\u636e\u5e93\u8fc1\u79fb\u3002\u5148\u66f4\u65b0\u540e\u7aef\uff0c\u518d\u66f4\u65b0\u7ba1\u7406\u7aef\u3002"
 }
