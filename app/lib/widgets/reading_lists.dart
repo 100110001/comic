@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/comic.dart';
 import '../models/favorite_author.dart';
 import '../models/reading_progress_entry.dart';
+import '../platform.dart';
 import '../providers/comics_providers.dart';
 import '../providers/reading_progress_provider.dart';
 import '../providers/server_provider.dart';
@@ -290,6 +293,8 @@ class _AuthorShelfState extends State<_AuthorShelf> {
       final pageWidth = layout.columns * step;
       final extent = (count - layout.columns) * step;
       final showArrows = box.maxWidth >= 600 && extent > 1;
+      final behavior = ScrollConfiguration.of(context);
+      final desktop = isDesktopAt(MediaQuery.sizeOf(context).width);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -377,51 +382,61 @@ class _AuthorShelfState extends State<_AuthorShelf> {
               ),
               child: ClipRect(
                 clipper: const _ShelfClipper(),
-                child: ListView.separated(
-                  clipBehavior: Clip.none,
-                  key: PageStorageKey('shelf:$name'),
-                  controller: scroll,
-                  scrollDirection: Axis.horizontal,
-                  itemCount: count,
-                  separatorBuilder: (_, _) => SizedBox(width: layout.spacing),
-                  itemBuilder: (ctx, i) => SizedBox(
-                    width: layout.cardWidth,
-                    child: Consumer(
-                      builder: (ctx, ref, _) {
-                        final page = i ~/ authorShelfPageSize + 1;
-                        final provider = authorShelfPageProvider((
-                          author: name,
-                          page: page,
-                        ));
-                        final books = ref.watch(provider);
-                        if (books.hasError) {
-                          return Center(
-                            child: IconButton(
-                              tooltip: '重试',
-                              icon: const Icon(Icons.refresh),
-                              onPressed: () => ref.invalidate(provider),
+                child: ScrollConfiguration(
+                  behavior: desktop
+                      ? behavior.copyWith(
+                          dragDevices: {
+                            ...behavior.dragDevices,
+                            PointerDeviceKind.mouse,
+                          },
+                        )
+                      : behavior,
+                  child: ListView.separated(
+                    clipBehavior: Clip.none,
+                    key: PageStorageKey('shelf:$name'),
+                    controller: scroll,
+                    scrollDirection: Axis.horizontal,
+                    itemCount: count,
+                    separatorBuilder: (_, _) => SizedBox(width: layout.spacing),
+                    itemBuilder: (ctx, i) => SizedBox(
+                      width: layout.cardWidth,
+                      child: Consumer(
+                        builder: (ctx, ref, _) {
+                          final page = i ~/ authorShelfPageSize + 1;
+                          final provider = authorShelfPageProvider((
+                            author: name,
+                            page: page,
+                          ));
+                          final books = ref.watch(provider);
+                          if (books.hasError) {
+                            return Center(
+                              child: IconButton(
+                                tooltip: '重试',
+                                icon: const Icon(Icons.refresh),
+                                onPressed: () => ref.invalidate(provider),
+                              ),
+                            );
+                          }
+                          if (!books.hasValue) {
+                            return const ComicCardSkeleton(showAuthor: false);
+                          }
+                          final index = i % authorShelfPageSize;
+                          if (index >= books.requireValue.length) {
+                            return const SizedBox.shrink();
+                          }
+                          final comic = books.requireValue[index];
+                          return ComicCard(
+                            showAuthor: false,
+                            comic: comic,
+                            onTap: () => Navigator.push(
+                              ctx,
+                              MaterialPageRoute(
+                                builder: (_) => DetailScreen(comicId: comic.id),
+                              ),
                             ),
                           );
-                        }
-                        if (!books.hasValue) {
-                          return const ComicCardSkeleton(showAuthor: false);
-                        }
-                        final index = i % authorShelfPageSize;
-                        if (index >= books.requireValue.length) {
-                          return const SizedBox.shrink();
-                        }
-                        final comic = books.requireValue[index];
-                        return ComicCard(
-                          showAuthor: false,
-                          comic: comic,
-                          onTap: () => Navigator.push(
-                            ctx,
-                            MaterialPageRoute(
-                              builder: (_) => DetailScreen(comicId: comic.id),
-                            ),
-                          ),
-                        );
-                      },
+                        },
+                      ),
                     ),
                   ),
                 ),

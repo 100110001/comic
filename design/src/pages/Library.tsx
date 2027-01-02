@@ -7,8 +7,10 @@ import { Follow, Grid, Tile } from "../components/Catalog";
 import { Header, Icon, SkeletonBlock, Status, Tool } from "../components/Controls";
 
 function Shelf({ id }: { id: number }) {
-  const { push, scroll } = useApp();
+  const { push, scroll, mobile } = useApp();
   const shelf = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ pointer: number; x: number; left: number } | null>(null);
+  const dragged = useRef(false);
   const [bounds, set] = useState({ show: false, start: true, end: false });
   useLayoutEffect(() => {
     const node = shelf.current!;
@@ -77,7 +79,41 @@ function Shelf({ id }: { id: number }) {
           </div>
         )}
       </div>
-      <div ref={shelf} className="authorShelf">
+      <div
+        ref={shelf}
+        className="authorShelf"
+        onPointerDown={(e) => {
+          dragged.current = false;
+          const node = e.currentTarget;
+          if (
+            mobile ||
+            e.pointerType !== "mouse" ||
+            e.button !== 0 ||
+            node.scrollWidth <= node.clientWidth
+          )
+            return;
+          drag.current = { pointer: e.pointerId, x: e.clientX, left: node.scrollLeft };
+          // 保留普通点击的目标，拖出书架也能收到松开事件。
+          (e.target as Element).setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const start = drag.current;
+          if (!start || start.pointer !== e.pointerId) return;
+          const dx = e.clientX - start.x;
+          if (!dragged.current && Math.abs(dx) <= 6) return;
+          dragged.current = true;
+          e.currentTarget.dataset.dragging = "true";
+          e.currentTarget.scrollLeft = start.left - dx;
+        }}
+        onLostPointerCapture={(e) => {
+          if (drag.current?.pointer !== e.pointerId) return;
+          drag.current = null;
+          delete e.currentTarget.dataset.dragging;
+        }}
+        onClickCapture={(e) => {
+          if (dragged.current && e.detail) e.stopPropagation();
+        }}
+      >
         {ids.map((book) => (
           <Tile shelf key={book} id={book} />
         ))}

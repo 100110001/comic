@@ -210,6 +210,10 @@ span.heart {
   scrollbar-width: none;
   overscroll-behavior-inline: contain;
 }
+.authorShelf[data-dragging],
+.authorShelf[data-dragging] .book {
+  cursor: grabbing;
+}
 .authorShelf .tile {
   flex: none;
   width: calc((100% + var(--gap)) / var(--cols) - var(--gap));

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:comic/models/comic.dart';
 import 'package:comic/models/favorite_author.dart';
@@ -80,7 +81,12 @@ void main() {
             ),
           ]),
         ),
-        authorShelfPageProvider.overrideWithBuild((ref, notifier) async => []),
+        authorShelfPageProvider.overrideWithBuild(
+          (ref, notifier) async => List.generate(
+            authorShelfPageSize,
+            (i) => Comic(id: i + 1, title: '作品$i'),
+          ),
+        ),
       ],
     );
   });
@@ -157,6 +163,42 @@ void main() {
     expect(client.comics.map((c) => c.id), [1, 2]);
     expect(client.mutations, 2);
   });
+
+  testWidgets('桌面作者书架可从封面左右拖动，松开不进入详情，箭头仍按整页定位', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1100, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    client.authors[0] = const FavoriteAuthor(author: '测试作者', comicCount: 12);
+    await show(tester, const FavoriteAuthorsList());
+    final shelf = find.byKey(const PageStorageKey('shelf:测试作者'));
+    final controller = tester.widget<ListView>(shelf).controller!;
+    final origin = tester.getCenter(find.byType(ComicCard).at(2));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: origin);
+    addTearDown(mouse.removePointer);
+    Future<void> drag(double dx) async {
+      await mouse.down(origin);
+      await mouse.moveBy(Offset(dx / 2, 0));
+      await tester.pump();
+      await mouse.moveBy(Offset(dx / 2, 0));
+      await tester.pump(const Duration(milliseconds: 200));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(Navigator.of(tester.element(shelf)).canPop(), isFalse);
+    }
+
+    await drag(-160);
+    final offset = controller.offset;
+    expect(offset, greaterThan(0));
+    await drag(60);
+    expect(controller.offset, inExclusiveRange(0, offset));
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.chevron_right));
+    await tester.pumpAndSettle();
+    expect(controller.offset, closeTo(tester.getSize(shelf).width + 20, .01));
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.chevron_left));
+    await tester.pumpAndSettle();
+    expect(controller.offset, 0);
+    expect(client.mutations, 0);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('作者书架箭头与右边缘对齐，整屏滚动并处理不足一屏的末页', (tester) async {
     tester.view.physicalSize = const Size(1440, 760);
