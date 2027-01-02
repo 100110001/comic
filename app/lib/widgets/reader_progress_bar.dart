@@ -1,4 +1,5 @@
 import '../theme.dart';
+import 'press_feedback.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -92,60 +93,65 @@ class _ReaderProgressBarState extends State<ReaderProgressBar> {
     );
     final digits = widget.totalPages.toString().length;
     final inputWidth = font * digits.clamp(3, 6) + 4;
-    final pages = ListenableBuilder(
-      listenable: _focus,
-      builder: (context, child) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: c.surface2,
-          borderRadius: BorderRadius.circular(kRadiusButton),
-          border: Border.all(color: _focus.hasFocus ? c.accent : c.border),
+    final pages = ControlHitArea(
+      child: ListenableBuilder(
+        listenable: _focus,
+        builder: (context, child) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.surface2,
+            borderRadius: BorderRadius.circular(kRadiusButton),
+            border: Border.all(color: _focus.hasFocus ? c.accent : c.border),
+          ),
+          child: child,
         ),
-        child: child,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: inputWidth,
-            child: TextField(
-              key: const ValueKey('reader-page-input'),
-              controller: _controller,
-              focusNode: _focus,
-              enabled: widget.totalPages > 0,
-              textAlign: TextAlign.center,
-              textAlignVertical: TextAlignVertical.center,
-              style: theme.textTheme.labelMedium,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: InputDecoration(
-                constraints: ControlSize.inputConstraints(context, 14),
-                visualDensity: VisualDensity.standard,
-                hintText: '页码',
-                semanticCounterText: '当前页码',
-                isDense: true,
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(
-                  vertical: AppSpacing.xxs,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: inputWidth,
+              child: TextField(
+                key: const ValueKey('reader-page-input'),
+                controller: _controller,
+                focusNode: _focus,
+                enabled: widget.totalPages > 0,
+                textAlign: TextAlign.center,
+                textAlignVertical: TextAlignVertical.center,
+                style: theme.textTheme.labelMedium,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  constraints: ControlSize.inputConstraints(context, 14),
+                  visualDensity: VisualDensity.standard,
+                  hintText: '页码',
+                  semanticCounterText: '当前页码',
+                  isDense: true,
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.xxs,
+                  ),
                 ),
+                onSubmitted: (_) => _seek(),
               ),
-              onSubmitted: (_) => _seek(),
             ),
-          ),
-          Flexible(
-            child: Text(
-              '/ ${widget.totalPages}',
-              style: theme.textTheme.bodySmall,
+            Flexible(
+              child: Text(
+                '/ ${widget.totalPages}',
+                style: theme.textTheme.bodySmall,
+              ),
             ),
-          ),
-          IconButton(
-            tooltip: '跳转到页码',
-            onPressed: widget.totalPages > 0 ? _seek : null,
-            icon: const Icon(Icons.arrow_forward),
-          ),
-        ],
+            IconButton(
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              tooltip: '跳转到页码',
+              onPressed: widget.totalPages > 0 ? _seek : null,
+              icon: const Icon(Icons.arrow_forward),
+            ),
+          ],
+        ),
       ),
     );
     return LayoutBuilder(

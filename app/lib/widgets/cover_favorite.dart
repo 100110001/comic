@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../providers/comics_providers.dart';
 import '../providers/server_provider.dart';
 import '../theme.dart';
+import '../platform.dart';
 import '../utils/user_error.dart';
 
 /// 使用列表的上下文，取消最后一本后卡片会立即卸载。
@@ -52,6 +53,11 @@ Future<void> removeCoverFavorite(
 class CoverFavorite extends StatelessWidget {
   const CoverFavorite({super.key, required this.removing, this.onRemove});
 
+  static double hitSize(BuildContext context) =>
+      isDesktopAt(MediaQuery.sizeOf(context).width)
+      ? 44
+      : kMinInteractiveDimension;
+
   final bool removing;
   final VoidCallback? onRemove;
 
@@ -73,15 +79,20 @@ class CoverFavorite extends StatelessWidget {
             )
           : Icon(Icons.favorite, color: context.appColors.favorite, size: 16),
     );
+    final size = hitSize(context);
+    final padding = EdgeInsets.only(left: size - 44, bottom: size - 44);
     return Positioned(
       top: 0,
       right: 0,
-      width: 44,
-      height: 44,
+      width: size,
+      height: size,
       child: onRemove == null
-          ? Center(child: badge)
+          ? Padding(
+              padding: padding,
+              child: Center(child: badge),
+            )
           : IconButton(
-              padding: EdgeInsets.zero,
+              padding: padding,
               tooltip: removing ? '正在取消收藏' : '取消收藏',
               onPressed: removing ? null : onRemove,
               icon: badge,

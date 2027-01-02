@@ -12,6 +12,7 @@ import 'package:comic/main.dart' show ComicApp;
 import 'package:comic/widgets/side_panel.dart';
 import 'package:comic/widgets/theme_fade.dart';
 import 'package:comic/widgets/choice_strip.dart';
+import 'package:comic/widgets/theme_picker.dart';
 
 import 'helpers/material_finders.dart';
 import 'helpers/progress_storage.dart';
@@ -139,7 +140,7 @@ void main() {
     await tester.pumpAndSettle();
     final field = find.byType(TextField);
     await tester.enterText(field, 'http://draft.test');
-    final strip = find.byType(ChoiceStrip<ThemeMode>);
+    final strip = find.byType(ThemePicker);
     final dark = find.descendant(of: strip, matching: find.text('深色'));
     final light = find.descendant(of: strip, matching: find.text('浅色'));
     final backgrounds = <Color>{};

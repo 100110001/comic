@@ -157,6 +157,36 @@ void main() {
     expect(frame, findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
+  testWidgets('手机我的使用等宽标签，横滑指示线拉伸后归位', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await pumpShell(tester, desktop: false);
+    await tester.tap(find.text('我的'));
+    await tester.pumpAndSettle();
+    expect(find.text('我的书库'), findsNothing);
+    final marker = find.byKey(const ValueKey('mine-tab-indicator'));
+    final tabs = [
+      '最近阅读',
+      '收藏',
+      '收藏作者',
+    ].map((t) => tester.getCenter(find.text(t)).dx).toList();
+    expect(tabs[1] - tabs[0], closeTo(tabs[2] - tabs[1], 1));
+    expect(tester.getSize(marker).width, closeTo(24, .1));
+    expect(tester.getCenter(marker).dx, closeTo(tabs[0], 1));
+    final drag = await tester.startGesture(const Offset(320, 350));
+    await drag.moveBy(const Offset(-26, 0));
+    await tester.pump();
+    await drag.moveBy(const Offset(-195, 0));
+    await tester.pump();
+    expect(tester.getSize(marker).width, greaterThan(56));
+    await drag.up();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('收藏作者'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(marker).width, closeTo(24, .1));
+    expect(tester.getCenter(marker).dx, closeTo(tabs[2], 1));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('超宽窗口首页网格和收藏作者书架延伸至主区两端', (tester) async {
     await tester.binding.setSurfaceSize(const Size(2560, 1080));
     addTearDown(() => tester.binding.setSurfaceSize(null));

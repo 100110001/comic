@@ -1076,6 +1076,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('手机阅读面板单行按钮、跳页和分段高 32，独立关闭按钮触控高 48', (tester) async {
+    await pumpReader(
+      tester,
+      width: 390,
+      preferences: const ReaderPreferences(mode: ReaderMode.single),
+    );
+    await openReaderSettings(tester);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(ChoiceStrip<ReaderMode>)).height, 32);
+    expect(
+      tester.getSize(find.byType(ChoiceStrip<ReaderBackground>)).height,
+      32,
+    );
+    expect(
+      tester.getSize(find.byKey(const ValueKey('reader-page-input'))).height,
+      32,
+    );
+    final exit = find.ancestor(
+      of: find.text('退出阅读'),
+      matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+    );
+    expect(tester.getSize(exit).height, 32);
+    final close = tester.getRect(iconButtonWithTooltip('关闭阅读设置'));
+    expect(close.height, 48);
+    await tester.tapAt(close.topCenter + const Offset(0, 2));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('关闭阅读设置'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('手机阅读背景与设置页双向同步且大字体可用', (tester) async {
     await pumpReader(tester, width: 320, textScale: 2);
     expect(tester.takeException(), isNull);
@@ -1096,13 +1125,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.byType(ChoiceStrip<ReaderBackground>), findsNothing);
+    final current = find.text('护眼米色');
+    await tester.ensureVisible(current);
+    await tester.tap(current);
+    await tester.pumpAndSettle();
     expect(
-      tester
-          .widget<ChoiceStrip<ReaderBackground>>(
-            find.byType(ChoiceStrip<ReaderBackground>),
-          )
-          .value,
-      ReaderBackground.paper,
+      tester.widget<ListTile>(find.widgetWithText(ListTile, '护眼米色')).selected,
+      isTrue,
     );
     final gray = find.text('灰色');
     await tester.ensureVisible(gray);

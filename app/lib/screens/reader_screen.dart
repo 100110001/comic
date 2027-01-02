@@ -25,6 +25,7 @@ import '../providers/personal_library.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/reader_images.dart';
 import '../theme.dart';
+import '../widgets/press_feedback.dart';
 import '../tray/close_to_tray.dart';
 import '../utils/display_title.dart';
 import '../utils/user_error.dart';
@@ -1273,7 +1274,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                     onPressed: () => _localAction(_finishBook()),
                     icon: const Icon(Icons.done),
                     label: const Text('标记已读'),
-                  ),
+                  ).withFeedback(),
                 ),
               ),
             if (_panel != null)
@@ -1361,6 +1362,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   Widget _buildPanel(bool desktop, bool syncFailed) {
     final directory = _panel == _ReaderTab.directory;
+    final inset = SidePanel.inset(context);
     final content = SidePanel(
       desktop: desktop,
       child: Column(
@@ -1389,7 +1391,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
               headerSliverBuilder: (context, _) => [
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                    padding: EdgeInsets.fromLTRB(inset, 12, inset, 0),
                     child: _progressControl(),
                   ),
                 ),
@@ -1397,8 +1399,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
               body: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: inset,
                       vertical: 8,
                     ),
                     child: ChoiceStrip<_ReaderTab>(
@@ -1416,7 +1418,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                         ? _directoryContents()
                         : SingleChildScrollView(
                             primary: true,
-                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                            padding: EdgeInsets.fromLTRB(inset, 0, inset, 16),
                             child: _settingsContents(syncFailed),
                           ),
                   ),
@@ -1470,7 +1472,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         child: OutlinedButton(
           onPressed: _ensureChapters,
           child: const Text('重试加载目录'),
-        ),
+        ).withFeedback(),
       );
     }
     return ChapterDirectory(
@@ -1490,7 +1492,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   };
 
   Widget _readerFooter() => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+    padding: EdgeInsets.symmetric(
+      horizontal: SidePanel.inset(context),
+      vertical: 12,
+    ),
     child: LayoutBuilder(
       builder: (context, box) {
         final font = MediaQuery.textScalerOf(context).scale(14);
@@ -1505,13 +1510,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         }) => Expanded(
           child: OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
             ),
             icon: withIcons ? Icon(icon) : null,
             iconAlignment: next ? IconAlignment.end : IconAlignment.start,
             label: Text(label),
             onPressed: onTap,
-          ),
+          ).withFeedback(),
         );
         return Row(
           spacing: 8,
@@ -1566,21 +1571,24 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
               _recordPosition();
             },
             child: const Text('使用当前页替换原断点'),
-          ),
+          ).withFeedback(),
         if (hasImage) ...[
           if (_chapters.isEmpty)
-            TextButton(onPressed: _ensureChapters, child: const Text('重试加载目录')),
+            TextButton(
+              onPressed: _ensureChapters,
+              child: const Text('重试加载目录'),
+            ).withFeedback(),
           if (_atBookEnd)
             Wrap(
               children: [
                 TextButton(
                   onPressed: () => _localAction(_finishBook()),
                   child: const Text('标记已读'),
-                ),
+                ).withFeedback(),
                 TextButton(
                   onPressed: () => _exitReader(toLibrary: true),
                   child: const Text('返回书库'),
-                ),
+                ).withFeedback(),
               ],
             ),
         ],
@@ -1598,7 +1606,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                 onPressed: _saveProgress,
                 icon: const Icon(Icons.refresh),
                 label: const Text('重试'),
-              ),
+              ).withFeedback(),
             ],
           ),
         ],
@@ -1747,7 +1755,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                   TextButton(
                                     onPressed: _ensureChapters,
                                     child: const Text('重试加载目录'),
-                                  )
+                                  ).withFeedback()
                                 else if (_flowLoading)
                                   const CircularProgressIndicator()
                                 else if (_flowLastChapter <
@@ -1759,7 +1767,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                           ? '继续向下阅读'
                                           : '下一章加载失败，点击重试',
                                     ),
-                                  )
+                                  ).withFeedback()
                                 else ...[
                                   const Text('已读完'),
                                   if (widget.offline == null)
@@ -1767,16 +1775,16 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                       onPressed: () =>
                                           _localAction(_finishBook()),
                                       child: const Text('标记本书已读'),
-                                    ),
+                                    ).withFeedback(),
                                   TextButton(
                                     onPressed: _exitReader,
                                     child: const Text('返回上一页'),
-                                  ),
+                                  ).withFeedback(),
                                   TextButton(
                                     onPressed: () =>
                                         _exitReader(toLibrary: true),
                                     child: const Text('返回书库'),
-                                  ),
+                                  ).withFeedback(),
                                   if (_hasComicSequence)
                                     TextButton(
                                       onPressed:
@@ -1784,7 +1792,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                           ? _nextComic
                                           : null,
                                       child: const Text('下一本'),
-                                    ),
+                                    ).withFeedback(),
                                 ],
                               ],
                             ),

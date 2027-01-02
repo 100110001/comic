@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
+import '../platform.dart';
 
 /// 桌面贴右边，手机贴底边，仅露出的两个角使用圆角。
 class SidePanel extends StatelessWidget {
@@ -8,6 +9,11 @@ class SidePanel extends StatelessWidget {
 
   final bool desktop;
   final Widget child;
+
+  static double inset(BuildContext context) =>
+      isDesktopAt(MediaQuery.sizeOf(context).width)
+      ? AppSpacing.lg
+      : AppSpacing.md;
 
   static const width = 460.0;
   static const heightFactor = .88;
@@ -33,19 +39,21 @@ class PanelHeader extends StatelessWidget {
     required this.onClose,
     this.closeLabel = '关闭',
     this.actions = const [],
+    this.showDivider = true,
   });
 
   final Widget title;
   final VoidCallback onClose;
   final String closeLabel;
   final List<Widget> actions;
+  final bool showDivider;
 
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 8, 8),
+        padding: EdgeInsets.fromLTRB(SidePanel.inset(context), 8, 8, 8),
         child: Row(
           children: [
             Expanded(
@@ -64,7 +72,7 @@ class PanelHeader extends StatelessWidget {
           ],
         ),
       ),
-      const Divider(),
+      if (showDivider) const Divider(),
     ],
   );
 }

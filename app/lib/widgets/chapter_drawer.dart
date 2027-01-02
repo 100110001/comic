@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/chapter.dart';
 import '../theme.dart';
+import 'side_panel.dart';
 import '../utils/display_title.dart';
 import 'overflow_tooltip.dart';
 
@@ -49,7 +50,12 @@ class ChapterDirectory extends StatelessWidget {
         children: [
           Padding(
             padding: embedded
-                ? const EdgeInsets.fromLTRB(24, 4, 24, 8)
+                ? EdgeInsets.fromLTRB(
+                    SidePanel.inset(context),
+                    4,
+                    SidePanel.inset(context),
+                    8,
+                  )
                 : const EdgeInsets.fromLTRB(
                     AppSpacing.lg,
                     AppSpacing.md,
