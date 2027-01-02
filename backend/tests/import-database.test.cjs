@@ -921,3 +921,25 @@ test("同步差异覆盖新增及未变化，预览后原件变化在首次写�
  const same=await previewMissing(()=>{});
  assert.equal(same.unchanged,1);
 });
+
+test("改名与排序预览不写库，关联保留 ID，过期修复拒绝执行",async t=>{
+ library(t);const {db,one,generation}=fixture(t);
+ const {review}=require("../dist/services/maintenance/review");
+ diskBook("原书");await seed(scanComics(root),root);
+ fs.renameSync(path.join(root,"原书"),path.join(root,"已改名"));
+ const old=generation(),changes=[];
+ const rename=await review({kind:"rename",id:1},undefined,row=>changes.push(row));
+ assert.equal(generation(),old);assert.equal(changes[0].after,"已改名/original/第1话/001.jpg");
+ await review(rename.scope,rename.stamp);
+ assert.equal(one("SELECT title FROM comics WHERE id=1").title,"已改名");
+ await assert.rejects(review(rename.scope,rename.stamp));
+ db.exec("UPDATE chapters SET sort_order=9");
+ const scope={kind:"order",ids:[1]};
+ const p=await review(scope);assert.ok(p.stamp);
+ db.exec("UPDATE chapters SET sort_order=8");
+ await assert.rejects(review(scope,p.stamp));
+ const fresh=await review(scope);
+ assert.equal((await review(scope,fresh.stamp)).items[0].ok,true);
+ assert.equal(one("SELECT sort_order FROM chapters").sort_order,0);
+ assert.equal((await review(scope)).stamp,null);
+});

@@ -3,6 +3,8 @@ import type { MaintenanceInput, MaintenanceJob as Job, MaintenanceSummary } from
 
 export class MaintenanceUnauthorized extends Error {}
 export const labels = {
+  review: "改名与修复预览",
+  "apply-review": "执行改名或修复",
   "preview-import": "选择目录与预览",
   "import-selected": "导入选中漫画",
   "library-health": "书库健康检查",
@@ -81,7 +83,7 @@ async function request(
 }
 
 export async function listJobs(token: string, signal: AbortSignal) {
-  const data = await request(endpoint + "?imports=1", token, signal);
+  const data = await request(endpoint + "?imports=1&tools=1", token, signal);
   if (!Array.isArray(data) || !data.every(isSummary)) throw new Error("任务列表格式无效");
   return data;
 }

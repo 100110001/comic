@@ -26,7 +26,7 @@
 | `DELETE /api/favorite-authors` | never | never | FavoriteAuthorBody | AuthorFavoriteResult | never |
 | `POST /api/admin/maintenance/pick` | never | never | never | { session: string; rootId: string; } \| null | never |
 | `POST /api/admin/maintenance/jobs` | never | never | MaintenanceInput | MaintenanceJob | never |
-| `GET /api/admin/maintenance/jobs` | never | { imports?: "1" } | never | MaintenanceSummary[] | never |
+| `GET /api/admin/maintenance/jobs` | never | { imports?: "1"; tools?: "1" } | never | MaintenanceSummary[] | never |
 | `GET /api/admin/maintenance/jobs/:id/report` | MaintenanceIdParams | ReportQuery | never | ReportPage | never |
 | `GET /api/admin/maintenance/jobs/:id` | MaintenanceIdParams | never | never | MaintenanceJob | never |
 

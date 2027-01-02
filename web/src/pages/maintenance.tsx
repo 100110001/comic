@@ -42,6 +42,16 @@ type WriteInput = Extract<MaintenanceInput, { confirmed: true }>;
 export function MaintenancePage() {
   const [search, setSearch] = useSearchParams();
   const tab = search.get("tab") === "sync" ? "sync" : "health";
+  const [books, setBooks] = useState(search.get("comic") ?? "");
+  const ids = Array.from(
+    new Set(
+      books
+        .trim()
+        .split(/[,，\s]+/)
+        .map(Number),
+    ),
+  );
+  const valid = ids.length <= 100 && ids.every((id) => Number.isSafeInteger(id) && id > 0);
   const [login, setLogin] = useState(false);
   const [now, setNow] = useState(Date.now);
   const pending = useRef<AbortController | null>(null);
@@ -94,6 +104,7 @@ export function MaintenancePage() {
     setAdmin("");
     setInput("");
     setJobs([]);
+    setBooks("");
     setDetail(null);
     setSelected("");
     setUpdated("");
@@ -214,7 +225,7 @@ export function MaintenancePage() {
       revision.current++;
       setDetail(null);
       setDetailError("");
-      setNow(Date.now());
+      setNow(Date.parse(data.startedAt));
       setJobs((previous) => [data, ...previous.filter((job) => job.id !== data.id)].slice(0, 20));
       setSelected(data.id);
     } catch (cause) {
@@ -247,6 +258,49 @@ export function MaintenancePage() {
     if (!token) setLogin(true);
     else if (!busy) action();
   };
+  const preview = (values: number[], rename = false) =>
+    withConnection(
+      () =>
+        void submit({
+          operation: "review",
+          scope: rename ? { kind: "rename", id: values[0] } : { kind: "order", ids: values },
+        }),
+    );
+  const rowActions = (row: import("../../types").ReportRow) =>
+    !row.comicId ? null : (
+      <div className="flex flex-wrap gap-2">
+        {["缺失漫画", "疑似改名", "失效索引"].includes(row.kind) && (
+          <Button
+            size="sm"
+            disabled={busy}
+            variant="outline"
+            onClick={() => preview([row.comicId!], true)}
+          >
+            核对改名
+          </Button>
+        )}
+        {["封面异常", "章节排序"].includes(row.kind) && (
+          <>
+            <Button
+              size="sm"
+              disabled={busy}
+              variant="outline"
+              onClick={() => preview([row.comicId!])}
+            >
+              预览修复
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() =>
+                setBooks([...new Set([...ids.filter((v) => v > 0), row.comicId])].join(","))
+              }
+            >
+              加入批量修复
+            </Button>
+          </>
+        )}
+      </div>
+    );
   const statusLabels = { ...states, waiting: "等待启动", partial: "部分完成" };
   return (
     <div className="space-y-4">
@@ -369,7 +423,7 @@ export function MaintenancePage() {
             <Link to="/import" className="quick-action mt-2">
               添加新书或章节请前往「导入漫画」
             </Link>
-            <details className="maintenance-tools">
+            <details className="maintenance-tools" open={!!books || undefined}>
               <summary>
                 其他维护工具 <span className="muted">目录整理预览、章节排序修复</span>
               </summary>
@@ -389,22 +443,30 @@ export function MaintenancePage() {
                     预览目录整理
                   </Button>
                 </div>
-                <div className="tool-row">
-                  <div>
-                    <h3>章节排序修复</h3>
-                    <p className="muted">按现有规则重算章节顺序，更新数据库；不移动原文件。</p>
+                <div className="space-y-2 py-3">
+                  <Label htmlFor="repair-ids">改名关联与排序、封面修复</Label>
+                  <Input
+                    id="repair-ids"
+                    placeholder="输入漫画 ID，批量修复用逗号分隔，最多 100 本"
+                    value={books}
+                    onChange={(e) => setBooks(e.target.value)}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      disabled={busy || !valid || ids.length !== 1}
+                      onClick={() => preview(ids, true)}
+                    >
+                      核对改名
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={busy || !valid}
+                      onClick={() => preview(ids)}
+                    >
+                      预览修复{valid ? " · " + ids.length + " 本" : ""}
+                    </Button>
                   </div>
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() =>
-                      withConnection(() =>
-                        setConfirmation({ operation: "fix-chapter-order", confirmed: true }),
-                      )
-                    }
-                  >
-                    修复章节排序
-                  </Button>
                 </div>
               </div>
             </details>
@@ -527,7 +589,50 @@ export function MaintenancePage() {
           )}
           {detail?.id === selected &&
             detail?.result &&
-            (detail.operation === "library-health" ? (
+            (detail.operation === "review" || detail.operation === "apply-review" ? (
+              <div className="space-y-3 break-all">
+                <p>{detail.result.note}</p>
+                {detail.result.cache === "skipped" && (
+                  <p role="alert">子进程缓存清理失败，请核对缓存。</p>
+                )}
+                {detail.operation === "review" && detail.result.stamp && (
+                  <>
+                    <Report
+                      key={detail.id}
+                      id={detail.id}
+                      session={{ token, unauthorized: disconnectUnauthorized }}
+                    />
+                    <Button
+                      disabled={disabled}
+                      onClick={() =>
+                        setConfirmation({
+                          operation: "apply-review",
+                          confirmed: true,
+                          previewId: detail.id,
+                        })
+                      }
+                    >
+                      {detail.result.scope.kind === "rename"
+                        ? "确认关联新目录"
+                        : "确认修复所选漫画"}
+                    </Button>
+                  </>
+                )}
+                {detail.result.items.map((item) => (
+                  <p key={item.id}>
+                    #{item.id} · {item.message}
+                  </p>
+                ))}
+                {detail.operation === "apply-review" && (
+                  <Button
+                    disabled={disabled}
+                    onClick={() => void submit({ operation: "library-health" })}
+                  >
+                    重新检查书库
+                  </Button>
+                )}
+              </div>
+            ) : detail.operation === "library-health" ? (
               <>
                 <p>
                   已检查 {detail.result.images} 张图片，发现 {detail.result.total} 项需核对。
@@ -538,6 +643,7 @@ export function MaintenancePage() {
                       核对全库同步
                     </Link>
                     <Report
+                      actions={rowActions}
                       key={detail.id}
                       id={detail.id}
                       session={{ token, unauthorized: disconnectUnauthorized }}
@@ -559,6 +665,7 @@ export function MaintenancePage() {
                     : "确认后按完整书库执行，筛选只影响显示范围。"}
                 </p>
                 <Report
+                  actions={rowActions}
                   key={detail.id}
                   id={detail.id}
                   session={{ token, unauthorized: disconnectUnauthorized }}
@@ -691,6 +798,14 @@ export function MaintenancePage() {
               此操作会更新数据库。关闭页面不会取消任务，失败时已提交的更新不会自动回滚。
             </DialogDescription>
           </DialogHeader>
+          {confirmation?.operation === "apply-review" && detail?.operation === "review" && (
+            <p className="break-all">
+              仅更新关联和索引，不移动原件。{detail.result?.note} · 漫画 ID{" "}
+              {detail.result?.scope.kind === "rename"
+                ? detail.result.scope.id
+                : detail.result?.scope.ids.join("、")}
+            </p>
+          )}
           {confirmation?.operation === "sync" && (
             <p className="break-all">
               使用预览 {confirmation.previewId}

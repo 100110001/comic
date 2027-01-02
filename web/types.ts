@@ -285,7 +285,7 @@ export interface ApiEndpoints {
   "GET /api/admin/maintenance/jobs": JsonEndpoint<
     MaintenanceSummary[],
     never,
-    { imports?: "1" }
+    { imports?: "1"; tools?: "1" }
   > & {
     headers: MaintenanceHeaders;
   };
@@ -298,6 +298,16 @@ export interface ApiEndpoints {
     headers: MaintenanceHeaders;
   };
 }
+
+export type Review = {
+  scope: { kind: "rename"; id: number } | { kind: "order"; ids: number[] };
+  stamp: string | null;
+  note: string;
+  items: { id: number; ok: boolean; message: string }[];
+  cache: "cleared" | "skipped" | null;
+};
+
+export type RepairScope = { kind: "rename"; id: number } | { kind: "order"; ids: number[] };
 
 export interface ReportPage {
   rows: ReportRow[];
@@ -370,6 +380,11 @@ export interface ApiResponse<T> {
 
 export type MaintenanceInput =
   | { operation: "import-selected"; previewId: string; selected: string[]; confirmed: true }
+  | {
+      operation: "review";
+      scope: { kind: "rename"; id: number } | { kind: "order"; ids: number[] };
+    }
+  | { operation: "apply-review"; confirmed: true; previewId: string }
   | { operation: "library-health" | "preview-missing" | "preview-organize" }
   | { operation: "sync"; previewId: string; confirmed: true }
   | { operation: "fix-chapter-order"; confirmed: true }
@@ -388,6 +403,8 @@ export type MaintenanceJob = {
 }[keyof MaintenanceResults];
 
 export interface MaintenanceResults {
+  review: Review;
+  "apply-review": Review;
   "preview-import": ImportPreview;
   "import-selected": SelectedImport;
   "library-health": HealthResult;

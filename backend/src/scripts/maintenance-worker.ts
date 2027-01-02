@@ -1,3 +1,4 @@
+import { review } from "../services/maintenance/review.ts";
 import { writeReport } from "../services/maintenance/report.ts";
 import {
   workerMaintenanceInput,
@@ -33,6 +34,7 @@ async function run(input: unknown) {
       operation === "preview-import" || operation === "import-selected";
     writeOperation =
       operation === "sync" ||
+      operation === "apply-review" ||
       operation === "fix-chapter-order" ||
       operation === "import-selected";
     const report = (
@@ -45,7 +47,17 @@ async function run(input: unknown) {
       (typeof maintenanceResultSchemas)[keyof typeof maintenanceResultSchemas]
     >;
     let ok = true;
-    if (parsed.operation === "preview-import") {
+    if (parsed.operation === "review") {
+      report("verify");
+      data = await writeReport(process.env.COMIC_JOB_REPORT, (add) =>
+        review(parsed.scope, undefined, add),
+      );
+    } else if (parsed.operation === "apply-review") {
+      report("repair");
+      const r = await review(parsed.scope, parsed.stamp);
+      data = r;
+      ok = r.items.every((i) => i.ok);
+    } else if (parsed.operation === "preview-import") {
       report("scan");
       data = await previewImport(parsed);
     } else if (parsed.operation === "import-selected") {
@@ -102,7 +114,9 @@ async function run(input: unknown) {
       data = result;
       ok = result.status === "success";
     } else {
-      data = { ...(await fixChapterOrder(report)), database: "completed" };
+      const { chaptersFixed, comicsFixed, cache } =
+        await fixChapterOrder(report);
+      data = { chaptersFixed, comicsFixed, cache, database: "completed" };
     }
     if (Buffer.byteLength(JSON.stringify(data)) > 256 * 1024)
       throw new Error("预览结果超过上限");

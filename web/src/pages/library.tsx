@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 
 import { BookOpen, FolderOpen, LayoutGrid, List, Search } from "lucide-react";
@@ -133,6 +134,9 @@ function BookDetail({ id }: { id: number }) {
               <FolderOpen />
               打开目录
             </Button>
+            <Link className="underline" to={"/maintenance?comic=" + id}>
+              改名关联与单本修复
+            </Link>
             <span className="muted">首次入库 {data.createdAt ?? "—"}</span>
           </div>
           {message && <p aria-live="polite">{message}</p>}
