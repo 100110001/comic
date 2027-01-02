@@ -20,6 +20,7 @@ import {
   validate,
   validateImage,
 } from "./workspace-files.ts";
+import { planSchema } from "../contracts/workbench.ts";
 import type {
   TransferJob,
   UploadPlan,
@@ -34,6 +35,7 @@ let active:
   | { id: string; stop: () => void; request?: "pause" | "cancel" }
   | undefined;
 const file = () => path.join(store(), "queue.json");
+let retry: NodeJS.Timeout | undefined;
 const unfinished = (j: TransferJob) =>
   !["failed", "completed", "cancelled"].includes(j.status);
 function queue(): RecordEntry[] {
@@ -98,6 +100,7 @@ function schedule() {
   const stop = startUploadWorker(
     j.id,
     item.identity,
+    j.signature,
     (msg) => {
       const parsed = update.safeParse(msg);
       if (!parsed.success) return;
@@ -140,23 +143,38 @@ function schedule() {
     },
   );
   if (!stop) {
-    setTimeout(schedule, 1500).unref();
+    retry ??= setTimeout(() => {
+      retry = undefined;
+      schedule();
+    }, 1500).unref();
     return;
   }
   active = { id: j.id, stop };
   j.status = "running";
   j.message = "复核目录";
   j.verified = 0;
+  j.chapter = "";
+  j.filename = "";
+  j.current = 0;
+  j.pages = 0;
+  j.chapterIndex = 0;
   persist();
 }
-function enqueue(plan: UploadPlan, backup?: string) {
+function enqueue(input: UploadPlan, backup?: string) {
+  const plan = planSchema.parse(input);
   validate(plan);
   const identity = databaseIdentity(getStorage().sqlite);
   const signature = digest(plan);
   const current = queue().find(
     (r) => r.job.signature === signature && unfinished(r.job),
   );
-  if (current) return current.job;
+  if (current) {
+    check(
+      current.identity === identity && current.root === config.library.root,
+      "同名任务属于另一个书库",
+    );
+    return current.job;
+  }
   const id = randomUUID(),
     dir = createSpace(id);
   atomic(path.join(dir, "plan.json"), plan);
@@ -217,6 +235,7 @@ export function acceptFile(id: string, index: number, data: Buffer) {
   );
   if (cached?.id !== id) {
     const plan = readPlan(id);
+    check(digest(plan) === j.signature, "任务清单已变化");
     cached = { id, plan, pages: plan.chapters.flatMap((c) => c.files) };
   }
   const expected = cached.pages[index]!;

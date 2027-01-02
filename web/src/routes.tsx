@@ -1,13 +1,28 @@
-import { FolderInput, ListChecks, ArchiveRestore } from "lucide-react";
+import { lazy } from "react";
+import {
+  Library,
+  Activity,
+  FlaskConical,
+  Wrench,
+  ChartNoAxesCombined,
+  FolderInput,
+  ListChecks,
+  ArchiveRestore,
+} from "lucide-react";
 import { ImportPage } from "@/pages/import";
 import { TasksPage } from "@/pages/tasks";
 import { BackupsPage } from "@/pages/backups";
-import { Library } from "lucide-react";
-import { LibraryPage } from "@/pages/library";
-import { Activity, FlaskConical, Wrench, ChartNoAxesCombined } from "lucide-react";
-import { DashboardPage } from "@/pages/dashboard";
-import { ApiDebugPage } from "@/pages/api-debug";
-import { MaintenancePage } from "@/pages/maintenance";
+
+const LibraryPage = lazy(() => import("@/pages/library").then((m) => ({ default: m.LibraryPage })));
+const DashboardPage = lazy(() =>
+  import("@/pages/dashboard").then((m) => ({ default: m.DashboardPage })),
+);
+const ApiDebugPage = lazy(() =>
+  import("@/pages/api-debug").then((m) => ({ default: m.ApiDebugPage })),
+);
+const MaintenancePage = lazy(() =>
+  import("@/pages/maintenance").then((m) => ({ default: m.MaintenancePage })),
+);
 
 export const routes = [
   {

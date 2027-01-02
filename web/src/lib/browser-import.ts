@@ -1,5 +1,5 @@
 import type { DiskChapter, UploadPlan, WorkCommand, WorkspaceData, TransferJob } from "../../types";
-import { apiFetch } from "./api-fetch";
+import { apiFetch } from "./api-fetch.ts";
 
 export type Page = DiskChapter["files"][number];
 export type LocalChapter = {
@@ -187,15 +187,23 @@ export async function cleanupSource(
   // 浏览器不提供绝对路径。随机探针在正式目录可见时必须拒绝清理。
   const marker = crypto.randomUUID(),
     key = ".source-" + marker;
-  await dir.getFileHandle(key, { create: true });
+  const original = await dir.getDirectoryHandle("original");
+  const folders: FileSystemDirectoryHandle[] = [];
+  const eligible = book.chapters.filter(
+    (ch) => plan.chapters.some((c) => c.name === ch.name) || (duplicates && ch.same),
+  );
   let disk: DiskChapter[];
   try {
+    for (const ch of eligible) {
+      const folder = await original.getDirectoryHandle(ch.name);
+      await folder.getFileHandle(key, { create: true });
+      folders.push(folder);
+    }
     const response = await request(token, { action: "inspect", name: dir.name, marker });
     disk = response.disk ?? [];
   } finally {
-    await dir.removeEntry(key);
+    await Promise.all(folders.map((folder) => folder.removeEntry(key)));
   }
-  const original = await dir.getDirectoryHandle("original");
   const ready: { dir: FileSystemDirectoryHandle; files: Page[] }[] = [];
   for (const ch of book.chapters) {
     const selected = plan.chapters.find((c) => c.name === ch.name);

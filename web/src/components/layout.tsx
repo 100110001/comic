@@ -1,5 +1,5 @@
 import { TransferProvider, QueueLink } from "./transfer";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Link, matchPath, NavLink, Outlet, useLocation } from "react-router-dom";
 import { BookOpen, Menu, Monitor, Moon, Sun, X } from "lucide-react";
 import { RadioGroup } from "radix-ui";
@@ -121,7 +121,9 @@ function PageLayout() {
             </div>
           </header>
         )}
-        <Outlet key={location.search} context={{ page, wall, setFocused }} />
+        <Suspense fallback={<output>加载页面…</output>}>
+          <Outlet key={location.search} context={{ page, wall, setFocused }} />
+        </Suspense>
       </main>
     </div>
   );

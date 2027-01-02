@@ -51,6 +51,12 @@ export function readPlan(id: string) {
 }
 export function validate(plan: UploadPlan) {
   checkName(plan.name);
+  check(
+    ![plan.name, ...plan.chapters.map((c) => c.name)].some((n) =>
+      n.includes("\0"),
+    ),
+    "名称包含非法字符",
+  );
   check(plan.name.toLowerCase() !== "original", "请直接选择漫画目录");
   const unique = (names: string[]) => {
     for (const n of names) checkName(n);
@@ -103,6 +109,11 @@ export async function inspect(name: string, marker?: string) {
     );
   const list: DiskChapter[] = [];
   for (const ch of readChapters(dir)) {
+    if (marker)
+      check(
+        !fs.existsSync(path.join(ch.path, ".source-" + marker)),
+        "来源章节属于正式书库，禁止清理",
+      );
     const files: Page[] = [];
     for (const filename of ch.files.sort()) {
       const file = path.join(ch.path, filename);

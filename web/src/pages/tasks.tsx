@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUp, ArrowDown, FolderPlus } from "lucide-react";
-import type { TransferJob, WorkCommand } from "../../types";
+import type { TransferJob, WorkCommand, UploadPlan } from "../../types";
 import { Panel, Choice } from "@/components/workbench";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TransferShell, useQueue, Meter, live } from "@/components/transfer";
-import { attach, bytes, pick, scan, cleanupSource } from "@/lib/browser-import";
+import { attach, bytes, pick, scan, cleanupSource, request, problem } from "@/lib/browser-import";
 import {
   Dialog,
   DialogTitle,
@@ -26,20 +26,30 @@ const states = {
 };
 type Command = Extract<WorkCommand, { action: "control" }>["command"];
 export function QueueSummary() {
-  const { jobs, rate } = useQueue();
+  const { jobs, rate, sources } = useQueue();
   const list = jobs.filter(live);
-  const total = list.reduce((n, j) => n + j.bytes, 0),
-    uploaded = list.reduce((n, j) => n + j.uploaded, 0);
+  const batch = jobs.filter((j) => j.status !== "cancelled" && (sources.has(j.id) || live(j)));
+  const total = batch.reduce((n, j) => n + j.bytes, 0),
+    uploaded = batch.reduce((n, j) => n + j.uploaded, 0);
   const active = list.find((j) => j.status === "running");
   const up = list.find((j) => j.status === "upload" && j.received > 0);
   return (
     <Panel
-      title={"队列中 " + list.length + " 本"}
+      title={
+        "已入库 " +
+        batch.filter((j) => j.status === "completed").length +
+        " / " +
+        batch.length +
+        " 本 · " +
+        list.length +
+        " 本进行中或等待"
+      }
       action={
         rate > 0 &&
         up && (
           <span className="muted">
-            上传 {bytes(rate)}/秒 · 预计剩余 {Math.ceil((total - uploaded) / rate)} 秒
+            上传 {bytes(rate)}/秒 · 预计剩余{" "}
+            {Math.ceil(list.reduce((n, j) => n + j.bytes - j.uploaded, 0) / rate)} 秒
           </span>
         )
       }
@@ -68,6 +78,65 @@ export function QueueSummary() {
         </p>
       )}
     </Panel>
+  );
+}
+function ChapterProgress({ job }: { job: TransferJob }) {
+  const { token, sources } = useQueue();
+  const local = sources.get(job.id)?.plan;
+  const [plan, setPlan] = useState<UploadPlan>();
+  const [error, showError] = useState("");
+  const id = job.id;
+  useEffect(() => {
+    if (local) return;
+    const c = new AbortController();
+    void request(token, { action: "manifest", id }, c.signal)
+      .then((data) => {
+        if (!c.signal.aborted && data.plan) setPlan(data.plan);
+      })
+      .catch((e) => {
+        if (!c.signal.aborted) showError(problem(e));
+      });
+    return () => c.abort();
+  }, [id, token, local]);
+  const data = local ?? plan;
+  if (!data) return <p className="muted">{error || "读取章节明细…"}</p>;
+  const uploading = job.received < job.count;
+  const processed = uploading ? job.received : job.verified;
+  let offset = 0;
+  const rows = [];
+  for (const ch of data.chapters) {
+    const size = uploading ? ch.files.length : ch.files.reduce((sum, f) => sum + f.bytes, 0);
+    const value = Math.min(size, Math.max(processed - offset, 0));
+    offset += size;
+    const status =
+      job.status === "completed"
+        ? "已入库"
+        : value === size
+          ? uploading
+            ? "已上传"
+            : "已校验"
+          : value > 0
+            ? Math.floor((value * 100) / size) + "%"
+            : job.status === "cancelled"
+              ? "已取消"
+              : "等待";
+    rows.push(
+      <div key={ch.name} className="space-y-1 py-2">
+        <div className="tool-row text-sm">
+          <span className="break-all">
+            {ch.name} · {ch.files.length} 张{ch.replace && " · 整章替换"}
+          </span>
+          <span>{status}</span>
+        </div>
+        <progress className="transfer-meter" aria-label={ch.name} value={value} max={size} />
+      </div>,
+    );
+  }
+  return (
+    <details open>
+      <summary className="font-medium">章节明细 · {rows.length}</summary>
+      <div className="divide-y">{rows}</div>
+    </details>
   );
 }
 export function TasksPage() {
@@ -293,6 +362,7 @@ export function QueueBoard({ recent = false }: { recent?: boolean }) {
                   </>
                 )}
               </div>
+              <ChapterProgress key={job.id} job={job} />
             </div>
           )}
         </Panel>

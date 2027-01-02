@@ -33,6 +33,16 @@ function useTransfers() {
   const [move, setMove] = useState(false);
   const generation = useRef(0);
   const lock = useRef(false);
+  const sending = jobs.some((j) => j.status === "upload" && sources.has(j.id));
+  useEffect(() => {
+    if (!sending) return;
+    function warn(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [sending]);
   const [attempt, wake] = useState(0);
   const location = useLocation();
   const visible = ["/import", "/tasks", "/backups"].includes(location.pathname);
@@ -140,7 +150,7 @@ function useTransfers() {
           if (stopped) return;
           total += f.size;
           const elapsed = performance.now() - start;
-          if (elapsed > 500) setRate((total * 1000) / elapsed);
+          setRate(elapsed > 500 ? (total * 1000) / elapsed : 0);
           setJobs((list) => list.map((j) => (j.id === id && j.status === "upload" ? job : j)));
           if (job.status !== "upload") break;
         }

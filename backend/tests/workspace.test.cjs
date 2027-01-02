@@ -182,3 +182,58 @@ test("维护锁冲突暂停队列，不改动既有文件", async () => {
   await workspace({ action: "control", id: job.id, command: "continue" });
   await done(job.id);
 });
+test("目标与来源相同禁止清理，索引写入异常回滚章节和图片", async () => {
+  const name = "第二本";
+  const marker = require("node:crypto").randomUUID();
+  const probe = path.join(root, name, ".source-" + marker);
+  fs.writeFileSync(probe, "", { flag: "wx" });
+  await assert.rejects(
+    workspace({ action: "inspect", name, marker }),
+    /禁止清理/,
+  );
+  fs.unlinkSync(probe);
+  const { disk } = await workspace({ action: "inspect", name });
+  const db = getStorage().sqlite;
+  db.exec(
+    "CREATE TRIGGER fixture_failure BEFORE INSERT ON images BEGIN SELECT RAISE(ABORT,'fixture'); END",
+  );
+  const job = await submit(plan(name, 7, disk[0].stamp));
+  acceptFile(job.id, 0, image(7));
+  await done(job.id, "paused");
+  db.exec("DROP TRIGGER fixture_failure");
+  assert.deepEqual((await workspace({ action: "inspect", name })).disk, disk);
+  assert.equal(
+    db.prepare("SELECT count(*) AS n FROM images WHERE filename='7.png'").get()
+      .n,
+    0,
+  );
+  await workspace({ action: "control", id: job.id, command: "cancel" });
+});
+test("队列移位，重载后暂停，人工确认后从下一张继续", async () => {
+  const first = await submit(plan("待移除", 1));
+  const data = plan("续传", 1);
+  data.chapters[0].files.push(page(2));
+  const j = await submit(data);
+  await workspace({ action: "control", id: j.id, command: "up" });
+  acceptFile(j.id, 0, image(1));
+  await workspace({ action: "control", id: first.id, command: "cancel" });
+  const { pathToFileURL } = require("node:url");
+  const loaded = await import(
+    pathToFileURL(require.resolve("../dist/services/workspace")).href +
+      "?reopen"
+  );
+  const state = await loaded.workspace({ action: "state" });
+  assert.equal(state.halted, true);
+  const saved = state.jobs.find((job) => job.id === j.id);
+  assert.equal(saved.received, 1);
+  assert.equal(saved.status, "paused");
+  assert.throws(() => loaded.acceptFile(j.id, 1, image(2)), /任务状态/);
+  await loaded.workspace({ action: "control", id: j.id, command: "continue" });
+  loaded.acceptFile(j.id, 1, image(2));
+  for (let i = 0; i < 200 && saved.status === "running"; i++) await wait(40);
+  assert.equal(saved.status, "completed");
+  assert.deepEqual(fs.readdirSync(path.join(root, "续传/original/01")), [
+    "1.png",
+    "2.png",
+  ]);
+});

@@ -4,7 +4,12 @@ import { setImmediate as yieldTurn } from "node:timers/promises";
 import { config } from "../config.ts";
 import { withImportLock, databaseIdentity } from "../utils/import-lock.ts";
 import { comicFinder } from "../utils/import-presence.ts";
-import { check, ImportIssue, directory } from "../services/import-source.ts";
+import {
+  check,
+  ImportIssue,
+  directory,
+  digest,
+} from "../services/import-source.ts";
 import { checksum } from "../services/import-plan.ts";
 import {
   inspect,
@@ -26,8 +31,9 @@ process.on("message", (m) => {
 const send = (value: object) => {
   if (process.connected) process.send?.(value, () => {});
 };
-async function run(id: string, identity: string) {
+async function run(id: string, identity: string, signature: string) {
   const plan = readPlan(id);
+  check(digest(plan) === signature, "任务清单已变化，请重新预览");
   await withImportLock("write", async (db) => {
     check(databaseIdentity(db) === identity, "书库数据库已切换，请重新预览");
     const dest = destination(plan.name);
@@ -43,7 +49,7 @@ async function run(id: string, identity: string) {
     const disk = await inspect(plan.name);
     const existing = fs.existsSync(dest);
     const stage = fs.mkdtempSync(path.join(config.library.root, ".incoming-"));
-    const book = path.join(stage, plan.name);
+    const book = path.join(stage, "new");
     const undo: (() => void)[] = [];
     let preserve = false;
     try {
@@ -184,18 +190,21 @@ async function run(id: string, identity: string) {
     }
   });
 }
-process.once("message", async (request: { id: string; identity: string }) => {
-  try {
-    await run(request.id, request.identity);
-  } catch (e) {
-    send({
-      error:
-        e instanceof ImportIssue
-          ? e.message
-          : "存储、维护锁或数据库异常，已暂停队列，请核对书库",
-      halt: !(e instanceof ImportIssue),
-    });
-  } finally {
-    if (process.connected) process.disconnect();
-  }
-});
+process.once(
+  "message",
+  async (request: { id: string; identity: string; signature: string }) => {
+    try {
+      await run(request.id, request.identity, request.signature);
+    } catch (e) {
+      send({
+        error:
+          e instanceof ImportIssue
+            ? e.message
+            : "存储、维护锁或数据库异常，已暂停队列，请核对书库",
+        halt: !(e instanceof ImportIssue),
+      });
+    } finally {
+      if (process.connected) process.disconnect();
+    }
+  },
+);

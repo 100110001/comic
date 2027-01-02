@@ -290,6 +290,7 @@ export async function stopMaintenance() {
 export function startUploadWorker(
   id: string,
   identity: string,
+  signature: string,
   onMessage: (msg: unknown) => void,
   complete: (ok: boolean) => void,
 ) {
@@ -328,6 +329,6 @@ export function startUploadWorker(
         });
     });
   });
-  child.send({ id, identity });
+  child.send({ id, identity, signature });
   return terminateActive;
 }
