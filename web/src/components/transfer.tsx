@@ -45,7 +45,7 @@ function useTransfers() {
   }, [sending]);
   const [attempt, wake] = useState(0);
   const location = useLocation();
-  const visible = ["/import", "/tasks", "/backups"].includes(location.pathname);
+  const visible = location.pathname === "/import";
   const polling = visible || jobs.some(live);
   function disconnect() {
     generation.current++;
@@ -214,8 +214,15 @@ export function useQueue() {
 export function TransferShell({ children }: { children: ReactNode }) {
   const q = useQueue();
   const [credential, setCredential] = useState("");
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!q.connected || !["#tasks", "#backups"].includes(hash)) return;
+    const panel = document.getElementById(hash.slice(1));
+    panel?.focus({ preventScroll: true });
+    panel?.scrollIntoView({ block: "nearest" });
+  }, [hash, q.connected]);
   return (
-    <div className="space-y-4">
+    <div className="transfer-shell">
       {q.auth ? (
         <form
           className="filters"
@@ -268,6 +275,7 @@ export function TransferShell({ children }: { children: ReactNode }) {
       {q.connected && children}
       {q.token && (
         <Button
+          className="self-start"
           variant="ghost"
           onClick={() => {
             if (
@@ -309,7 +317,7 @@ export function QueueLink() {
   const list = useQueue().jobs.filter(live);
   const job = list[0];
   return job ? (
-    <Link className="mt-3 block break-all rounded-lg bg-secondary p-3 text-sm" to="/tasks">
+    <Link className="mt-3 block break-all rounded-lg bg-secondary p-3 text-sm" to="/import#tasks">
       {job.message} · {list.length} 本
       <progress
         className="transfer-meter mt-2"

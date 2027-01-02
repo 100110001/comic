@@ -34,7 +34,7 @@ export function Thumbnail({ handle }: { handle?: FileSystemFileHandle }) {
     };
   }, [handle]);
   return src ? (
-    <img className="h-full w-full rounded object-cover" src={src} alt="" />
+    <img className="h-full w-full rounded object-cover" src={src} alt="" onError={() => set("")} />
   ) : (
     <span className="block h-full rounded bg-secondary" />
   );

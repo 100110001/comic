@@ -6,16 +6,30 @@ export default function App() {
   const { search, hash } = useLocation();
   return (
     <Routes>
-      {routes
-        .filter(({ path }) => path !== "/")
-        .map(({ path }) => (
-          <Route
-            key={path}
-            path={`${path}.html`}
-            element={<Navigate replace to={{ pathname: path, search, hash }} />}
-          />
-        ))}
       <Route element={<WorkbenchLayout />}>
+        {routes
+          .filter(({ path }) => path !== "/")
+          .map(({ path }) => (
+            <Route
+              key={path}
+              path={`${path}.html`}
+              element={<Navigate replace to={{ pathname: path, search, hash }} />}
+            />
+          ))}
+        {["tasks", "backups"].flatMap((section) =>
+          [section, section + ".html"].map((path) => (
+            <Route
+              key={path}
+              path={"/" + path}
+              element={
+                <Navigate
+                  replace
+                  to={{ pathname: "/import", search, hash: hash || "#" + section }}
+                />
+              }
+            />
+          )),
+        )}
         {routes.map((route) => (
           <Route key={route.path} path={route.path} element={route.element} />
         ))}

@@ -6,12 +6,8 @@ import {
   Wrench,
   ChartNoAxesCombined,
   FolderInput,
-  ListChecks,
-  ArchiveRestore,
 } from "lucide-react";
 import { ImportPage } from "@/pages/import";
-import { TasksPage } from "@/pages/tasks";
-import { BackupsPage } from "@/pages/backups";
 
 const LibraryPage = lazy(() => import("@/pages/library").then((m) => ({ default: m.LibraryPage })));
 const DashboardPage = lazy(() =>
@@ -44,15 +40,8 @@ export const routes = [
     path: "/import",
     title: "导入漫画",
     icon: FolderInput,
-    description: "选择本机目录，核对章节差异后逐本上传",
+    description: "选择目录、核对章节、管理任务与备份",
     element: <ImportPage />,
-  },
-  {
-    path: "/tasks",
-    title: "任务队列",
-    icon: ListChecks,
-    description: "跟踪上传与入库进度，管理等待顺序和异常任务",
-    element: <TasksPage />,
   },
   {
     path: "/maintenance",
@@ -60,13 +49,6 @@ export const routes = [
     description: "健康检查、全库同步、目录整理预览与排序修复",
     icon: Wrench,
     element: <MaintenancePage />,
-  },
-  {
-    path: "/backups",
-    title: "备份管理",
-    icon: ArchiveRestore,
-    description: "查看、对比和恢复替换前的章节",
-    element: <BackupsPage />,
   },
   {
     path: "/requests",

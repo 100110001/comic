@@ -89,7 +89,7 @@ export function DashboardPage({ requests = false }: { requests?: boolean }) {
             <HardDriveDownload size={18} />
             导入漫画
           </Link>
-          <Link className="quick-action" to="/tasks">
+          <Link className="quick-action" to="/import#tasks">
             任务队列
             <ArrowUpRight size={16} />
           </Link>

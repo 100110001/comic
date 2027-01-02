@@ -656,15 +656,107 @@ textarea.response-body,
     scroll-behavior: auto !important;
   }
 }
-.transfer-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
+.transfer-shell,
+.import-empty {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: var(--space-3);
 }
-.transfer-split > * {
-  min-width: 0;
+.transfer-shell {
+  flex: 1;
+}
+.import-empty {
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  height: 100%;
+  text-align: center;
+  padding-block: var(--space-4);
+}
+.import-empty svg {
+  color: var(--muted-foreground);
+}
+.import-grid {
+  display: grid;
+  gap: var(--space-4);
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "books" "chapters" "submit" "tasks" "backups";
+}
+.import-grid > #books {
+  grid-area: books;
+}
+.import-grid > #chapters {
+  grid-area: chapters;
+}
+.import-submit {
+  grid-area: submit;
+}
+.import-grid > #tasks {
+  grid-area: tasks;
+}
+.import-grid > #backups {
+  grid-area: backups;
+}
+.import-grid > .workbench-panel {
+  min-height: 0;
+  max-height: 65dvh;
   overflow-wrap: anywhere;
+}
+.import-grid > .workbench-panel > [data-slot="card-content"] {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  padding: 3px;
+  margin: -3px;
+}
+.import-grid .panel-title > [data-slot="card-title"] {
+  line-height: 1.4;
+}
+.import-grid #chapters [data-slot="card-header"] .muted {
+  max-height: 3lh;
+  overflow-y: auto;
+}
+.import-grid .workbench-panel:focus-visible {
+  outline: 2px solid var(--ring);
+}
+@media (min-width: 961px) {
+  .import-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    grid-template-areas: "books chapters" "submit submit" "tasks backups";
+  }
+}
+@media (min-width: 1140px) {
+  .main-content:has(.transfer-shell) {
+    height: calc(100dvh - 2 * var(--space-2));
+    min-height: 550px;
+    padding: var(--space-4);
+    gap: var(--space-3);
+    overflow-y: auto;
+  }
+  .import-grid {
+    min-height: 388px;
+    grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.24fr) minmax(285px, 1fr);
+    grid-template-rows: minmax(192px, 1.35fr) minmax(98px, 1fr) auto;
+    grid-template-areas: "books chapters tasks" "books chapters backups" "submit submit backups";
+  }
+  .import-grid > .workbench-panel {
+    max-height: none;
+  }
+}
+@media (min-width: 1140px) and (max-height: 690px) {
+  .main-content:has(.transfer-shell) .page-heading p {
+    display: none;
+  }
+  .main-content:has(.transfer-shell) .page-heading {
+    margin-bottom: 0;
+  }
+  .import-grid {
+    min-height: 345px;
+    grid-template-rows: minmax(160px, 1.35fr) minmax(86px, 1fr) auto;
+  }
 }
 .transfer-meter {
   display: block;
@@ -692,10 +784,5 @@ textarea.response-body,
 @keyframes sweep {
   to {
     background-position: 200% 0;
-  }
-}
-@media (max-width: 1080px) {
-  .transfer-split {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

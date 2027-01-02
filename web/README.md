@@ -8,9 +8,7 @@ React + TypeScript + React Router + Vite + Tailwind CSS + shadcn/ui 的独立管
 - `/requests`：请求、缓存、趋势、接口耗时和数据库观测。
 - `/api-debug`：接口目录、请求编辑、写操作确认与响应查看。
 - `/library` 提供漫画表格、网格、搜索排序及单本详情。
-- `/import` 使用浏览器目录选择器，逐章对比标准目录并添加任务。
-- `/tasks` 展示队列、上传和入库进度，提供暂停、继续、取消和来源清理。
-- `/backups` 查看、恢复和删除章节备份。
+- `/import` 使用浏览器目录选择器。宽屏左列选漫画，中列核对章节，右列管理任务队列与章节备份。任务详情抽屉提供续传、排序和来源清理。旧的 `/tasks`、`/backups` 及对应的 `.html` 地址会跳转到本页相应区域。
 - `/maintenance` 提供健康检查、缺失预览、全库同步、整理预览与排序修复。配置见[后台维护使用说明](../docs/后台维护使用说明.md)。
 
 `src/routes.tsx` 维护路由及导航元信息；`components/layout.tsx` 提供公共布局。页面放在 `pages/`，快照类型、接口目录及轮询生命周期放在 `lib/`，通用展示放在 `components/`，官方 shadcn 组件源码放在 `components/ui/`。

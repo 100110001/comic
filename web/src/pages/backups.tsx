@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+
 import { Panel } from "@/components/workbench";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Comparison } from "@/components/page-comparison";
-import { TransferShell, useQueue } from "@/components/transfer";
+import { useQueue } from "@/components/transfer";
 import { bytes, request } from "@/lib/browser-import";
 import type { ChapterBackup, DiskChapter } from "../../types";
-export function BackupsPage() {
+export function BackupPanel() {
   const q = useQueue();
   const [ids, setIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -62,25 +62,30 @@ export function BackupsPage() {
     }
   }
   return (
-    <TransferShell>
+    <>
       <Panel
-        title={q.backups.length + " 份备份 · " + bytes(q.backups.reduce((n, b) => n + b.bytes, 0))}
-        note="整章替换和恢复前会备份当前版本，备份不会自动删除。"
+        id="backups"
+        title="章节备份"
         action={
-          <Button variant="outline" disabled={busy || !ids.length} onClick={() => void remove()}>
-            删除所选 ({ids.length})
-          </Button>
+          ids.length ? (
+            <Button variant="outline" disabled={busy} onClick={() => void remove()}>
+              删除所选 ({ids.length})
+            </Button>
+          ) : (
+            <span className="muted">
+              {q.backups.length} 份 · {bytes(q.backups.reduce((n, b) => n + b.bytes, 0))}
+            </span>
+          )
         }
       >
-        {notice && (
-          <div className="tool-row">
-            <output>{notice}</output>
-            <Link to="/tasks" className="quick-action">
-              查看任务
-            </Link>
-          </div>
+        {notice && <output className="muted">{notice}</output>}
+        {!q.backups.length && (
+          <p className="py-10 text-center muted">
+            暂无章节备份
+            <br />
+            替换或恢复章节前会自动备份
+          </p>
         )}
-        {!q.backups.length && <p className="py-10 text-center muted">暂无章节备份</p>}
         <div className="divide-y">
           {q.backups.map((b) => (
             <div key={b.id} className="flex flex-wrap items-center gap-3 py-3">
@@ -91,7 +96,7 @@ export function BackupsPage() {
                   setIds(v === true ? [...ids, b.id] : ids.filter((id) => id !== b.id))
                 }
               />
-              <div className="min-w-0 grow">
+              <div className="min-w-0 flex-[1_1_140px]">
                 <p className="break-all">
                   {b.name} · {b.chapter}
                 </p>
@@ -100,7 +105,7 @@ export function BackupsPage() {
                 </p>
               </div>
               <Button variant="outline" disabled={busy} onClick={() => void view(b, false)}>
-                查看对比
+                对比
               </Button>
               <Button variant="outline" disabled={busy} onClick={() => void view(b, true)}>
                 恢复
@@ -121,6 +126,6 @@ export function BackupsPage() {
           close={() => show(undefined)}
         />
       )}
-    </TransferShell>
+    </>
   );
 }

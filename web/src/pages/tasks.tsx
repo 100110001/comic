@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUp, ArrowDown, FolderPlus } from "lucide-react";
+import { ArrowUp, ArrowDown, Pause, Play, X } from "lucide-react";
 import type { TransferJob, WorkCommand, UploadPlan } from "../../types";
 import { Panel, Choice } from "@/components/workbench";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { TransferShell, useQueue, Meter, live } from "@/components/transfer";
+import { useQueue, Meter, live } from "@/components/transfer";
 import { attach, bytes, pick, scan, cleanupSource, request, problem } from "@/lib/browser-import";
 import {
   Dialog,
@@ -25,7 +25,7 @@ const states = {
   cancelled: "已取消",
 };
 type Command = Extract<WorkCommand, { action: "control" }>["command"];
-export function QueueSummary() {
+function QueueSummary() {
   const { jobs, rate, sources } = useQueue();
   const list = jobs.filter(live);
   const batch = jobs.filter((j) => j.status !== "cancelled" && (sources.has(j.id) || live(j)));
@@ -34,50 +34,21 @@ export function QueueSummary() {
   const active = list.find((j) => j.status === "running");
   const up = list.find((j) => j.status === "upload" && j.received > 0);
   return (
-    <Panel
-      title={
-        "已入库 " +
-        batch.filter((j) => j.status === "completed").length +
-        " / " +
-        batch.length +
-        " 本 · " +
-        list.length +
-        " 本进行中或等待"
-      }
-      action={
-        rate > 0 &&
-        up && (
+    <div className="mb-2 space-y-2 border-b pb-3 text-sm">
+      <div className="tool-row">
+        <span>
+          已入库 {batch.filter((j) => j.status === "completed").length} / {batch.length} 本
+        </span>
+        {rate > 0 && up && (
           <span className="muted">
-            上传 {bytes(rate)}/秒 · 预计剩余{" "}
+            {bytes(rate)}/秒 · 约{" "}
             {Math.ceil(list.reduce((n, j) => n + j.bytes - j.uploaded, 0) / rate)} 秒
           </span>
-        )
-      }
-    >
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Meter label="队列上传" total={total} current={uploaded} />
-        {active ? (
-          <Meter
-            label={"入库校验 · " + active.name}
-            current={active.verified}
-            total={active.bytes}
-          />
-        ) : (
-          <p className="muted">上传完一本即开始入库。未上传完的文件需要保持页面打开。</p>
         )}
       </div>
-      {up && (
-        <p className="mt-2 break-all">
-          上传《{up.name}》 · {up.chapter} · {up.current} / {up.pages} 张 · {up.filename}
-        </p>
-      )}
-      {active && (
-        <p className="mt-2 break-all">
-          {active.message} · {active.chapter} {active.current} / {active.pages} 张 ·{" "}
-          {active.filename}
-        </p>
-      )}
-    </Panel>
+      <Meter label="队列上传" total={total} current={uploaded} />
+      {active && <Meter label="当前入库校验" current={active.verified} total={active.bytes} />}
+    </div>
   );
 }
 function ChapterProgress({ job }: { job: TransferJob }) {
@@ -139,14 +110,7 @@ function ChapterProgress({ job }: { job: TransferJob }) {
     </details>
   );
 }
-export function TasksPage() {
-  return (
-    <TransferShell>
-      <QueueBoard />
-    </TransferShell>
-  );
-}
-export function QueueBoard({ recent = false }: { recent?: boolean }) {
+export function QueueBoard() {
   const q = useQueue();
   const [filter, set] = useState("all");
   const [focus, select] = useState("");
@@ -154,10 +118,11 @@ export function QueueBoard({ recent = false }: { recent?: boolean }) {
   const [dupes, include] = useState(false);
   const [empty, prune] = useState(false);
   const [notice, notify] = useState("");
-  const list = (recent ? q.jobs.filter((j) => live(j) || q.sources.has(j.id)) : q.jobs).filter(
+  const finished = q.jobs.filter((j) => !live(j)).reverse();
+  const list = [...q.jobs.filter(live), ...finished].filter(
     (j) => filter === "all" || (filter === "live" ? live(j) : j.status === filter),
   );
-  const job = list.find((j) => j.id === focus) ?? list.find(live) ?? list.at(-1);
+  const job = q.jobs.find((j) => j.id === focus);
   const source = job && q.sources.get(job.id);
   const current = q.jobs.filter(live);
   const duplicates = clean
@@ -201,6 +166,7 @@ export function QueueBoard({ recent = false }: { recent?: boolean }) {
     q.setBusy("正在核验并清理来源…");
     try {
       const n = await cleanupSource(q.token, s, dupes, empty);
+      select("");
       notify("已清理 " + n + " 张来源图片，正式书库保留。");
     } catch (e) {
       q.fail(e);
@@ -210,45 +176,53 @@ export function QueueBoard({ recent = false }: { recent?: boolean }) {
   }
   return (
     <>
-      {current.length > 0 && <QueueSummary />}
-      {q.busy && <output>{q.busy}</output>}
-      {notice && <output>{notice}</output>}
-      <div className="transfer-split">
-        <Panel
-          title="导入与恢复"
-          action={
-            <Choice
-              label="任务状态"
-              value={filter}
-              onChange={set}
-              options={{
-                all: "全部任务",
-                live: "未完成",
-                completed: "已完成",
-                failed: "失败",
-                cancelled: "已取消",
-              }}
-            />
-          }
-        >
-          {!list.length && <p className="muted py-6 text-center">暂无匹配的任务</p>}
-          <div className="divide-y">
-            {list.map((j) => (
+      <Panel
+        id="tasks"
+        title={"任务队列" + (current.length ? " · " + current.length : "")}
+        action={
+          <Choice
+            label="任务状态"
+            value={filter}
+            onChange={set}
+            options={{
+              all: "全部任务",
+              live: "未完成",
+              completed: "已完成",
+              failed: "失败",
+              cancelled: "已取消",
+            }}
+          />
+        }
+      >
+        {notice && <output>{notice}</output>}
+        {current.length > 0 && <QueueSummary />}
+        {!list.length && (
+          <p className="muted py-6 text-center">
+            {q.jobs.length ? "暂无匹配的任务" : "暂无任务，确认导入后按顺序执行"}
+          </p>
+        )}
+        <div className="divide-y">
+          {list.map((j) => (
+            <div key={j.id} className="flex items-center gap-1 py-1">
               <button
-                key={j.id}
-                className={
-                  "block w-full space-y-1 rounded-md p-3 text-left " +
-                  (j === job ? "bg-accent" : "")
-                }
+                className="block min-w-0 flex-1 space-y-1 rounded-md p-2 text-left hover:bg-accent"
+                aria-haspopup="dialog"
                 onClick={() => select(j.id)}
               >
                 <span className="tool-row">
                   <strong className="break-all font-medium">{j.name}</strong>
-                  <span className="text-sm">{states[j.status]}</span>
+                  <span className="text-sm">
+                    {j.status === "upload" && j.received > 0 ? "上传中" : states[j.status]}
+                  </span>
                 </span>
                 <span className="muted block break-all">
                   {j.message} · {j.chapters} 章 · {bytes(j.bytes)}
                 </span>
+                {live(j) && j.chapter && (
+                  <span className="muted block break-all">
+                    {j.chapter} · {j.current}/{j.pages} 张 · {j.filename}
+                  </span>
+                )}
                 {live(j) && (
                   <progress
                     className="transfer-meter"
@@ -258,24 +232,51 @@ export function QueueBoard({ recent = false }: { recent?: boolean }) {
                   />
                 )}
               </button>
-            ))}
-          </div>
-          {!recent && (
-            <Link to="/import" className="quick-action mt-4">
-              <FolderPlus size={16} />
-              继续添加
-            </Link>
-          )}
-        </Panel>
-        <Panel
-          title={job?.name ?? "任务详情"}
-          note={
-            job &&
-            new Date(job.createdAt).toLocaleString() + " · " + (job.move ? "移动" : "复制或恢复")
-          }
+              {live(j) && (
+                <div className="flex gap-1">
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={(j.status === "paused" ? "继续 " : "暂停 ") + j.name}
+                    title={j.status === "paused" ? "继续" : "暂停"}
+                    onClick={() => void control(j, j.status === "paused" ? "continue" : "pause")}
+                  >
+                    {j.status === "paused" ? <Play /> : <Pause />}
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    title="取消任务"
+                    aria-label={"取消 " + j.name}
+                    onClick={() => void control(j, "cancel")}
+                  >
+                    <X />
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </Panel>
+      {job && (
+        <Dialog
+          open
+          onOpenChange={(v) => {
+            if (!v) select("");
+          }}
         >
-          {job && (
+          <DialogContent className="inset-y-0 right-0 left-auto h-dvh max-w-full translate-x-0 translate-y-0 content-start overflow-y-auto rounded-none sm:max-w-xl">
+            <DialogTitle className="break-all pr-8">{job.name}</DialogTitle>
+            <DialogDescription>
+              {new Date(job.createdAt).toLocaleString()} · {job.move ? "移动" : "复制或恢复"}
+            </DialogDescription>
             <div className="space-y-4">
+              {q.error && (
+                <p className="text-destructive" role="alert">
+                  {q.error}
+                </p>
+              )}
+              {q.busy && <output>{q.busy}</output>}
               <p className="break-all">{job.message}</p>
               <Meter
                 label={"上传 " + job.received + " / " + job.count + " 张"}
@@ -365,9 +366,9 @@ export function QueueBoard({ recent = false }: { recent?: boolean }) {
               </div>
               <ChapterProgress key={job.id} job={job} />
             </div>
-          )}
-        </Panel>
-      </div>
+          </DialogContent>
+        </Dialog>
+      )}
       {clean && (
         <Dialog open onOpenChange={() => choose(undefined)}>
           <DialogContent>
