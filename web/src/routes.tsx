@@ -1,3 +1,5 @@
+import { Library } from "lucide-react";
+import { LibraryPage } from "@/pages/library";
 import { Activity, FlaskConical, Wrench, ChartNoAxesCombined } from "lucide-react";
 import { DashboardPage } from "@/pages/dashboard";
 import { ApiDebugPage } from "@/pages/api-debug";
@@ -11,6 +13,13 @@ export const routes = [
     description: "书库规模、服务状态与近期活动",
     icon: Activity,
     element: <DashboardPage />,
+  },
+  {
+    path: "/library",
+    title: "漫画列表",
+    description: "搜索漫画和作者，查看章节与原图",
+    icon: Library,
+    element: <LibraryPage />,
   },
   {
     path: "/requests",

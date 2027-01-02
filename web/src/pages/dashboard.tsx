@@ -126,6 +126,7 @@ function Overview({ data: { infrastructure: i, traffic: t, timestamp } }: { data
         <Metric
           icon={Library}
           label="书库漫画"
+          href="/library"
           value={num(i.library.comics)}
           note={`${num(i.library.chapters)} 章 · ${num(i.library.images)} 张`}
         />

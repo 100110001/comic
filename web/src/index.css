@@ -277,7 +277,6 @@
 .main-content {
   padding: 24px;
   width: 100%;
-  max-width: 1680px;
   margin-inline: auto;
   outline: none;
 }
@@ -326,8 +325,14 @@
 .is-focused .quick-action {
   display: none;
 }
-.is-focused .main-content {
-  max-width: none;
+.library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+  gap: 16px;
+}
+.library-grid.small {
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
 }
 .metrics,
 .insights,

@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { VersionGate } from "./components/version-gate";
-import "@fontsource-variable/noto-sans-sc";
+import "@fontsource-variable/noto-sans-sc/index.css";
 import "./index.css";
 
 import { initializeTheme } from "./lib/theme";
