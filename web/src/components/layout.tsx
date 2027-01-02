@@ -1,7 +1,7 @@
 import { TransferProvider, QueueLink } from "./transfer";
 import { Suspense, useEffect, useState } from "react";
 import { Link, matchPath, NavLink, Outlet, useLocation } from "react-router-dom";
-import { BookOpen, Menu, Monitor, Moon, Sun, X } from "lucide-react";
+import { Menu, Monitor, Moon, Sun, X } from "lucide-react";
 import { RadioGroup } from "radix-ui";
 import { version } from "../../package.json";
 import { Button } from "@/components/ui/button";
@@ -61,7 +61,7 @@ function PageLayout() {
   }, []);
   const page = routes.find((route) => matchPath(route.path, location.pathname));
   useEffect(() => {
-    document.title = `${page?.title ?? "页面不存在"} · 漫画后台`;
+    document.title = `${page?.title ?? "页面不存在"} · Comic`;
     window.scrollTo(0, 0);
   }, [location.pathname, page]);
 
@@ -79,11 +79,9 @@ function PageLayout() {
       <aside className="navigation">
         <div className="flex items-center justify-between gap-3">
           <Link to="/" className="brand" onClick={() => setOpen(false)}>
-            <span className="brand-mark">
-              <BookOpen size={22} aria-hidden="true" />
-            </span>
+            <img src="/comic.png" width={40} height={40} alt="" />
             <span>
-              漫画<span className="brand-caption">管理工作台</span>
+              Comic<span className="brand-caption">管理工作台</span>
             </span>
           </Link>
           <Button

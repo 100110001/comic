@@ -181,15 +181,6 @@
   font-weight: 600;
   gap: 12px;
 }
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius);
-  background: var(--foreground);
-  color: var(--nav);
-}
 .brand-caption {
   display: block;
   font-size: 14px;
