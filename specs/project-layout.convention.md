@@ -144,6 +144,7 @@ scope: convention
   准备脚本要求变更级别和兼容性说明，递增构建号；`scripts/validate-release.ps1`
   核对发布文件，`scripts/test-release.ps1` 只在临时仓库验证流程。
 - Android 构建使用 Gradle 9.5.0 和 Android Gradle 插件 9.3.1，启用内置 Kotlin，Java 和 Kotlin 的目标版本均为 17。跟踪 Gradle 包装器的版本配置，开发与 CI 使用相同版本。
+- Windows 本地调试 Android 时允许使用其他盘上的 Pub 缓存。Android 库插件目录与工程根目录跨盘时，仅对这些插件关闭 Kotlin 增量编译，应用和同盘插件沿用默认设置。
 - Windows 发布工作流将 Pub 缓存放在工作区的 `.pub-cache`，使插件源码与 Android 工程位于同一磁盘，避免 Kotlin 增量编译计算相对路径时失败。
 - Android debug 构建使用独立应用 ID `com.example.comic.debug`，桌面名称为 `Comic Dev`，版本名保留 `X.Y.Z` 以支持手动检查更新。它与正式版 `com.example.comic`（桌面名称 `comic`）可同时安装，应用私有数据互相隔离。
 - Android release 构建使用持久保存的固定发布密钥，本地与 CI 采用同一份签名。缺少
