@@ -1,0 +1,156 @@
+/* Flutter FadeForwardsPageTransitionsBuilder。位移使用分段三次贝塞尔曲线，
+   旧页在前 1/4 淡出，新页在前 3/4 淡入。 */
+:root {
+  --emphasized-start: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --emphasized-end: cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+@keyframes routeSlide {
+  0% {
+    transform: translateX(var(--from));
+    animation-timing-function: var(--emphasized-start);
+  }
+  16.6667% {
+    transform: translateX(calc(0.6 * var(--from) + 0.4 * var(--to)));
+    animation-timing-function: var(--emphasized-end);
+  }
+  100% {
+    transform: translateX(var(--to));
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion]::view-transition {
+    pointer-events: none;
+  }
+  :root[data-motion="theme"]::view-transition-old(root) {
+    animation: fadeOut 220ms ease-in-out both;
+  }
+  :root[data-motion="theme"]::view-transition-new(root) {
+    animation: none;
+    z-index: -1;
+  }
+  :root:is([data-motion="push"], [data-motion="pop"]) {
+    body {
+      background: var(--paper);
+    }
+    #shell {
+      view-transition-name: scene;
+    }
+    #shell:has(.rail) {
+      background: var(--nav);
+    }
+    .windowBar {
+      background: var(--nav);
+    }
+    &::view-transition-old(root) {
+      display: none;
+    }
+    &::view-transition-new(root),
+    &::view-transition-group(root),
+    &::view-transition-group(scene) {
+      animation: none;
+    }
+    &::view-transition-group(scene) {
+      overflow: clip;
+    }
+    &::view-transition-old(scene),
+    &::view-transition-new(scene) {
+      mix-blend-mode: normal;
+      height: 100%;
+      object-fit: cover;
+      object-position: top;
+    }
+    &::view-transition-old(scene) {
+      --from: 0%;
+      --to: -25%;
+      animation:
+        routeSlide 450ms both,
+        fadeOut 112.5ms linear both;
+    }
+    &::view-transition-new(scene) {
+      --from: 25%;
+      --to: 0%;
+      animation:
+        routeSlide 450ms both,
+        fadeIn 337.5ms linear both;
+    }
+  }
+  :root[data-motion="pop"]::view-transition-old(scene) {
+    --to: 25%;
+  }
+  :root[data-motion="pop"]::view-transition-new(scene) {
+    --from: -25%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+dialog[data-mode="sheet"] {
+  translate: 0 var(--drag, 0px);
+}
+/* showDialog 使用淡入淡出，只有底部弹层移动。阅读器的遮罩直接切换。 */
+@media (prefers-reduced-motion: no-preference) {
+  dialog[data-mode="dialog"] {
+    transition: opacity 150ms ease-out;
+  }
+  dialog[data-mode="dialog"][data-closing] {
+    opacity: 0;
+    transition-timing-function: ease-in;
+  }
+  dialog[data-mode="sheet"] {
+    transition: translate 250ms cubic-bezier(0, 0, 0.2, 1);
+  }
+  dialog[data-mode="sheet"][data-closing] {
+    translate: 0 100%;
+    transition: translate 200ms cubic-bezier(0.8, 0, 1, 1);
+  }
+  dialog:not([data-mode="overlay"])::backdrop {
+    transition: background-color 150ms ease;
+  }
+  dialog[data-mode="sheet"]::backdrop {
+    transition-duration: 250ms;
+  }
+  dialog[data-mode="sheet"][data-closing]::backdrop {
+    transition-duration: 200ms;
+  }
+  dialog[data-closing]::backdrop {
+    background-color: transparent;
+  }
+  dialog[data-dragging],
+  dialog[data-dragging]::backdrop {
+    transition: none;
+  }
+  @starting-style {
+    dialog[data-mode="dialog"][open] {
+      opacity: 0;
+    }
+    dialog[data-mode="sheet"][open] {
+      translate: 0 100%;
+    }
+    dialog:not([data-mode="overlay"])[open]::backdrop {
+      background-color: transparent;
+    }
+  }
+}

@@ -1,0 +1,181 @@
+/* 详情与目录 */
+.work {
+  max-width: 1008px;
+  margin: 16px auto 0;
+}
+.workIntro {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  grid-template-rows: 1fr auto;
+  gap: 20px;
+  padding: 16px;
+  background: var(--panel);
+  border-radius: 8px;
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+.workIntro .thumb {
+  width: 100%;
+  grid-row: span 2;
+}
+.workIntro .thumb > .icon {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  font-size: 32px;
+  color: var(--muted);
+}
+.copyName {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+h1 .copyName:not(.expanded) {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.expandTitle,
+.authorLink {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.authorLink {
+  margin: 4px 0 12px;
+  gap: 4px;
+}
+.authorLink .minor {
+  padding: 0 4px;
+  gap: 8px;
+  color: var(--muted);
+}
+.authorLink .copyName {
+  padding-block: 6px;
+}
+.quickread .action:not(.liked, .solid) .icon,
+.authorLink .round:not(.followed) {
+  color: var(--muted);
+}
+.authorLink .minor {
+  font-weight: 500;
+}
+.bookStats,
+.authorLink {
+  letter-spacing: 0.4px;
+}
+.bookStats {
+  gap: 4px 12px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.bookStats span,
+.box h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.quickread {
+  align-self: end;
+}
+.indexhead h2,
+.indexhead small {
+  line-height: 1.4;
+}
+.indexhead {
+  padding: 4px 0 8px;
+  margin-top: 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  z-index: 1;
+}
+.work.pin .indexhead {
+  position: sticky;
+  top: var(--header-height, 56px);
+}
+.indexrow > button {
+  width: 100%;
+  min-height: 40px;
+  gap: 8px;
+  padding: 4px 8px;
+  text-align: left;
+}
+.work .indexrow > button {
+  padding: 12px;
+  min-height: 48px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+.work .fragment:has(.icon) {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.work .fragment {
+  margin-right: 4px;
+}
+.work .indexrow b {
+  font-weight: 400;
+}
+.work .indexrow > button:not([aria-current]) > .icon {
+  color: var(--muted);
+}
+.work .indexrow [aria-current] b {
+  font-weight: 600;
+}
+.work .indexrow small {
+  display: flex;
+  gap: 0 8px;
+  flex-wrap: wrap;
+}
+.work .indexrow .saved {
+  font-size: 0.875rem;
+  letter-spacing: 0.5px;
+  line-height: 1.33;
+  color: var(--ink);
+  font-weight: 500;
+}
+@media (max-width: 599px) {
+  .work .fragment {
+    width: 60px;
+  }
+  .work .indexrow > button {
+    padding-inline: 8px;
+  }
+}
+.indexrow > button[aria-current] {
+  background: var(--surface);
+}
+.indexrow .ellipsis {
+  min-width: 0;
+}
+.fragment {
+  width: 80px;
+  height: 48px;
+  flex: none;
+}
+.fragment .art {
+  bottom: auto;
+  aspect-ratio: var(--ratio);
+  transform: translateY(var(--offset));
+}
+:root:is(.android, .largeType) {
+  .workIntro {
+    grid-template-columns: 96px 1fr;
+    gap: 12px;
+    grid-template-rows: auto;
+    background: none;
+    outline: none;
+    padding: 0;
+  }
+  .workIntro .thumb {
+    grid-row: auto;
+    align-self: start;
+  }
+  .quickread {
+    grid-column: 1/-1;
+  }
+  .quickread button {
+    flex: 1;
+    align-self: stretch;
+  }
+}

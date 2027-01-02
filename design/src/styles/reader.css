@@ -1,0 +1,120 @@
+/* 沉浸阅读 */
+.reader {
+  position: fixed;
+  inset: var(--title-height) 0 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  background: var(--canvas);
+}
+.pages {
+  position: relative;
+  overflow-anchor: none;
+  scrollbar-width: none;
+  user-select: none;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+}
+.pages.paged {
+  overflow: clip;
+  touch-action: pan-y;
+}
+.spreadpage {
+  display: grid;
+  height: 100%;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+}
+.pageSlot {
+  container-type: size;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.pageSlot.contain {
+  display: grid;
+  place-items: center;
+  overflow: clip;
+}
+.contain .leaf {
+  width: min(100cqw, calc(100cqh * var(--ratio)));
+}
+.actual .leaf {
+  width: var(--actual);
+  margin-inline: auto;
+}
+.leaf {
+  width: 100%;
+  aspect-ratio: var(--ratio);
+  flex: none;
+  background: white;
+  border-radius: 0;
+}
+.imageRetry,
+.imageLoading {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  color: var(--muted);
+  background: var(--bar);
+}
+.imageLoading {
+  gap: 12px;
+}
+.imageLoading .icon {
+  font-size: 32px;
+  animation: pulse 1s 150ms ease-in-out infinite alternate;
+}
+.imageRetry {
+  gap: 4px;
+  font-size: 0.875rem;
+  letter-spacing: 0.4px;
+}
+.imageRetry .icon {
+  font-size: 48px;
+}
+
+.stream {
+  width: calc(min(100%, 960px) * var(--zoom));
+  margin: auto;
+}
+.stream .leaf {
+  width: 100%;
+  content-visibility: auto;
+}
+.streamEnd {
+  display: grid;
+  justify-items: center;
+  padding: 24px;
+  text-align: center;
+}
+.readbar {
+  position: absolute;
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) auto
+    env(safe-area-inset-left, 0px);
+  gap: 0;
+  background: var(--bar);
+}
+.finishBook {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+}
+.pageTurn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--surface);
+  border-radius: 50%;
+}
+.pageTurn.left {
+  left: 0;
+}
+.pageTurn.right {
+  right: 0;
+}
