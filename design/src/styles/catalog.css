@@ -1,0 +1,262 @@
+/* 书架与网格共享可用宽度、列数和封面尺寸。 */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+  gap: var(--gap);
+  padding-top: 8px;
+}
+.library {
+  padding-top: 16px;
+  min-height: 75dvh;
+}
+.grid[aria-label="正在加载漫画"] {
+  max-height: calc(3 * var(--skeleton-height) + 2 * var(--gap) + 8px);
+  overflow: hidden;
+}
+.skeleton {
+  animation: pulse 1s 150ms ease-in-out infinite alternate;
+}
+.skeleton .cover {
+  box-shadow: none;
+}
+.skeleton .metadata {
+  grid-template-rows: 1.5rem 1.3125rem;
+}
+.skeleton .metadata span {
+  background: var(--surface);
+  height: 10px;
+  border-radius: 8px;
+}
+.skeleton .metadata .caption {
+  height: 14px;
+}
+.skeleton .count {
+  width: 64px;
+}
+@keyframes pulse {
+  to {
+    opacity: 0.55;
+  }
+}
+.cover > .icon {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  font-size: 32px;
+  color: var(--muted);
+}
+.tile {
+  position: relative;
+  container-type: inline-size;
+  isolation: isolate;
+}
+.book {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+.navlink:active {
+  transform: scale(0.97);
+}
+.book:active {
+  background: var(--hover);
+}
+.cover,
+.thumb,
+.fragment,
+.leaf {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  background: var(--surface);
+  border-radius: 6px;
+}
+.cover,
+.thumb {
+  aspect-ratio: 3/4;
+}
+.thumb {
+  flex: none;
+}
+.cover {
+  border-radius: 10px;
+  box-shadow:
+    0 1px 2px #06081921,
+    0 5px 12px -5px #06081942;
+}
+.art,
+.sheet {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sheet {
+  inset: -0.7%;
+  background-size: 400% 300%;
+  background-position: var(--x) var(--y);
+}
+.status {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  border-radius: 5px;
+  padding: 3px 6px;
+  background: #000b;
+  font-size: 0.875rem;
+  color: white;
+}
+.heart {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+}
+span.heart {
+  pointer-events: none;
+  justify-content: center;
+}
+.heart .icon {
+  font-size: 16px;
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 45%);
+}
+.metadata {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 8px 0 2px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.caption {
+  grid-column: 1/-1;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.count {
+  font-size: 0.75rem;
+  max-width: 60cqw;
+}
+@container (width < 180px) {
+  .metadata {
+    column-gap: 4px;
+  }
+}
+@media (hover: hover) {
+  .tile::before {
+    content: "";
+    position: absolute;
+    transition: background-color 160ms ease-out;
+    inset: -6px;
+    border-radius: 15px;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .authorShelf .tile::before {
+    inset: -4px;
+  }
+  .tile:hover::before {
+    background: var(--hover);
+  }
+}
+.profile + .profile {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.profileHead {
+  gap: 0;
+  min-height: 48px;
+}
+.authorWorks {
+  line-height: 1.4;
+  letter-spacing: 0.15px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+.authorWorks small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 400;
+}
+.shelfNav {
+  gap: 0;
+  margin-left: auto;
+}
+.authorShelf {
+  display: flex;
+  overflow-x: auto;
+  gap: var(--gap);
+  padding: 4px;
+  margin: -4px;
+  scrollbar-width: none;
+  overscroll-behavior-inline: contain;
+}
+.authorShelf .tile {
+  flex: none;
+  width: calc((100% + var(--gap)) / var(--cols) - var(--gap));
+}
+.authorShelf .count {
+  max-width: 100%;
+  grid-column: 1/-1;
+  line-height: 1.5;
+}
+@container (min-width: 13rem) {
+  .authorShelf .caption {
+    grid-column: 1;
+  }
+  .authorShelf .count {
+    grid-column: 2;
+    max-width: 50cqw;
+  }
+}
+.continue {
+  position: fixed;
+  bottom: 24px;
+  left: calc(50% + 104px);
+  transform: translateX(-50%);
+  width: min(520px, 100% - 256px);
+  padding: 12px 16px 12px 12px;
+  background: var(--panel);
+  border-radius: 12px;
+  box-shadow: 0 3px 10px #0002;
+  gap: 12px;
+  text-align: left;
+  z-index: 4;
+}
+.continue .thumb {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 60px;
+}
+.continue .grow {
+  display: grid;
+  gap: 4px;
+}
+.continue .grow small:first-child {
+  color: var(--ink);
+}
+.continue small {
+  letter-spacing: 0.25px;
+}
+.continue .thumb > .icon {
+  font-size: 24px;
+  color: var(--muted);
+}
+.continue > .icon {
+  font-size: 36px;
+}
+main:has(~ .continue) {
+  padding-bottom: calc(72px + 4.625rem);
+}
