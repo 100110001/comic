@@ -5,7 +5,7 @@ import {
   maintenanceMessage,
   type MaintenanceInput,
   type WorkerMaintenanceInput,
-} from "../utils/maintenance-input.ts";
+} from "../contracts/maintenance-input.ts";
 import { ServiceError } from "./service-error.ts";
 import { beginMaintenanceCache, disableProjectCache } from "../db/cache.ts";
 

@@ -3,7 +3,7 @@ import {
   selectImportInput,
   workerImportInput,
   importProgressSchema,
-} from "../contracts/comic-import.ts";
+} from "./comic-import.ts";
 import { z } from "zod";
 export const maintenanceIdSchema = z.uuid();
 export type MaintenanceIdParams = { id: z.input<typeof maintenanceIdSchema> };

@@ -1,6 +1,6 @@
 import { prepareRows } from "../db/sqlite.ts";
 import type { DatabaseSync } from "node:sqlite";
-import type { Comic } from "../scripts/scan.ts";
+import type { Comic } from "../services/maintenance/scan.ts";
 import type { LibraryPaths } from "./library-paths.ts";
 
 export interface ComicPresenceRow {

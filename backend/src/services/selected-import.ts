@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { config } from "../config.ts";
-import { scanBook } from "../scripts/scan.ts";
-import { indexSelectedBook } from "../scripts/seed.ts";
+import { scanBook } from "./maintenance/scan.ts";
+import { indexSelectedBook } from "./maintenance/seed.ts";
 import { withImportLock } from "../utils/import-lock.ts";
 import { ORIGINAL } from "../utils/comic-layout.ts";
 import type {

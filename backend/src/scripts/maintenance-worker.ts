@@ -1,7 +1,7 @@
 import {
   workerMaintenanceInput,
   type maintenanceStage,
-} from "../utils/maintenance-input.ts";
+} from "../contracts/maintenance-input.ts";
 import type { z } from "zod";
 import { maintenanceResultSchemas } from "../contracts/maintenance-result.ts";
 import { logFailure } from "../utils/failure-log.ts";
@@ -9,11 +9,11 @@ import { localLog } from "../utils/local-log.ts";
 
 import { importSelected, previewImport } from "../services/selected-import.ts";
 import type { ImportProgress } from "../contracts/comic-import.ts";
-import { libraryHealth } from "./library-health.ts";
-import { previewMissing } from "./preview-missing.ts";
+import { libraryHealth } from "../services/maintenance/library-health.ts";
+import { previewMissing } from "../services/maintenance/preview-missing.ts";
 import { previewOrganize } from "../services/organize-preview.ts";
-import { runSync } from "./sync.ts";
-import { fixChapterOrder } from "./fix-chapter-order.ts";
+import { runSync } from "../services/maintenance/sync.ts";
+import { fixChapterOrder } from "../services/maintenance/fix-chapter-order.ts";
 
 // 内部IPC入口，不接受命令行选择操作，只执行固定、已校验的维护操作。
 process.on("disconnect", () => process.exit(1));
@@ -55,6 +55,7 @@ async function run(input: unknown) {
       report("scan");
       data = await libraryHealth();
     } else if (operation === "preview-missing") {
+      report("scan");
       const result = await previewMissing();
       data = {
         scannedComics: result.scannedComics,
@@ -72,10 +73,11 @@ async function run(input: unknown) {
         readOnly: true,
       };
     } else if (operation === "preview-organize") {
+      report("scan");
       data = previewOrganize();
     } else if (parsed.operation === "sync") {
       const result = await runSync(
-        ["--confirm-missing", parsed.confirmation],
+        { confirmation: parsed.confirmation },
         report,
       );
       data = result;

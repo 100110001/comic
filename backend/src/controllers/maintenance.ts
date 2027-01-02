@@ -3,7 +3,7 @@ import { type HttpContext } from "../utils/http.ts";
 import {
   maintenanceInput,
   maintenanceIdSchema,
-} from "../utils/maintenance-input.ts";
+} from "../contracts/maintenance-input.ts";
 import { fail } from "../utils/response.ts";
 import {
   startMaintenance,

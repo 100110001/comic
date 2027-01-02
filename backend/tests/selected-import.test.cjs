@@ -30,7 +30,7 @@ const {
   importSelected,
 } = require("../dist/services/selected-import");
 const { digest } = require("../dist/services/import-source");
-const { maintenanceInput } = require("../dist/utils/maintenance-input");
+const { maintenanceInput } = require("../dist/contracts/maintenance-input");
 const {
   startMaintenance,
   getMaintenanceJob,

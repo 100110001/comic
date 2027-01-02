@@ -18,8 +18,8 @@ import {
   saveBackup,
   readPlan,
 } from "../services/workspace-files.ts";
-import { scanBook, parseFolderName } from "./scan.ts";
-import { indexSelectedBook } from "./seed.ts";
+import { scanBook, parseFolderName } from "../services/maintenance/scan.ts";
+import { indexSelectedBook } from "../services/maintenance/seed.ts";
 
 let stop = false;
 process.on("disconnect", () => {

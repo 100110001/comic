@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { config } from "../config.ts";
-import { organizeComic, type OrganizeEvent } from "../scripts/organize.ts";
+import { organizeComic, type OrganizeEvent } from "./maintenance/organize.ts";
 
 export function previewOrganize() {
   const root = path.resolve(config.comicRoot);

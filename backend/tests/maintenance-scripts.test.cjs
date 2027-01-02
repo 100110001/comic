@@ -4,10 +4,10 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { renamePlan, renameCandidates } = require("../dist/scripts/rename-comic");
+const { renamePlan, renameCandidates } = require("../dist/services/maintenance/rename-comic");
 const { LibraryPaths } = require("../dist/utils/library-paths");
-const { organizeComic } = require("../dist/scripts/organize");
-const { scanComics } = require("../dist/scripts/scan");
+const { organizeComic } = require("../dist/services/maintenance/organize");
+const { scanComics } = require("../dist/services/maintenance/scan");
 const { resolveComicDirectory } = require("../dist/services/comic-directory");
 
 function fixture(t) {
@@ -89,7 +89,8 @@ test("明确指定漫画目录不依赖 COMIC_ROOT，拒绝混用目标和未知
   const lockRoot = fixture(t);
   fs.writeFileSync(path.join(root, "001.jpg"), "image");
   const run = (args) => spawnSync(process.execPath, [path.join(__dirname, "../dist/scripts/organize.js"), ...args], {
-    env: { ...process.env, COMIC_ROOT: path.join(root, "missing"), COMIC_MAINTENANCE_LOCK_DIR: lockRoot }, encoding: "utf8",
+    env: { ...process.env, COMIC_ROOT: path.join(root, "missing"), COMIC_MAINTENANCE_LOCK_DIR: lockRoot, COMIC_LOG_DIR: path.join(lockRoot, "logs") },
+    cwd: lockRoot, encoding: "utf8", timeout: 15000,
   });
   assert.equal(run(["--comic", root, "--dry-run"]).status, 0);
   assert.equal(run(["--comic", root, "--root", root]).status, 1);
@@ -199,4 +200,16 @@ test("只允许唯一且完整的单本改名，目标变化需重新预览", (t
   assert.notEqual(plan().confirmation, first.confirmation);
   fs.writeFileSync(path.join(dir, "02.jpg"), "");
   assert.throws(plan, /额外图片/);
+});
+
+test("维护入口拒绝外部命令、绝对路径和调用方提供的同步校验码", () => {
+  const { maintenanceInput, workerMaintenanceInput } = require("../dist/contracts/maintenance-input");
+  for (const schema of [maintenanceInput, workerMaintenanceInput]) {
+    for (const extra of [{ command: "node" }, { path: path.resolve("books") }, { args: [] }])
+      assert.equal(schema.safeParse({ operation: "library-health", ...extra }).success, false);
+    assert.equal(schema.safeParse({ operation: "exec" }).success, false);
+  }
+  const sync = { operation: "sync", confirmation: "a".repeat(64) };
+  assert.equal(maintenanceInput.safeParse(sync).success, false);
+  assert.equal(workerMaintenanceInput.safeParse(sync).success, true);
 });

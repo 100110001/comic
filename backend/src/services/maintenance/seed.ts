@@ -1,29 +1,29 @@
-import { prepareRows } from "../db/sqlite.ts";
+import { prepareRows } from "../../db/sqlite.ts";
 import type { DatabaseSync } from "node:sqlite";
-import "../load-env.ts";
+import "../../load-env.ts";
 import { setTimeout as wait } from "node:timers/promises";
 import path from "node:path";
-import { compactChapter } from "../db/image-paths.ts";
-import { MAX_IMAGE_ID } from "../utils/image-input.ts";
-import { LibraryPaths } from "../utils/library-paths.ts";
-import { progress, done } from "../utils/progress.ts";
+import { compactChapter } from "../../db/image-paths.ts";
+import { MAX_IMAGE_ID } from "../../utils/image-input.ts";
+import { LibraryPaths } from "../../utils/library-paths.ts";
+import { notify, type Observer } from "./events.ts";
 import type { Comic } from "./scan.ts";
 import {
   databaseIdentity,
   withImportLock,
   writeBatch,
-} from "../utils/import-lock.ts";
+} from "../../utils/import-lock.ts";
 import {
   comicFinder,
   readComicPresence,
   planComicPresence,
   matchScannedComicIds,
-} from "../utils/import-presence.ts";
-import { enforceMissingGuard } from "../utils/missing-guard.ts";
+} from "../../utils/import-presence.ts";
+import { enforceMissingGuard } from "../../utils/missing-guard.ts";
 import {
   createMissingConfirmation,
   enforceMissingConfirmation,
-} from "../utils/missing-confirmation.ts";
+} from "../../utils/missing-confirmation.ts";
 
 const BATCH_SIZE = 200;
 export class ImageIdExhaustedError extends Error {
@@ -63,8 +63,9 @@ export async function syncComics(
   afterImport: (comics: Comic[]) => Promise<void>,
   onProgress?: (step: ImportStep) => void,
   confirmation?: string,
+  observer?: Observer,
 ) {
-  await runImport(scan, root, afterImport, onProgress, confirmation);
+  await runImport(scan, root, afterImport, onProgress, confirmation, observer);
 }
 
 function checkScan(comics: Comic[], root?: string) {
@@ -81,6 +82,7 @@ async function runImport(
   afterImport?: (comics: Comic[]) => Promise<void>,
   onProgress?: (step: ImportStep) => void,
   confirmation?: string,
+  observer?: Observer,
 ) {
   // 进度观察不能改变导入行为或阻止连接收尾。
   const report = (step: ImportStep) => {
@@ -135,7 +137,7 @@ async function runImport(
 
       report("import");
       const { scannedIds, newComicCount, newChapterCount, newImageCount } =
-        await importBooks(sqlite, comics, library);
+        await importBooks(sqlite, comics, library, observer);
       report("mark-missing");
       const plan = planComicPresence(
         readComicPresence(sqlite),
@@ -157,14 +159,14 @@ async function runImport(
       }
       const { changes, missing, unknownRoot } = plan;
       const missingCount = missing.length;
-      for (const row of missing) {
-        console.log(
-          `\n[missing] 磁盘上未找到: ${row.title}${row.author ? ` (${row.author})` : ""}`,
-        );
-      }
-      for (const row of unknownRoot) {
-        console.log(`\n[skip] 无法确认漫画库归属，保留: ${row.title}`);
-      }
+      for (const row of missing)
+        notify(observer, {
+          type: "missing",
+          title: row.title,
+          author: row.author,
+        });
+      for (const row of unknownRoot)
+        notify(observer, { type: "unknown", title: row.title });
       if (library && changes.length) {
         const restore = sqlite.prepare(
           "UPDATE comics SET source_root=?,deleted_at=NULL,updated_at=datetime('now','localtime') WHERE id=?",
@@ -179,12 +181,14 @@ async function runImport(
       }
 
       report("database-complete");
-      done(
-        `导入完成 — 新增漫画: ${newComicCount}  新增章节: ${newChapterCount}  新增图片: ${newImageCount}` +
-          (missingCount > 0
-            ? `  磁盘缺失${sourceRoot === undefined ? "（未标记）" : "（已软删除）"}: ${missingCount}`
-            : ""),
-      );
+      notify(observer, {
+        type: "completed",
+        newComicCount,
+        newChapterCount,
+        newImageCount,
+        missingCount,
+        marked: sourceRoot !== undefined,
+      });
       await afterImport?.(comics);
       report("close");
     },
@@ -225,6 +229,7 @@ async function importBooks(
   sqlite: DatabaseSync,
   comics: Comic[],
   library?: LibraryPaths,
+  observer?: Observer,
 ) {
   const store = (file: string) => library?.store(file) ?? file;
   const scannedIds = new Set<number>();
@@ -265,7 +270,12 @@ async function importBooks(
   let newImageCount = 0;
   let writes = 0;
   for (const [index, comic] of comics.entries()) {
-    progress("导入", index + 1, comics.length, comic.title.slice(0, 35));
+    notify(observer, {
+      type: "import",
+      current: index + 1,
+      total: comics.length,
+      title: comic.title,
+    });
     const originalCover = comic.chapters[0]?.images[0]?.path;
     const cover = originalCover ? store(originalCover) : null;
     const existing = findBook(comic.title, comic.author);
