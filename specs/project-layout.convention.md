@@ -187,9 +187,9 @@ scope: convention
 - 业务 HTTP 输入在 Controller 或路由编排的校验中间件使用 Zod；缓存和业务共用规范化值。
   Service 继续验证数据归属、存在性和文件来源，不用输入 schema 替代业务约束。
 - 无输入的接口不添加空 schema。普通接口忽略未使用的查询参数和正文属性，创建维护任务时[严格拒绝额外字段](maintenance-tasks.spec.md#接口与访问)。静态路径和文件代际参数由文件处理中间件处理，不施加全局数字校验。
-- db:init、comics:fix-chapter-order、独立 scan 不接受额外命令参数；
+- db:init、独立 scan 不接受额外命令参数；
   包括 --dry-run 在内的未知参数在实际操作前失败，不能被静默忽略。`comics:preview-missing` 不接受参数。
   `comics:sync` 可选传入一组 `--confirm-missing` 和校验码，详见[导入流程](import-pipeline.spec.md)。
 - organize 拒绝重复 --root 或 --comic，继续拒绝未知参数及互斥目标；重复布尔开关
-  仍无额外含义。cache:clear 只接受既有 --optional。CLI 的原默认执行行为不变，未指定
+  仍无额外含义。CLI 的原默认执行行为不变，未指定
   --dry-run 的操作不会自动成为预览；错误全局配置可能先于用法检查失败。

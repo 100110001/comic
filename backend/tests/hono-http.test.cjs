@@ -243,7 +243,8 @@ test("Hono 真实请求保留校验顺序、请求标识、维护鉴权和原图
       (r) => r.path === longPath.slice(0, 512),
     );
     assert.equal(row.pathTruncated, true);
-    await require("../dist/utils/local-log").localLog.flush();
+    // 并行运行时为临时磁盘排队留出时间，不改变服务自身的停机预算。
+    await require("../dist/utils/local-log").localLog.flush(5000);
     const file = require("node:fs").readFileSync(
       path.join(temp, "logs/access.log"),
       "utf8",

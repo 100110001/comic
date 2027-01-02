@@ -17,12 +17,9 @@
     "db:backup": "node src/db/snapshot.ts backup",
     "db:restore": "node src/db/snapshot.ts restore",
     "comics:sync": "node src/scripts/sync.ts",
-    "comics:rename": "node src/scripts/rename-comic.ts",
     "comics:health": "node src/scripts/library-health.ts",
     "comics:preview-missing": "node src/scripts/preview-missing.ts",
     "comics:organize": "node src/scripts/organize.ts",
-    "comics:fix-chapter-order": "node src/scripts/fix-chapter-order.ts",
-    "cache:clear": "node src/scripts/clear-cache.ts",
     "types:web": "node src/scripts/generate-web-types.ts",
     "types:web:check": "node src/scripts/generate-web-types.ts --check"
   },

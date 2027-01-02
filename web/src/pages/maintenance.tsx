@@ -645,6 +645,15 @@ export function MaintenancePage() {
                 {detail.result.cache === "skipped" && (
                   <p role="alert">子进程缓存清理失败，请核对缓存。</p>
                 )}
+                {detail.operation === "review" &&
+                  !detail.result.stamp &&
+                  detail.result.scope.kind === "rename" && (
+                    <Report
+                      key={detail.id}
+                      id={detail.id}
+                      session={{ token, unauthorized: disconnectUnauthorized }}
+                    />
+                  )}
                 {detail.operation === "review" && detail.result.stamp && (
                   <>
                     <Report

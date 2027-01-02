@@ -30,8 +30,9 @@ type Book = {
   image_id: number | null;
 };
 type Page = { id: number; path: string };
+class RenameMismatch extends Error {}
 const reject = (reason: string): never => {
-  throw new Error(reason);
+  throw new RenameMismatch(reason);
 };
 export function renamePlan(
   library: LibraryPaths,
@@ -140,9 +141,7 @@ export function renameCandidates(
       candidates.push(e.name);
     } catch (error) {
       const reason =
-        error instanceof Error && !("code" in error)
-          ? error.message
-          : "读取失败";
+        error instanceof RenameMismatch ? error.message : "读取失败";
       issues.push({ folder: e.name, reason });
     }
   }

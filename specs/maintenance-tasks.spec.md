@@ -11,7 +11,7 @@ scope: feature
 
 ## 接口与访问
 
-- `POST /api/admin/maintenance/jobs` 接受严格正文：预览 `{ operation: "preview-missing" | "preview-organize" | "library-health" }`；同步 `{ operation: "sync", previewId: UUID, confirmed: true }`；排序修复 `{ operation: "fix-chapter-order", confirmed: true }`，不接受路径、命令、环境或其他字段；成功202，data为任务快照。`GET .../jobs` 返回最多20条摘要（无result），`GET .../jobs/:id` 返回单个任务详情。未知或淘汰任务404，非法UUID/正文400，本实例忙或停机409，未知故障固定500。
+- `POST /api/admin/maintenance/jobs` 接受严格正文，新增操作见后文。基础操作包括预览 `{ operation: "preview-missing" | "preview-organize" | "library-health" }`；同步 `{ operation: "sync", previewId: UUID, confirmed: true }`；排序修复 `{ operation: "fix-chapter-order", confirmed: true }`，不接受路径、命令、环境或其他字段；成功202，data为任务快照。`GET .../jobs` 返回最多20条摘要（无result），`GET .../jobs/:id` 返回单个任务详情。未知或淘汰任务404，非法UUID/正文400，本实例忙或停机409，未知故障固定500。
 - 所有入口均为 no-store。除下述本机导入授权和工作台本机模式外，MAINTENANCE_TOKEN 需 32 至 256 字符，否则 503；Authorization使用Bearer凭据，固定长度摘要比较，不接受URL凭据。缺失或错误401；有Origin时必须等于请求协议与Host组成的源，否则403，无Origin的持有凭据客户端可调用。不是完整账号或网络隔离机制，反向代理需保持同源判定一致；旧Flutter接口不新增凭据要求。
 - 管理凭据不进入响应、请求路径或日志。页面不能读取服务端凭据，需要用户输入，组件卸载或断开后清除，不写浏览器持久存储。
 
@@ -35,7 +35,7 @@ scope: feature
 ## 执行与结果
 
 - Router负责入口及鉴权，Controller验证并映射HTTP，Service持有进程内任务和固定worker。worker由当前Node执行固定内部文件，开发模式原生运行 `.ts`，构建模式执行 `dist/` 下的 `.js`，不调用shell/npm、不接受外部脚本。开发时 Windows 只监听 `src`，使用默认模块监听的平台仅主服务向 `node --watch` 上报依赖，维护子进程不继承 `WATCH_REPORT_DEPENDENCIES`。stdout/stderr丢弃，结果只走校验后的IPC，不解析终端文本。
-- `COMIC_DB_READ_ONLY=1` 时，维护接口仍先校验令牌和来源，允许查询状态，拒绝创建所有任务（含预览），返回 503。命令行可执行只读检查和预览。每个维护批次随写入提交数据库代际，独立命令中断也能让主服务识别已提交的更新。
+- `COMIC_DB_READ_ONLY=1` 时，维护接口仍先校验令牌和来源，允许查询状态、体检、同步与整理预览、改名和修复预览、数据库列表、检查、校验及下载。其他维护写入和导入任务返回 503。命令行可执行只读检查和预览。每个维护批次随写入提交数据库代际，独立命令中断也能让主服务识别已提交的更新。
 - 每个服务实例最多一个活动worker，没有无限队列；预览在close确认后释放槽位，写任务还必须完成主服务缓存收尾。正常结果须收到合法且ok=true的result且退出0才标succeeded；错误报告为failed，无完整结果退出为interrupted。读取失败任务本身是成功查询，HTTP200、data.status表达执行结果。
 - 任务以UUID标识，startedAt/completedAt使用ISO时间；状态running/finalizing/succeeded/failed/interrupted，stage报告固定业务阶段，mainCache单独报告主服务缓存状态。进程内最多20条，无持久任务恢复、重试或自动重放，服务重启后旧编号404。HTTP断开不取消任务，界面不提供强杀按钮。
 - worker V8老生代堆上限512MiB（不是总RSS保证）；30分钟后父进程请求终止。终止未确认时任务interrupted且terminationPending=true，无completedAt，保留槽位并禁止新任务；不能把kill调用当作退出成功。确认close后清除待终止标记。停机停止接收并终止自有维护worker，最多等5秒确认退出与缓存收尾，失败交原停机失败流程处理。主进程致命路径也尝试终止worker；外部强杀时只保证worker能处理IPC断连后退出，不承诺同步文件IO期间立即响应。
@@ -80,7 +80,7 @@ scope: feature
 
 维护任务用 review 传入改名漫画 ID 或 1 至 100 个不重复的修复 ID。只读模式允许管理员体检、同步预览、整理预览及改名和修复预览，继续拒绝维护写入和导入。列表仅在 tools=1 时返回新操作。apply-review 只接受已确认的预览编号，主进程绑定本实例的任务及校验摘要，使用后立即失效。
 
-改名仅接受服务端核对出的唯一未入库目录。展示相对路径、收藏和断点，执行时重查文件及索引，写事务内复核原书。排序按预览的漫画集合重算、整批校验再逐本提交。只写变化的封面与排序。旧版全库排序接口保留兼容。
+改名仅接受服务端核对出的唯一未入库目录。候选有歧义或无法匹配时，在报告列出候选和未通过核对的相对目录及原因，不签发执行凭据。展示相对路径、收藏和断点，执行时重查文件及索引，写事务内复核原书。排序按预览的漫画集合重算、整批校验再逐本提交。只写变化的封面与排序。旧版全库排序接口保留兼容。
 
 ## 按书预览目录整理、文件体积与冲突
 
@@ -89,3 +89,7 @@ scope: feature
 ## 管理 SQLite 检查、备份与下载
 
 数据库标签通过维护授权提交 database 任务。列表每页 25 份，只读模式允许查询、检查、下载和校验。创建和删除需可写并确认，删除只接受用户勾选的备份标识与版本指纹。下载逐次鉴权、核对文件并禁止缓存，导入授权不适用。管理端不提供恢复到原库的操作。
+
+## 手动清理缓存
+
+提交 `{ operation: "clear-cache", confirmed: true }`，仅限有维护授权的可写服务。遵守[缓存清理及观测](backend-observability.spec.md)的暂停、代际更新和失败处理要求。

@@ -597,3 +597,31 @@ test("清理需确认，只更新一次持久代际，旧查询回填无效，�
   await c.cacheSet("fixture",3,fresh.generation);
   assert.equal((await c.cacheGet("fixture")).value,3);
 });
+
+test("后台快照发布遇到空间不足可重试，下载须鉴权并校验指纹", async (t) => {
+  const { Hono } = require("hono");
+  const app = new Hono();
+  app.route("/admin", require("../dist/routes/maintenance").maintenanceRouter);
+  const headers = { authorization: "Bearer " + process.env.MAINTENANCE_TOKEN };
+  const { databaseTask } = require("../dist/services/database/snapshots");
+  const command = { action: "backup", confirmed: true };
+  const link = t.mock.method(fs, "linkSync", () => {
+    throw Object.assign(new Error("模拟空间不足"), { code: "ENOSPC" });
+  });
+  try {
+    await assert.rejects(databaseTask(command), { code: "ENOSPC" });
+  } finally {
+    link.mock.restore();
+  }
+  assert.equal((await databaseTask({ action: "list", page: 1 })).total, 0);
+  const done = await wait(startMaintenance({ operation: "database", command }));
+  assert.equal(done.status, "succeeded", done.message);
+  const snap = done.result.files[0];
+  const url = "/admin/backups/" + snap.id + "?stamp=" + snap.stamp;
+  assert.equal((await app.request(url)).status, 401);
+  assert.equal((await app.request(url + "&path=other", { headers })).status, 400);
+  const response = await app.request(url, { headers });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal((await response.arrayBuffer()).byteLength, snap.bytes);
+});

@@ -137,7 +137,7 @@ test("工作进程直接同步并仅记录一次历史，无效命令在校验�
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, "data", "scan.json"))).length, 1);
 });
 
-test("独立排序命令加载 .env 的库路径、只读开关与锁目录", (t) => {
+test("隔离排序服务加载 .env 的库路径、只读开关与锁目录", (t) => {
   const dir = isolatedCli();
   const fallback = path.join(dir, "data/comic.db");
   const target = path.join(dir, "chosen.db");
@@ -160,7 +160,11 @@ test("独立排序命令加载 .env 的库路径、只读开关与锁目录", (t
       "COMIC_DB_PATH=chosen.db\nCOMIC_DB_READ_ONLY=" + readOnly +
         "\nCOMIC_MAINTENANCE_LOCK_DIR=locks\n",
     );
-    const result = spawnSync(process.execPath, ["dist/scripts/fix-chapter-order.js"], {
+    const result = spawnSync(process.execPath, [
+      "--input-type=module",
+      "-e",
+      'import { fixChapterOrder } from "./dist/services/maintenance/fix-chapter-order.js"; await fixChapterOrder()',
+    ], {
       cwd: dir,
       env,
       encoding: "utf8",
@@ -928,6 +932,13 @@ test("改名与排序预览不写库，关联保留 ID，过期修复拒绝执�
  diskBook("原书");await seed(scanComics(root),root);
  fs.renameSync(path.join(root,"原书"),path.join(root,"已改名"));
  const old=generation(),changes=[];
+ diskBook("同名样本");
+ const ambiguous=[];
+ const blocked=await review({kind:"rename",id:1},undefined,row=>ambiguous.push(row));
+ assert.equal(blocked.stamp,null);
+ assert.deepEqual(ambiguous.map(row=>row.file).sort(),["同名样本","已改名"].sort());
+ assert.equal(JSON.stringify(ambiguous).includes(root),false);
+ fs.renameSync(path.join(root,"同名样本"),path.join(temp,"duplicate-candidate"));
  const rename=await review({kind:"rename",id:1},undefined,row=>changes.push(row));
  assert.equal(generation(),old);assert.equal(changes[0].after,"已改名/original/第1话/001.jpg");
  await review(rename.scope,rename.stamp);
