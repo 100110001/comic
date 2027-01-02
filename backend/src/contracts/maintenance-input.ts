@@ -10,6 +10,9 @@ import { z } from "zod";
 export const maintenanceIdSchema = z.uuid();
 export type MaintenanceIdParams = { id: z.input<typeof maintenanceIdSchema> };
 
+const clearInput = z
+  .object({ operation: z.literal("clear-cache"), confirmed: z.literal(true) })
+  .strict();
 const preview = z
   .object({
     operation: z.enum([
@@ -21,6 +24,7 @@ const preview = z
   .strict();
 export const maintenanceInput = z.discriminatedUnion("operation", [
   databaseInput,
+  clearInput,
   previewImportInput,
   selectImportInput,
   reviewInput,
@@ -43,6 +47,7 @@ export const maintenanceInput = z.discriminatedUnion("operation", [
 export type MaintenanceInput = z.infer<typeof maintenanceInput>;
 export const workerMaintenanceInput = z.discriminatedUnion("operation", [
   databaseInput,
+  clearInput,
   previewImportInput,
   workerImportInput,
   reviewInput,

@@ -403,6 +403,7 @@ test("导入受维护鉴权保护，旧管理端保持原任务类型", async ()
   process.env.COMIC_DB_READ_ONLY = "1";
   try {
     assert.equal((await submit(body)).status, 503);
+    assert.equal((await submit({operation:"clear-cache",confirmed:true})).status,503);
   } finally {
     process.env.COMIC_DB_READ_ONLY = "0";
   }
@@ -568,4 +569,31 @@ test("本机桌面选择独立授权，只能对本次选择预览和确认导�
   assert.equal(process.env.COMIC_IMPORT_ROOTS, "[]");
   await pick();
   assert.equal((await job(scan)).status, 401);
+});
+
+test("清理需确认，只更新一次持久代际，旧查询回填无效，看板显示最近结果",async()=>{
+  const c=require("../dist/db/cache");
+  const dashboard=require("../dist/services/dashboard");
+  const generation=()=>db.prepare("SELECT generation FROM library_state WHERE id=1").get().generation;
+  const before=generation();
+  const input={operation:"clear-cache",confirmed:true};
+  assert.equal(maintenanceInput.safeParse({...input,confirmed:false}).success,false);
+  assert.equal(maintenanceInput.safeParse({...input,script:"anything"}).success,false);
+  const old=await c.cacheGet("fixture");
+  await c.cacheSet("fixture",1,old.generation);
+  assert.equal((await c.cacheGet("fixture")).value,1);
+  await dashboard.infrastructureSnapshot();
+  const task=startMaintenance(input);
+  assert.equal(c.cacheAvailability().api,"paused");
+  const done=await wait(task);
+  assert.equal(done.status,"succeeded",done.message);
+  assert.equal(done.mainCache,"invalidated");
+  assert.equal(generation(),before+1);
+  assert.equal(c.cacheUsage().entries,0);
+  assert.deepEqual((await dashboard.infrastructureSnapshot()).cache.lastClear,{at:done.completedAt,status:"cleared"});
+  await c.cacheSet("fixture",2,old.generation);
+  const fresh=await c.cacheGet("fixture");
+  assert.equal(fresh.value,null);
+  await c.cacheSet("fixture",3,fresh.generation);
+  assert.equal((await c.cacheGet("fixture")).value,3);
 });

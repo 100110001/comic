@@ -1,3 +1,4 @@
+import { CacheControl } from "@/components/cache-control";
 import { Link } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -269,6 +270,8 @@ function Requests({ data }: { data: Dashboard }) {
   );
   const [cache, setCache] = useState(() => queryValue("cache", Object.keys(cacheNames), "all"));
   const { traffic: t } = data;
+  const policy = data.infrastructure.cache;
+  const recent = policy?.lastClear;
   const total =
     category === "all"
       ? Object.values(t.totals).reduce((a, v) => ({
@@ -356,7 +359,40 @@ function Requests({ data }: { data: Dashboard }) {
         <Panel title="HTTP 请求趋势" action={<span className="muted">最近 15 分钟</span>}>
           <Trend records={records} timestamp={data.timestamp} />
         </Panel>
-        <Panel title="缓存详情">
+        <Panel
+          title="缓存详情"
+          action={
+            policy && "lastClear" in policy ? (
+              <CacheControl readOnly={data.infrastructure.storage.readOnly} />
+            ) : undefined
+          }
+        >
+          {policy && (
+            <>
+              <DetailRow
+                label="接口 / 章节"
+                value={
+                  cacheAvailabilityLabel(policy.api) +
+                  " / " +
+                  cacheAvailabilityLabel(policy.chapter)
+                }
+                note={`${policy.entries} / ${policy.limit} 条 · 每条上限 ${bytes(policy.maxEntryBytes)}`}
+              />
+              {"lastClear" in policy && (
+                <DetailRow
+                  label="最近手动清理"
+                  value={
+                    recent
+                      ? { cleared: "已清理", failed: "未完成", disabled: "缓存已停用" }[
+                          recent.status
+                        ]
+                      : "暂无"
+                  }
+                  note={recent ? new Date(recent.at).toLocaleString() : "本次运行"}
+                />
+              )}
+            </>
+          )}
           {category === "all" ? (
             <>
               <DetailRow
