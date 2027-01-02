@@ -1,3 +1,5 @@
+import { reportQuery } from "../contracts/report.ts";
+import { readReport } from "../services/maintenance/report.ts";
 import { apiOk } from "../utils/contract-response.ts";
 import { type HttpContext } from "../utils/http.ts";
 import {
@@ -105,4 +107,21 @@ export function getMaintenanceController(c: HttpContext) {
   } catch (error) {
     return failure(c, error);
   }
+}
+
+export function reportController(c: HttpContext) {
+  if (c.get("importScope")) return fail(c, "导入授权不能读取维护报告", 1, 403);
+  const id = maintenanceIdSchema.safeParse(c.req.param("id")),
+    query = reportQuery.safeParse(c.req.query());
+  if (!id.success || !query.success) return fail(c, "报告参数无效");
+  try {
+    if (getMaintenanceJob(id.data).status !== "succeeded")
+      return fail(c, "报告尚不可用", 1, 409);
+    const data = readReport(id.data, query.data);
+    if (data)
+      return apiOk("GET /api/admin/maintenance/jobs/:id/report", c, data);
+  } catch {
+    /* 对外隐藏临时路径 */
+  }
+  return fail(c, "报告已过期或不可用，请重新检查", 1, 404);
 }

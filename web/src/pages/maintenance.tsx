@@ -1,3 +1,4 @@
+import { Report } from "@/components/report";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { displayStatus, duration } from "@/lib/maintenance-status";
 import { Link, useSearchParams } from "react-router-dom";
@@ -516,7 +517,29 @@ export function MaintenancePage() {
               {detail.message}
             </p>
           )}
-          {detail?.id === selected && detail?.result && <MaintenanceResult job={detail} />}
+          {detail?.id === selected &&
+            detail?.result &&
+            (detail.operation === "library-health" ? (
+              <>
+                <p>
+                  已检查 {detail.result.images} 张图片，发现 {detail.result.total} 项需核对。
+                </p>
+                {detail.result.total > 0 && (
+                  <>
+                    <Link className="underline" to="?tab=sync">
+                      核对全库同步
+                    </Link>
+                    <Report
+                      key={detail.id}
+                      id={detail.id}
+                      session={{ token, unauthorized: disconnectUnauthorized }}
+                    />
+                  </>
+                )}
+              </>
+            ) : (
+              <MaintenanceResult job={detail} />
+            ))}
           {detail?.id === selected &&
             detail.operation === "preview-missing" &&
             detail.status === "succeeded" && (

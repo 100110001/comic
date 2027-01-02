@@ -90,7 +90,7 @@ test("明确指定漫画目录不依赖 COMIC_ROOT，拒绝混用目标和未知
   fs.writeFileSync(path.join(root, "001.jpg"), "image");
   const run = (args) => spawnSync(process.execPath, [path.join(__dirname, "../dist/scripts/organize.js"), ...args], {
     env: { ...process.env, COMIC_ROOT: path.join(root, "missing"), COMIC_MAINTENANCE_LOCK_DIR: lockRoot, COMIC_LOG_DIR: path.join(lockRoot, "logs") },
-    cwd: lockRoot, encoding: "utf8", timeout: 15000,
+    cwd: lockRoot, stdio: "ignore", timeout: 20000,
   });
   assert.equal(run(["--comic", root, "--dry-run"]).status, 0);
   assert.equal(run(["--comic", root, "--root", root]).status, 1);

@@ -97,3 +97,16 @@ export async function submitJob(operation: MaintenanceInput, token: string, sign
   if (!isJob(data)) throw new Error("任务提交响应无效");
   return data;
 }
+
+export async function loadReport(
+  id: string,
+  token: string,
+  query: URLSearchParams,
+  signal: AbortSignal,
+) {
+  return (await request(
+    endpoint + "/" + id + "/report?" + query,
+    token,
+    signal,
+  )) as import("../../types").ReportPage;
+}

@@ -13,6 +13,7 @@ import {
   getMaintenanceController,
   listMaintenanceController,
   pickImportController,
+  reportController,
 } from "../controllers/maintenance.ts";
 
 export const maintenanceRouter = new Hono<HttpEnv>();
@@ -46,3 +47,5 @@ maintenanceRouter.post(
 );
 maintenanceRouter.get("/jobs", captureRoute, listMaintenanceController);
 maintenanceRouter.get("/jobs/:id", captureRoute, getMaintenanceController);
+
+maintenanceRouter.get("/jobs/:id/report", captureRoute, reportController);
