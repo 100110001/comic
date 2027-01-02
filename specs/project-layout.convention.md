@@ -12,7 +12,7 @@ scope: convention
 ## 规则
 
 - `web/` 是独立 React 管理端工程，命令从该目录执行，依赖使用独立 pnpm 锁文件。
-  提供运行总览、请求缓存、API 调试与[书库维护](maintenance-tasks.spec.md)，React Router 负责页面路由。后端
+  提供漫画列表、浏览器导入、任务队列、备份、运行总览、请求缓存、API 调试与[书库维护](maintenance-tasks.spec.md)，React Router 负责页面路由。后端
   只提供 API 与图片，管理端独立托管。Web 边界见 `web-frontend.spec.md`。
 - Web 本地门禁为 `pnpm run lint` 与 `pnpm run build`，不替代既有五项门禁。
   CI 新增独立 `web-check`，在现有 push/PR 触发条件下始终执行冻结安装、检查与构建；
