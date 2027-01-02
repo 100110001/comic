@@ -23,7 +23,12 @@ Flutter 阅读器支持 Windows、Android 和浏览器。在个人电脑上运�
 
 ## 项目结构
 
-三个工程独立运行。阅读器从 `app/` 启动，服务端从 `backend/` 启动，管理端从根级 `web/` 启动。
+Flutter 阅读器、后端服务和 Web 管理端分别从 `app/`、`backend/` 和 `web/` 启动。
+
+[`design/`](design/README.md) 是独立运行的 React 交互原型，使用本地示例数据，无需启动后端，也不随应用发布。
+调整 Flutter 界面时遵循[设计先行流程](specs/development.convention.md#flutter-客户端设计先行)，先在 `design/` 修改并预览 Windows 和 Android 两种布局与交互，用户确认后再更新规范并在 `app/` 实现。
+`web/` 只负责管理端界面。
+
 下面只展开 Git 跟踪的主要目录和入口文件。
 
 ```text
@@ -47,6 +52,10 @@ comic/
 │   ├── src/                     入口 main.tsx、页面与组件
 │   ├── tests/                   管理端测试
 │   └── types.ts                 由后端接口契约生成
+├── design/                      Flutter 客户端交互原型（React）
+│   ├── src/                     页面、组件、样式和模拟数据
+│   ├── README.md                本地预览与示例状态
+│   └── 交互对照.md              Windows 和 Android 逐页验收清单
 ├── docs/                        使用、开发与排错指南
 ├── specs/                       功能设计与工程约定
 ├── scripts/                     版本检查、打包与发版脚本
