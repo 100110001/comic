@@ -439,20 +439,26 @@ codex plugin add compound-engineering@compound-engineering-plugin
 
 ## 合并前检查
 
-在已创建 PR 的任务分支上，从仓库根目录运行以下命令。第一条查看目标分支与合并状态，第二条只列必需检查。
+在已创建 PR 的任务分支上，从仓库根目录核对合并状态、工作流检查和 GitHub 规则集要求的必需检查。
 
 ```powershell
 gh pr view --json baseRefName,headRefName,mergeStateStatus
+gh pr checks
 gh pr checks --required
 ```
+
+`design-check` 按[改动范围](../specs/project-layout.convention.md#主分支保护与-ci)决定是否安装依赖并构建。仅改原型时，Flutter 和后端跳过项目检查，版本核对和 `web-check` 仍会运行。可按[原型检查命令](../design/README.md#持续集成)在本地复现。
+排查范围判断时，在根目录用 PowerShell 7 运行 `./.github/scripts/test-ci-scope.ps1`。脚本在临时 Git 仓库中验证路径分类、文件移动和 PR 合并基准。
+
+工作流和 GitHub 规则集分别维护。若 `gh pr checks` 已有 `design-check`，但 `--required` 未列出它，需在首次成功运行后将 GitHub Actions 提供的 `design-check` 加入 [main 规则集](https://github.com/100110001/Comic/rules/31040058)，保留原有三项和严格同步要求。
 
 | 看到的情况 | 处理方式 |
 | --- | --- |
 | 任务分支落后于 `main`（`BEHIND`） | 将最新 `origin/main` 同步到原任务分支，处理冲突并[复核版本](#改完代码后检查版本)。更新同一 PR，等待新检查通过 |
-| `check`、`backend-check` 或 `web-check` 未完成或失败 | 等待运行结束或打开失败作业查看日志，修复后重新验证并推送任务分支。纯文档 PR 也需要三个状态 |
-| 任务分支已同步且三个必需检查都通过 | 由用户审核合并。PR 阶段的 `publish` 显示跳过是正常情况 |
+| `check`、`backend-check`、`web-check` 或 `design-check` 未完成或失败 | 等待运行结束或打开失败作业查看日志，修复后重新验证并推送任务分支。纯文档 PR 也需要四个状态 |
+| 任务分支已同步且四个检查都通过 | 由用户审核合并。PR 阶段的 `publish` 显示跳过是正常情况 |
 
-合并后，主分支 CI 会对实际合并提交重新检查。只有版本递增且三个作业均成功时才进入自动发布。
+合并后，主分支 CI 会对实际合并提交重新检查。只有版本递增且四个作业均成功时才进入自动发布。
 详见[主分支保护](../AGENTS.md#主分支保护)和[发布流程](../specs/versioning.convention.md#发布流程)。
 
 ## PowerShell 手动发版
@@ -484,7 +490,7 @@ git push -u origin HEAD
 # 按模板创建或更新当前任务 PR，目标为 main
 ```
 
-用户合并后，主分支 CI 对照本次推送前的版本检查 `releaseFrom`、构建号和发布清单。三端检查通过后，`publish` 调用 `Release`，确认合并提交与正式版本基线，创建该提交的标签并继续构建。无需手动推送标签。创建标签前失败时，排除问题后重跑原主分支 CI 的失败任务。
+用户合并后，主分支 CI 对照本次推送前的版本检查 `releaseFrom`、构建号和发布清单。四项检查通过后，`publish` 调用 `Release`，确认合并提交与正式版本基线，创建该提交的标签并继续构建。无需手动推送标签。创建标签前失败时，排除问题后重跑原主分支 CI 的失败任务。
 
 GitHub Actions 的 `Release` 工作流将 `comic-setup.exe`、`app-release.apk`、`comic-web.zip`、`comic-backend.zip` 和 `update.json`
 上传到草稿 Release，重新下载核验后才发布并设为 latest。推送标签只是触发构建，

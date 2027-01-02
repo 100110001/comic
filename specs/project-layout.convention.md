@@ -115,23 +115,32 @@ scope: convention
 
 ### 主分支保护与 CI
 
-- 默认分支 `main` 受 [GitHub 规则集](https://github.com/100110001/comic/rules/29661988)保护。
+- 默认分支 `main` 受 [GitHub 规则集](https://github.com/100110001/Comic/rules/31040058)保护。
   更新必须通过 PR，禁止删除和强制推送，无绕过者。合并采用严格模式，任务分支必须包含
-  最新 `main`，且 GitHub Actions 提供的 `check`、`backend-check` 和 `web-check` 都须通过。
+  最新 `main`，且 GitHub Actions 提供的 `check`、`backend-check`、`web-check` 和 `design-check` 都须通过。
   `publish` 仅在合并后满足[发布条件](versioning.convention.md#发布流程)时运行。
 - [CI 工作流](../.github/workflows/ci.yml)在 PR 创建、更新分支、重新打开或编辑时运行，
   合并后由 `main` 的推送事件再次触发，对实际合并提交重新检查。
-- CI 按本次改动范围独立执行两个项目的完整门禁：`app/` 改动执行 Flutter 检查，
-  `backend/` 改动执行后端检查；混合改动检查两边，包括各项目内的文档、资源和依赖。
-- 仅修改根级 `Readme.md`（名称大小写不敏感）、`AGENTS.md`、`CHANGELOG.md`，
-  或 `docs/`、`specs/`、`.claude/` 下的 Markdown 文档时，免于两边项目门禁。
-  CI、共享配置和白名单外的文件改动保守执行两边检查。
-- 文档免检和项目范围判断在工作流内部执行。`check` 与 `backend-check` 保留检出和范围判断，
-  仅跳过对应项目的环境准备和门禁。`check` 仍核对版本，`web-check` 照常运行。
-  不通过顶层路径过滤省略必需检查。
-- PR 范围覆盖基准提交到测试合并提交的差异，push 范围覆盖推送前后差异；移动文件
-  同时计入来源和目标项目。首次推送没有基准时检查两边，无法取得或判断差异时失败，
-  不以范围未知为由跳过检查。
+- 四个作业始终生成状态。`check` 始终核对版本，`web-check` 始终完整执行。
+  [范围脚本](../.github/scripts/ci-scope.ps1)按下表决定其余步骤，混合改动取并集。
+  无关作业仅跳过环境准备和项目检查，保留检出和范围判断，不用顶层路径过滤省略状态。
+
+| 改动范围 | Flutter | 后端 | 原型 |
+| --- | --- | --- | --- |
+| `design/`，含原型文档和锁文件 | 跳过 | 跳过 | 执行 |
+| `app/assets/fonts/`、`app/web/icons/` | 执行 | 跳过 | 执行 |
+| `app/` 其他路径 | 执行 | 跳过 | 跳过 |
+| `backend/` | 跳过 | 执行 | 跳过 |
+| `web/` | 执行 | 执行 | 跳过 |
+| 根级 `Readme.md`（不区分大小写）、`AGENTS.md`、`CHANGELOG.md`，以及 `docs/`、`specs/`、`.claude/` 下的 Markdown | 跳过 | 跳过 | 跳过 |
+| 根级 `version.json`、CI、其他共享配置和未知路径 | 执行 | 执行 | 执行 |
+
+- PR 比较测试合并提交与其第一父提交，push 比较推送前后差异。移动文件同时计入来源和目标项目。
+  首次推送没有基准时执行全部检查。无法取得基准或读取差异时检查失败。
+- `design-check` 命中检查范围时先在临时 Git 仓库中[验证范围判断](../.github/scripts/test-ci-scope.ps1)。
+  在 Windows 上使用 Node.js 24.24.0 和 pnpm 10.24.0，以 `design/pnpm-lock.yaml`
+  为缓存依据，从 `design/` 执行 `pnpm install --frozen-lockfile`、`pnpm run lint`、`pnpm run build`。
+  构建验证原型和共用资源能否打包。Windows 与 Android 交互仍按[设计先行流程](development.convention.md#flutter-客户端设计先行)验收。
 - Flutter CI 固定使用 3.50.4，在 Linux 上从 `app/` 执行依赖恢复、`lib/` 与 `test/` 的只读
   格式检查、静态分析（包含 `flutter_lints`）和测试；格式或分析问题使检查失败。
 - 后端 CI 独立使用 Node.js 24.24.0、pnpm 10.24.0，从 `backend/` 按
@@ -143,7 +152,7 @@ scope: convention
 ### 发布与仓库文件
 
 - 根级 `scripts/release.ps1` 维护根目录 `version.json`，同步三端版本、安装器版本、根级更新清单、更新日志、
-  在任务分支提交发布声明。主分支三端检查成功后由 CI 给实际合并提交打标签并调用发布工作流。
+  在任务分支提交发布声明。主分支四项检查成功后由 CI 给实际合并提交打标签并调用发布工作流。
   Flutter 与安装器构建在 `app/` 内完成。
 - 版本分级、兼容性记录与最低支持版本统一见 `specs/versioning.convention.md`。
   准备脚本要求变更级别和兼容性说明，递增构建号；`scripts/validate-release.ps1`

@@ -75,7 +75,7 @@ if ($next -gt $previous) {
   $message = "统一版本已从 $old 更新至 $current，请核对发版清单。"
   $oldMinimum = if ($baseline.minimumSupportedVersion) { $baseline.minimumSupportedVersion } else { '0.0.0' }
   $message += "最低支持版本：$oldMinimum → $($source.minimumSupportedVersion)。请在 PR 中说明保留或调整的依据。"
-  if ($ReportToCI -and $hasParent) { $message += "合并到 main 且三端检查通过后自动发布 v$current。" }
+  if ($ReportToCI -and $hasParent) { $message += "合并到 main 且四项检查通过后自动发布 v$current。" }
 } elseif ($ReportToCI -and $skipRelease) {
   $message = "PR 已说明本次不发布，保持 $current。"
 } elseif ($Impact -eq 'none' -or (!$product.Count -and $Impact -eq 'review')) {

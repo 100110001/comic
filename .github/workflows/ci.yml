@@ -167,8 +167,57 @@ jobs:
           }
           if (Get-ChildItem -LiteralPath dist -Recurse -Filter *.map) { throw '管理端构建不应发布源码映射' }
 
+  design-check:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: design
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Determine changed projects
+        id: scope
+        shell: pwsh
+        working-directory: .
+        env:
+          CI_EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: ./.github/scripts/ci-scope.ps1 -BaseSha $env:BASE_SHA -PullRequest:($env:CI_EVENT -eq 'pull_request')
+
+      - name: Test CI scope in an isolated repository
+        if: steps.scope.outputs.design == 'true'
+        working-directory: .
+        shell: pwsh
+        run: ./.github/scripts/test-ci-scope.ps1
+
+      - name: Setup pnpm
+        if: steps.scope.outputs.design == 'true'
+        uses: pnpm/action-setup@v5
+        with:
+          version: 10.24.0
+
+      - name: Setup Node.js
+        if: steps.scope.outputs.design == 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24.24.0
+          cache: pnpm
+          cache-dependency-path: design/pnpm-lock.yaml
+
+      - name: Install design dependencies
+        if: steps.scope.outputs.design == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Design lint and types
+        if: steps.scope.outputs.design == 'true'
+        run: pnpm run lint
+
+      - name: Design build
+        if: steps.scope.outputs.design == 'true'
+        run: pnpm run build
+
   publish:
-    needs: [check, backend-check, web-check]
+    needs: [check, backend-check, web-check, design-check]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.outputs.tag != ''
     permissions:
       contents: write
