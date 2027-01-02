@@ -20,15 +20,14 @@ class ReaderZoomControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final percentage = '${(zoom * 100).round()}%';
     final theme = Theme.of(context);
-    final compact = IconButton.styleFrom(
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    );
+    final compact = ControlSize.inlineIcon(context);
     final decoration = BoxDecoration(
       color: context.appColors.surface2,
       borderRadius: BorderRadius.circular(kRadiusButton),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 4,
       children: [
         ControlHitArea(
           child: Wrap(
@@ -37,7 +36,12 @@ class ReaderZoomControls extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              Text('画面缩放', style: theme.textTheme.labelMedium),
+              Text(
+                '画面缩放',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

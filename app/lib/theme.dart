@@ -1,4 +1,5 @@
 import 'widgets/press_feedback.dart';
+import 'platform.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -182,6 +183,14 @@ abstract final class ControlSize {
   static const controlPadding = EdgeInsets.symmetric(
     horizontal: AppSpacing.sm,
     vertical: AppSpacing.xxs,
+  );
+
+  /// 阅读面板的图标按钮与单行输入框同高，手机横向保留 48。
+  static ButtonStyle inlineIcon(BuildContext context) => IconButton.styleFrom(
+    minimumSize: isDesktopAt(MediaQuery.sizeOf(context).width)
+        ? const Size.square(height)
+        : button,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
   );
 
   static BoxConstraints inputConstraints(

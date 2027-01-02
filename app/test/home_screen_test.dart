@@ -164,7 +164,7 @@ void main() {
     await tester.tap(find.text('我的'));
     await tester.pumpAndSettle();
     expect(find.text('我的书库'), findsNothing);
-    final marker = find.byKey(const ValueKey('mine-tab-indicator'));
+    final marker = find.byKey(const ValueKey('section-tab-indicator'));
     final tabs = [
       '最近阅读',
       '收藏',

@@ -98,7 +98,18 @@
   inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) auto
     env(safe-area-inset-left, 0px);
   gap: 0;
-  background: var(--bar);
+  padding: 6px 4px;
+  background: color-mix(in srgb, var(--bar) 94%, transparent);
+  box-shadow: 0 4px 16px #0002;
+}
+.readbar .ellipsis {
+  display: block;
+}
+.readbar .grow {
+  margin-inline: 4px;
+}
+.readbar .round {
+  color: var(--ink);
 }
 .finishBook {
   position: absolute;
@@ -109,12 +120,13 @@
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--bar) 88%, transparent);
+  color: var(--ink);
   border-radius: 50%;
 }
 .pageTurn.left {
-  left: 0;
+  left: 8px;
 }
 .pageTurn.right {
-  right: 0;
+  right: 8px;
 }

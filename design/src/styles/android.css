@@ -347,6 +347,12 @@
     margin: auto auto 0;
     border-radius: 12px 12px 0 0;
   }
+  /* 设置与目录共用固定上沿，长屏多留一些画面，横屏可滚动。 */
+  dialog.drawer.controls {
+    --inset: 20px;
+    height: min(88dvh, calc(632px + env(safe-area-inset-bottom, 0px)));
+    border-radius: 18px 18px 0 0;
+  }
   dialog.drawer .footbar,
   dialog.drawer .filterActions {
     padding-bottom: calc(var(--safe-pad, 16px) + env(safe-area-inset-bottom, 0px));

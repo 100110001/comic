@@ -51,9 +51,9 @@ class ChapterDirectory extends StatelessWidget {
           Padding(
             padding: embedded
                 ? EdgeInsets.fromLTRB(
-                    SidePanel.inset(context),
-                    4,
-                    SidePanel.inset(context),
+                    SidePanel.readerInset(context),
+                    12,
+                    SidePanel.readerInset(context),
                     8,
                   )
                 : const EdgeInsets.fromLTRB(

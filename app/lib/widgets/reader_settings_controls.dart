@@ -61,7 +61,11 @@ class _ReaderSettingsControlsState
         prefs.effectiveMode(desktop: desktop) == ReaderMode.continuous;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: !widget.compact && desktop ? 16 : 0,
+      spacing: widget.compact
+          ? 20
+          : desktop
+          ? 16
+          : 0,
       children: [
         _row(
           '阅读模式',
@@ -79,11 +83,7 @@ class _ReaderSettingsControlsState
             (value) => _update((p) => p.copyWith(mode: value)),
           ),
         ),
-        if (continuous && widget.zoomControls != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: widget.zoomControls,
-          ),
+        if (continuous && widget.zoomControls != null) widget.zoomControls!,
         if (!continuous) ...[
           _row(
             '翻页方向',
@@ -145,10 +145,19 @@ class _ReaderSettingsControlsState
     if (!widget.compact && !isDesktopAt(MediaQuery.sizeOf(context).width)) {
       return _MobileChoice<T>(title, control);
     }
-    final row = ChoiceRow(title, control);
-    return widget.compact
-        ? Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: row)
-        : row;
+    if (!widget.compact) return ChoiceRow(title, control);
+    return Column(
+      spacing: 10,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(fontWeight: FontWeight.w500),
+        ),
+        control,
+      ],
+    );
   }
 
   ChoiceStrip<T> _choices<T>(

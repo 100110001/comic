@@ -335,6 +335,15 @@ dialog.drawer {
 }
 .controls .panehead {
   gap: 0;
+  padding-top: 12px;
+  padding-bottom: 4px;
+  border-bottom: 0;
+}
+.controls .footbar {
+  border-color: var(--line);
+}
+.controls .footbar button {
+  padding-block: 4px;
 }
 .pane,
 .filterBody {
@@ -442,20 +451,60 @@ dialog.drawer {
   padding-top: 0;
 }
 .controls .readerOptions {
-  gap: 12px;
-  padding-block: 6px;
+  gap: 20px;
+  padding-block: 18px 8px;
+}
+.controls .readerOptions h3 {
+  font-size: 1rem;
+  letter-spacing: normal;
+}
+.controls .optionRow {
+  gap: 10px;
 }
 .paneTabs {
   position: sticky;
   top: 0;
   z-index: 2;
-  padding: 8px var(--inset);
+  padding-inline: var(--inset);
   background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.paneTabs .seg {
+  background: none;
+  padding-block: 0;
+  min-height: 48px;
+}
+.paneTabs .seg button {
+  font-size: 1rem;
+  min-height: 48px;
+  gap: 8px;
+}
+.paneTabs .seg .current {
+  font-weight: 600;
+}
+.paneTabs .seg button::after {
+  display: none;
+}
+.paneTabs .segThumb {
+  inset-block: auto 0;
+  height: 3px;
+  display: grid;
+  justify-content: center;
+  background: none;
+  box-shadow: none;
+  transition: transform 265ms cubic-bezier(0.33, 1, 0.67, 1);
+}
+.paneTabs .segThumb::before {
+  content: "";
+  width: 24px;
+  border-radius: 3px;
+  background: var(--ink);
 }
 .directoryCount {
-  padding-top: 12px;
+  padding-block: 12px 8px;
 }
 .directory {
+  padding-top: 8px;
   margin-inline: -12px;
 }
 .directory .indexrow {
@@ -513,12 +562,12 @@ dialog.drawer {
 .zoomrow h3 {
   font-size: 0.875rem;
 }
-.controls .readerOptions > div:has(.zoomrow) {
-  padding-block: 2px;
+.controls .zoomrow + input {
+  margin-top: 4px;
 }
 .panelProgress {
   container-type: inline-size;
-  padding: 12px var(--inset) 0;
+  padding: 8px var(--inset) 4px;
 }
 dialog.review[open] {
   min-width: min(280px, 100% - 80px);

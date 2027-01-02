@@ -15,6 +15,7 @@ import 'package:comic/models/comic.dart';
 import 'package:comic/models/image_item.dart';
 import 'package:comic/widgets/loading_placeholders.dart';
 import 'package:comic/widgets/reader_images.dart';
+import 'package:comic/widgets/side_panel.dart';
 import 'package:comic/widgets/reader_progress_bar.dart';
 import 'package:comic/providers/comics_providers.dart';
 import 'package:comic/providers/reader_providers.dart';
@@ -1098,11 +1099,44 @@ void main() {
       matching: find.byWidgetPredicate((w) => w is OutlinedButton),
     );
     expect(tester.getSize(exit).height, 32);
+    expect(tester.getSize(iconButtonWithTooltip('跳转到页码')), const Size(48, 32));
+    expect(tester.getSize(find.byType(SidePanel)).height, 632);
+    expect(find.byTooltip('菜单'), findsNothing);
+    expect(find.byTooltip('下一页'), findsNothing);
+    expect(find.text('测试漫画'), findsOneWidget);
+    final marker = find.byKey(const ValueKey('section-tab-indicator'));
+    final before = tester.getCenter(marker);
+    expect(tester.getSize(marker), const Size(24, 3));
+    await tester.drag(find.text('阅读设置'), const Offset(180, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(marker).dx, greaterThan(before.dx));
+    await tester.tap(find.text('阅读设置'));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(marker), before);
     final close = tester.getRect(iconButtonWithTooltip('关闭阅读设置'));
     expect(close.height, 48);
     await tester.tapAt(close.topCenter + const Offset(0, 2));
     await tester.pumpAndSettle();
     expect(find.byTooltip('关闭阅读设置'), findsNothing);
+    expect(find.byTooltip('菜单'), findsOneWidget);
+    expect(find.byTooltip('下一页'), findsOneWidget);
+    expect(find.text('测试漫画'), findsOneWidget);
+    expect(find.text('第1话'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('手机横屏可滚动阅读设置，退出操作始终可见', (tester) async {
+    await pumpReader(tester, width: 820);
+    tester.view.physicalSize = const Size(820, 390);
+    await tester.pumpAndSettle();
+    await openReaderSettings(tester);
+    expect(tester.getSize(find.byType(SidePanel)), const Size(640, 390 * .88));
+    expect(tester.getSize(iconButtonWithTooltip('放大')), const Size(48, 32));
+    final bottom = tester.getRect(find.text('退出阅读'));
+    await tester.drag(find.text('阅读模式'), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(find.text('阅读背景').hitTestable(), findsOneWidget);
+    expect(tester.getRect(find.text('退出阅读')), bottom);
+    expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('手机阅读背景与设置页双向同步且大字体可用', (tester) async {
@@ -1312,7 +1346,7 @@ void main() {
     expect(find.byKey(const ValueKey('reader-zoom')), findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
 
-  testWidgets('单话面板进度在分段切换之前，底部退出与换书同行等高', (tester) async {
+  testWidgets('单话面板进度在标签切换之前，底部退出与换书同行等高', (tester) async {
     await pumpReader(
       tester,
       width: 1200,

@@ -31,7 +31,7 @@ import '../utils/display_title.dart';
 import '../utils/user_error.dart';
 import '../utils/display_image_provider.dart';
 import '../widgets/chapter_drawer.dart';
-import '../widgets/choice_strip.dart';
+import '../widgets/section_tabs.dart';
 import '../widgets/loading_placeholders.dart';
 import '../widgets/reader_progress_bar.dart';
 import '../widgets/reader_settings_controls.dart';
@@ -1229,38 +1229,65 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                 child: _buildChapterBody(desktop),
               ),
             ),
-            if (!desktop && _chromeVisible) ...[
+            if (!desktop && _chromeVisible && _panel == null) ...[
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
                 child: Material(
-                  color: c.readerBar,
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: '返回上一页',
-                        onPressed: _exitReader,
-                        icon: const Icon(Icons.arrow_back),
-                      ),
-                      Expanded(
-                        child: Text(
-                          displayTitle(_currentChapter?.title ?? _title),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                  color: c.readerBar.withValues(alpha: .94),
+                  elevation: 4,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          tooltip: '返回上一页',
+                          onPressed: _exitReader,
+                          icon: const Icon(Icons.arrow_back),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: '菜单',
-                        onPressed: () => _setPanel(_ReaderTab.settings),
-                        icon: const Icon(Icons.more_horiz),
-                      ),
-                      IconButton(
-                        tooltip: '关闭控制层',
-                        onPressed: () => setState(() => _chromeVisible = false),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  displayTitle(_comic?.title ?? _title),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                                if (_currentChapter case final chapter?)
+                                  Text(
+                                    displayTitle(chapter.title),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: '菜单',
+                          onPressed: () => _setPanel(_ReaderTab.settings),
+                          icon: const Icon(Icons.tune),
+                        ),
+                        IconButton(
+                          tooltip: '关闭控制层',
+                          onPressed: () =>
+                              setState(() => _chromeVisible = false),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1362,12 +1389,15 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   Widget _buildPanel(bool desktop, bool syncFailed) {
     final directory = _panel == _ReaderTab.directory;
-    final inset = SidePanel.inset(context);
+    final inset = SidePanel.readerInset(context);
     final content = SidePanel(
       desktop: desktop,
+      mobileRadius: 18,
       child: Column(
         children: [
           PanelHeader(
+            padding: EdgeInsets.fromLTRB(inset, 12, 8, 4),
+            showDivider: false,
             title: Text(
               displayTitle(_comic?.title ?? _title),
               maxLines: 1,
@@ -1391,7 +1421,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
               headerSliverBuilder: (context, _) => [
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(inset, 12, inset, 0),
+                    padding: EdgeInsets.fromLTRB(inset, 8, inset, 4),
                     child: _progressControl(),
                   ),
                 ),
@@ -1399,26 +1429,21 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
               body: Column(
                 children: [
                   Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: inset,
-                      vertical: 8,
-                    ),
-                    child: ChoiceStrip<_ReaderTab>(
-                      labels: const {
-                        _ReaderTab.settings: '阅读设置',
-                        _ReaderTab.directory: '章节目录',
-                      },
+                    padding: EdgeInsets.symmetric(horizontal: inset),
+                    child: SectionTabs(
+                      labels: const ['阅读设置', '章节目录'],
                       icons: const [Icons.tune, Icons.menu],
-                      value: _panel!,
-                      onChanged: _setPanel,
+                      index: _panel!.index,
+                      onSelected: (i) => _setPanel(_ReaderTab.values[i]),
                     ),
                   ),
+                  Divider(height: 1, color: context.appColors.border),
                   Expanded(
                     child: directory
                         ? _directoryContents()
                         : SingleChildScrollView(
                             primary: true,
-                            padding: EdgeInsets.fromLTRB(inset, 0, inset, 16),
+                            padding: EdgeInsets.fromLTRB(inset, 18, inset, 20),
                             child: _settingsContents(syncFailed),
                           ),
                   ),
@@ -1426,8 +1451,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
               ),
             ),
           ),
-          const Divider(),
-          _readerFooter(),
+          Divider(height: 1, color: context.appColors.border),
+          _readerFooter(inset),
         ],
       ),
     );
@@ -1453,7 +1478,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                     : math.min(640.0, constraints.maxWidth),
                 height: desktop
                     ? constraints.maxHeight
-                    : constraints.maxHeight * SidePanel.heightFactor,
+                    : math.min(
+                        632.0,
+                        constraints.maxHeight * SidePanel.heightFactor,
+                      ),
                 child: content,
               ),
             ),
@@ -1491,64 +1519,63 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     action();
   };
 
-  Widget _readerFooter() => Padding(
-    padding: EdgeInsets.symmetric(
-      horizontal: SidePanel.inset(context),
-      vertical: 12,
-    ),
-    child: LayoutBuilder(
-      builder: (context, box) {
-        final font = MediaQuery.textScalerOf(context).scale(14);
-        final withBooks = _hasComicSequence;
-        final withIcons = !withBooks || box.maxWidth >= font * 12 + 160;
-        final compactExit = withBooks && box.maxWidth < font * 12 + 64;
-        Widget action(
-          String label,
-          IconData icon,
-          VoidCallback? onTap, {
-          bool next = false,
-        }) => Expanded(
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            ),
-            icon: withIcons ? Icon(icon) : null,
-            iconAlignment: next ? IconAlignment.end : IconAlignment.start,
-            label: Text(label),
-            onPressed: onTap,
-          ).withFeedback(),
-        );
-        return Row(
-          spacing: 8,
-          children: [
-            if (compactExit)
-              IconButton(
-                tooltip: '退出阅读',
-                onPressed: _exitReader,
-                icon: const Icon(Icons.arrow_back),
-              )
-            else
-              action('退出阅读', Icons.arrow_back, _exitReader),
-            if (withBooks) ...[
-              action(
-                '上一本',
-                Icons.skip_previous_outlined,
-                _canPrevComic && !_switchingComic
-                    ? _navigateFromPanel(_prevComic)
-                    : null,
+  Widget _readerFooter(double inset) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: inset, vertical: 12),
+    child: ControlHitArea(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final font = MediaQuery.textScalerOf(context).scale(14);
+          final withBooks = _hasComicSequence;
+          final withIcons = !withBooks || box.maxWidth >= font * 12 + 160;
+          final compactExit = withBooks && box.maxWidth < font * 12 + 64;
+          Widget action(
+            String label,
+            IconData icon,
+            VoidCallback? onTap, {
+            bool next = false,
+          }) => Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               ),
-              action(
-                '下一本',
-                Icons.skip_next_outlined,
-                _canNextComic && !_switchingComic
-                    ? _navigateFromPanel(_nextComic)
-                    : null,
-                next: true,
-              ),
+              icon: withIcons ? Icon(icon) : null,
+              iconAlignment: next ? IconAlignment.end : IconAlignment.start,
+              label: Text(label),
+              onPressed: onTap,
+            ).withFeedback(),
+          );
+          return Row(
+            spacing: 8,
+            children: [
+              if (compactExit)
+                IconButton(
+                  tooltip: '退出阅读',
+                  onPressed: _exitReader,
+                  icon: const Icon(Icons.arrow_back),
+                )
+              else
+                action('退出阅读', Icons.arrow_back, _exitReader),
+              if (withBooks) ...[
+                action(
+                  '上一本',
+                  Icons.skip_previous_outlined,
+                  _canPrevComic && !_switchingComic
+                      ? _navigateFromPanel(_prevComic)
+                      : null,
+                ),
+                action(
+                  '下一本',
+                  Icons.skip_next_outlined,
+                  _canNextComic && !_switchingComic
+                      ? _navigateFromPanel(_nextComic)
+                      : null,
+                  next: true,
+                ),
+              ],
             ],
-          ],
-        );
-      },
+          );
+        },
+      ),
     ),
   );
 
@@ -1826,7 +1853,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     spreadCount: _spreadCount,
     rightToLeft: _rightToLeft,
     backgroundColor: _readerBackground,
-    controlsVisible: _chromeVisible,
+    controlsVisible: _chromeVisible && _panel == null,
     onNextPage: _nextPage,
     onPrevPage: _prevPage,
     onLayout: _updateImageLayout,

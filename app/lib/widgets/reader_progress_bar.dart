@@ -1,4 +1,5 @@
 import '../theme.dart';
+import '../platform.dart';
 import 'press_feedback.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -92,7 +93,12 @@ class _ReaderProgressBarState extends State<ReaderProgressBar> {
       ],
     );
     final digits = widget.totalPages.toString().length;
-    final inputWidth = font * digits.clamp(3, 6) + 4;
+    final inputWidth = (font * digits.clamp(3, 6) + 4).clamp(
+      isDesktopAt(MediaQuery.sizeOf(context).width)
+          ? ControlSize.height
+          : kMinInteractiveDimension,
+      double.infinity,
+    );
     final pages = ControlHitArea(
       child: ListenableBuilder(
         listenable: _focus,
@@ -143,9 +149,7 @@ class _ReaderProgressBarState extends State<ReaderProgressBar> {
               ),
             ),
             IconButton(
-              style: IconButton.styleFrom(
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
+              style: ControlSize.inlineIcon(context),
               tooltip: '跳转到页码',
               onPressed: widget.totalPages > 0 ? _seek : null,
               icon: const Icon(Icons.arrow_forward),
