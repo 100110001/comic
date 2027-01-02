@@ -1,3 +1,8 @@
+import {
+  allocateReport,
+  expireReport,
+  finishReport,
+} from "./maintenance/report.ts";
 import { fork, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -155,6 +160,10 @@ export function startMaintenance(
     windowsHide: true,
     env: {
       ...process.env,
+      COMIC_JOB_REPORT:
+        input.operation === "library-health"
+          ? allocateReport(job.id)
+          : undefined,
       // 桌面授权只覆盖这一次子进程的来源，不改服务环境和配置文件。
       ...(selectedDirectory
         ? { COMIC_IMPORT_ROOTS: JSON.stringify([selectedDirectory]) }
@@ -178,7 +187,11 @@ export function startMaintenance(
   });
   activeDone = done;
   jobs.set(job.id, job);
-  while (jobs.size > 20) jobs.delete(jobs.keys().next().value!);
+  while (jobs.size > 20) {
+    const first = jobs.keys().next().value!;
+    expireReport(first);
+    jobs.delete(first);
+  }
   let result: Job["result"];
   let failed = false;
   let interrupted = false;
@@ -260,6 +273,7 @@ export function startMaintenance(
               ? result.message
               : "维护未成功完成，可能已有部分更新，请核对结果";
         }
+        finishReport(job.id, job.status === "succeeded");
         job.completedAt = new Date().toISOString();
         if (active === child) {
           active = undefined;
@@ -286,6 +300,7 @@ export function forceStopMaintenance() {
 }
 export async function stopMaintenance() {
   stopping = true;
+  for (const id of jobs.keys()) if (jobs.get(id)?.completedAt) expireReport(id);
   const done = activeDone;
   if (!done) return;
   forceStopMaintenance();

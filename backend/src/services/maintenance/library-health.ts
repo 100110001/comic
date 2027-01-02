@@ -1,3 +1,5 @@
+import type { AddRow } from "./report.ts";
+import { compareChapterTitle } from "../../utils/chapterSort.ts";
 import { prepareRows } from "../../db/sqlite.ts";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,6 +12,8 @@ import { ORIGINAL, isImage } from "../../utils/comic-layout.ts";
 import { parseFolderName } from "./scan.ts";
 
 interface Row {
+  id?: number;
+  sort?: number;
   chapter: number;
   title: string;
   name: string;
@@ -19,14 +23,32 @@ interface Row {
 }
 export function auditLibrary(
   library: LibraryPaths,
-  rows: Pick<Row, "chapter" | "name" | "title" | "path" | "source" | "cover">[],
+  rows: Row[],
+  add?: AddRow,
 ): HealthResult {
   const root = library.root;
   if (!root || !fs.statSync(root).isDirectory())
     throw Error("无法读取漫画根目录");
   const counts = new Map<string, number>();
   const buckets = new Map<string, HealthResult["items"]>();
-  const report = (kind: string, file: string, advice: string) => {
+  const ids = new Map<string, number>();
+  const report = (
+    kind: string,
+    file: string,
+    advice: string,
+    before?: string,
+    after?: string,
+  ) => {
+    const book = file.split("/")[0]!;
+    add?.({
+      book,
+      kind,
+      file,
+      advice,
+      before: before ?? null,
+      after: after ?? null,
+      comicId: ids.get(book) ?? null,
+    });
     counts.set(kind, (counts.get(kind) ?? 0) + 1);
     const bucket = buckets.get(kind) ?? [];
     if (bucket.length < 200)
@@ -40,6 +62,25 @@ export function auditLibrary(
     unknown = new Set<string>();
   const empty = new Map<string, string>();
   const books = new Map<string, string>();
+  const indexedBooks = new Map<
+    number,
+    { book: string; cover: string | null; chapters: Map<number, Row> }
+  >();
+  for (const row of rows) {
+    if (!row.id || (row.source && !library.owns(row.source))) continue;
+    const book = (
+      library.resolve(row.cover ?? null) ?? library.resolve(row.path)
+    )?.relative.split("/")[0];
+    if (!book) continue;
+    ids.set(book, row.id);
+    const info = indexedBooks.get(row.id) ?? {
+      book,
+      cover: row.cover ?? null,
+      chapters: new Map<number, Row>(),
+    };
+    if (!info.chapters.has(row.chapter)) info.chapters.set(row.chapter, row);
+    indexedBooks.set(row.id, info);
+  }
   function visit(dir: string, depth: number) {
     let entries: fs.Dirent[];
     try {
@@ -64,6 +105,7 @@ export function auditLibrary(
     )
       report("异常目录", dir, "original 下缺少章节目录");
     const numbers: number[] = [];
+    const neighbors = new Map<number, string>();
     let directImages = 0;
     let skippedLink = false;
     for (const entry of entries) {
@@ -80,7 +122,7 @@ export function auditLibrary(
           const id = JSON.stringify([author, title]).toLowerCase();
           const first = books.get(id);
           if (first)
-            report("疑似重复", file, "对照同名目录 " + first.slice(0, 64));
+            report("疑似重复", file, "对照同名目录 " + first, first, file);
           else books.set(id, file);
         }
         if ((depth === 1 && entry.name !== ORIGINAL) || chapter)
@@ -93,7 +135,10 @@ export function auditLibrary(
       disk.add(key(file));
       if (!chapter) report("异常目录", file, "核对扫描层级与隐藏目录");
       const match = /^(\d{1,9})\./.exec(entry.name);
-      if (match) numbers.push(Number(match[1]));
+      if (match) {
+        numbers.push(Number(match[1]));
+        neighbors.set(Number(match[1]), entry.name);
+      }
     }
     // 扫描器仅将章目录的直接图片入库。嵌套原图不能使本章变为可读。
     if (chapter && !skippedLink && directImages === 0) empty.set(key(dir), dir);
@@ -104,9 +149,35 @@ export function auditLibrary(
           "疑似缺页",
           dir,
           `核对 ${numbers[i - 1]} 至 ${numbers[i]} 之间的编号`,
+          neighbors.get(numbers[i - 1]!),
+          neighbors.get(numbers[i]!),
         );
   }
   visit("", 0);
+  const present = new Set([...books.values()].map(key));
+  for (const { book, chapters, cover } of indexedBooks.values()) {
+    if (
+      !unknown.has("") &&
+      !unknown.has(key(book)) &&
+      !present.has(key(book)) &&
+      !fs.existsSync(path.join(root, book))
+    )
+      report("缺失漫画", book, "检查挂载和手动改名，再核对同步差异");
+    const sorted = [...chapters.values()].sort((a, b) =>
+      compareChapterTitle(a.name, b.name),
+    );
+    if (sorted.some((ch, index) => ch.sort !== index))
+      report("章节排序", book, "预览修复前后顺序");
+    const first = sorted[0]?.path;
+    if (first && first !== cover)
+      report(
+        "封面异常",
+        book,
+        "核对首章第一张图片",
+        library.resolve(cover)?.relative ?? "未关联",
+        library.resolve(first)?.relative,
+      );
+  }
   for (const row of rows) {
     if (row.source && !library.owns(row.source)) continue;
     const relative = library.resolve(row.path)?.relative;
@@ -163,12 +234,12 @@ export function auditLibrary(
   };
 }
 
-export async function libraryHealth() {
+export async function libraryHealth(add?: AddRow) {
   return withImportLock("read", (sqlite) => {
     const rows = prepareRows<[], Row>(
       sqlite,
-      "SELECT c.title, c.cover_path AS cover, c.source_root AS source, ch.id AS chapter, ch.title AS name, i.path FROM comics c JOIN chapters ch ON ch.comic_id=c.id LEFT JOIN image_paths i ON i.chapter_id=ch.id WHERE c.deleted_at IS NULL",
+      "SELECT c.id, ch.sort_order AS sort, c.title, c.cover_path AS cover, c.source_root AS source, ch.id AS chapter, ch.title AS name, i.path FROM comics c JOIN chapters ch ON ch.comic_id=c.id LEFT JOIN image_paths i ON i.chapter_id=ch.id WHERE c.deleted_at IS NULL ORDER BY ch.id,i.page_number,i.id",
     ).all();
-    return auditLibrary(config.library, rows);
+    return auditLibrary(config.library, rows, add);
   });
 }

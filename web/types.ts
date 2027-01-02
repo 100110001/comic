@@ -289,10 +289,42 @@ export interface ApiEndpoints {
   > & {
     headers: MaintenanceHeaders;
   };
+  "GET /api/admin/maintenance/jobs/:id/report": JsonEndpoint<
+    ReportPage,
+    MaintenanceIdParams,
+    ReportQuery
+  > & { headers: MaintenanceHeaders };
   "GET /api/admin/maintenance/jobs/:id": JsonEndpoint<MaintenanceJob, MaintenanceIdParams> & {
     headers: MaintenanceHeaders;
   };
 }
+
+export interface ReportPage {
+  rows: ReportRow[];
+  total: number;
+  books: number;
+  groups: { kind: string; count: number }[];
+  matches: number;
+  page: number;
+  pages: number;
+}
+
+export interface ReportRow {
+  book: string;
+  kind: string;
+  file: string;
+  advice: string;
+  before: string | null;
+  after: string | null;
+  comicId: number | null;
+}
+
+export type ReportQuery = {
+  q?: string | undefined;
+  book?: string | undefined;
+  kind?: string | undefined;
+  page?: string | undefined;
+};
 
 export type ImportPreview = {
   trail: string[];

@@ -1,3 +1,4 @@
+import { writeReport } from "../services/maintenance/report.ts";
 import {
   workerMaintenanceInput,
   type maintenanceStage,
@@ -53,7 +54,7 @@ async function run(input: unknown) {
       ok = result.items.every((i) => i.ok);
     } else if (operation === "library-health") {
       report("scan");
-      data = await libraryHealth();
+      data = await writeReport(process.env.COMIC_JOB_REPORT, libraryHealth);
     } else if (operation === "preview-missing") {
       report("scan");
       const result = await previewMissing();

@@ -1,3 +1,4 @@
+import type { ReportPage, ReportQuery } from "./report.ts";
 import type { WorkCommand, WorkspaceData, TransferJob } from "./workbench.ts";
 import type { MaintenanceIdParams } from "./maintenance-input.ts";
 import type { ApiResponse } from "../utils/response.ts";
@@ -143,6 +144,11 @@ export interface ApiEndpoints {
   > & {
     headers: MaintenanceHeaders;
   };
+  "GET /api/admin/maintenance/jobs/:id/report": JsonEndpoint<
+    ReportPage,
+    MaintenanceIdParams,
+    ReportQuery
+  > & { headers: MaintenanceHeaders };
   "GET /api/admin/maintenance/jobs/:id": JsonEndpoint<
     MaintenanceJob,
     MaintenanceIdParams
