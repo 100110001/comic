@@ -73,7 +73,7 @@ class ReaderScreen extends ConsumerStatefulWidget {
 }
 
 class _ReaderScreenState extends ConsumerState<ReaderScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   late ReadingProgressQueue _progressQueue;
   late ApiClient _progressClient;
   late Future<void> Function() _checkpointCallback;
@@ -117,6 +117,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   double _imagePixelRatio = 1;
   int _spreadCount = 1;
   _ReaderTab? _panel;
+  bool _tabChanged = false;
+  late final AnimationController _panelMotion;
+  late final CurvedAnimation _panelSlide;
   bool _loadingDirectory = false;
   bool _fullscreen = false;
   bool _exiting = false;
@@ -252,6 +255,17 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   @override
   void initState() {
     super.initState();
+    _panelMotion = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 250),
+      reverseDuration: const Duration(milliseconds: 180),
+    );
+    _panelSlide = CurvedAnimation(
+      parent: _panelMotion,
+      curve: const Cubic(0, 0, .2, 1),
+      reverseCurve: const Cubic(0, 0, .6, 1),
+    );
+
     _progressQueue = ref.read(readingProgressQueueProvider.notifier);
     _progressClient = ref.read(apiClientProvider);
     _checkpointCallback = _checkpoint;
@@ -276,6 +290,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       _progressQueue.checkpointActiveReader = null;
     }
     HardwareKeyboard.instance.removeHandler(_handleEscape);
+    _panelSlide.dispose();
+    _panelMotion.dispose();
     _scrollController.dispose();
     _horizontalController.dispose();
     super.dispose();
@@ -334,15 +350,39 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   void _setPanel(_ReaderTab? panel) {
     if (_panel == panel) return;
+    if (_panel == null && panel != null) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _panelMotion.value = 1;
+      } else {
+        _panelMotion.forward(from: 0);
+      }
+    }
     setState(() {
+      _tabChanged = _panel != null && panel != null;
       _panel = panel;
     });
     if (panel == _ReaderTab.directory) _ensureChapters();
   }
 
+  // 退场期间保留遮罩，避免连续点击或返回穿透到正文。
+  void _dismissPanel() {
+    if (_panel == null || _panelMotion.status == AnimationStatus.reverse) {
+      return;
+    }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _setPanel(null);
+      return;
+    }
+    setState(() {
+      _panelMotion.reverse().then((_) {
+        if (mounted) _setPanel(null);
+      });
+    });
+  }
+
   void _requestBack() {
     if (_panel != null) {
-      _setPanel(null);
+      _dismissPanel();
     } else {
       _exitReader();
     }
@@ -1404,7 +1444,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
               overflow: TextOverflow.ellipsis,
             ),
             closeLabel: directory ? '关闭目录' : '关闭阅读设置',
-            onClose: () => _setPanel(null),
+            onClose: _dismissPanel,
             actions: [
               if (desktop && isWindowsPlatform)
                 IconButton(
@@ -1439,13 +1479,33 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                   ),
                   Divider(height: 1, color: context.appColors.border),
                   Expanded(
-                    child: directory
-                        ? _directoryContents()
-                        : SingleChildScrollView(
-                            primary: true,
-                            padding: EdgeInsets.fromLTRB(inset, 18, inset, 20),
-                            child: _settingsContents(syncFailed),
-                          ),
+                    child: TweenAnimationBuilder<double>(
+                      key: ValueKey(_panel),
+                      tween: Tween(begin: _tabChanged ? 0.0 : 1.0, end: 1.0),
+                      curve: Curves.easeOut,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 180),
+                      builder: (context, t, child) => Opacity(
+                        opacity: t,
+                        child: Transform.translate(
+                          offset: Offset((directory ? 12 : -12) * (1 - t), 0),
+                          child: child,
+                        ),
+                      ),
+                      child: directory
+                          ? _directoryContents()
+                          : SingleChildScrollView(
+                              primary: true,
+                              padding: EdgeInsets.fromLTRB(
+                                inset,
+                                18,
+                                inset,
+                                20,
+                              ),
+                              child: _settingsContents(syncFailed),
+                            ),
+                    ),
                   ),
                 ],
               ),
@@ -1461,11 +1521,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         return Stack(
           children: [
             Positioned.fill(
-              child: ModalBarrier(
+              child: AnimatedModalBarrier(
                 dismissible: true,
-                onDismiss: () => _setPanel(null),
+                onDismiss: _dismissPanel,
                 semanticsLabel: '关闭阅读面板',
-                color: Colors.black38,
+                color: ColorTween(
+                  begin: Colors.transparent,
+                  end: Colors.black38,
+                ).animate(_panelMotion),
               ),
             ),
             Align(
@@ -1482,7 +1545,16 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                         632.0,
                         constraints.maxHeight * SidePanel.heightFactor,
                       ),
-                child: content,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: desktop ? const Offset(1, 0) : const Offset(0, 1),
+                    end: Offset.zero,
+                  ).animate(_panelSlide),
+                  child: AbsorbPointer(
+                    absorbing: _panelMotion.status == AnimationStatus.reverse,
+                    child: content,
+                  ),
+                ),
               ),
             ),
           ],

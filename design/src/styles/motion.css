@@ -134,8 +134,32 @@
 dialog[data-mode="sheet"] {
   translate: 0 var(--drag, 0px);
 }
-/* showDialog 使用淡入淡出，只有底部弹层移动。阅读器的遮罩直接切换。 */
+/* 普通对话框淡入淡出，阅读面板沿贴边方向进出。 */
+@keyframes readerTabIn {
+  from {
+    opacity: 0;
+    translate: var(--tab-from) 0;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
+  dialog.controls {
+    --panel-away: 100% 0;
+    transition: translate 250ms cubic-bezier(0, 0, 0.2, 1);
+  }
+  .android dialog.controls {
+    --panel-away: 0 100%;
+  }
+  dialog.controls[data-closing] {
+    translate: var(--panel-away);
+    transition: translate 180ms cubic-bezier(0.4, 0, 1, 1);
+  }
+  .controls .pane[data-tab] {
+    --tab-from: -12px;
+    animation: readerTabIn 180ms ease-out;
+  }
+  .controls .pane[data-tab="1"] {
+    --tab-from: 12px;
+  }
   dialog[data-mode="dialog"] {
     transition: opacity 150ms ease-out;
   }
@@ -150,7 +174,7 @@ dialog[data-mode="sheet"] {
     translate: 0 100%;
     transition: translate 200ms cubic-bezier(0.8, 0, 1, 1);
   }
-  dialog:not([data-mode="overlay"])::backdrop {
+  dialog::backdrop {
     transition: background-color 150ms ease;
   }
   dialog[data-mode="sheet"]::backdrop {
@@ -159,7 +183,7 @@ dialog[data-mode="sheet"] {
   dialog[data-mode="sheet"][data-closing]::backdrop {
     transition-duration: 200ms;
   }
-  dialog[data-closing]::backdrop {
+  dialog[data-mode][data-closing]::backdrop {
     background-color: transparent;
   }
   dialog[data-dragging],
@@ -173,7 +197,10 @@ dialog[data-mode="sheet"] {
     dialog[data-mode="sheet"][open] {
       translate: 0 100%;
     }
-    dialog:not([data-mode="overlay"])[open]::backdrop {
+    dialog.controls[open] {
+      translate: var(--panel-away);
+    }
+    dialog[data-mode][open]::backdrop {
       background-color: transparent;
     }
   }

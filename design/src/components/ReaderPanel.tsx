@@ -90,7 +90,8 @@ function Progress({ reader: r }: { reader: ReaderState }) {
 }
 export function ReaderPanel({ reader: r }: { reader: ReaderState }) {
   const { mobile, route, back, fullscreen, setFullscreen, scenario, retry } = useApp();
-  const [tab, setTab] = useState(0);
+  const [selectedTab, setTab] = useState<number>();
+  const tab = selectedTab ?? 0;
   const scroll = useRef<HTMLDivElement>(null);
   const progress = useRef<HTMLDivElement>(null);
   function switchTab(next: number) {
@@ -103,123 +104,131 @@ export function ReaderPanel({ reader: r }: { reader: ReaderState }) {
   const close = () => r.setPanel(false);
   return (
     <Modal mode="overlay" className="drawer controls" label="阅读面板" onClose={close}>
-      <div className="panehead">
-        <h2 className="ellipsis">{displayName(r.id)}</h2>
-        {!mobile && (
-          <Tool
-            label={fullscreen ? "退出全屏" : "全屏"}
-            icon={fullscreen ? "fullscreen_exit" : "fullscreen"}
-            onClick={() => setFullscreen(!fullscreen)}
-          />
-        )}
-        <Tool label={tab ? "关闭目录" : "关闭阅读设置"} icon="close" onClick={close} />
-      </div>
-      <div className="panelScroll" ref={scroll}>
-        <div className="panelProgress" ref={progress}>
-          <Progress key={r.id + "-" + r.current + "-" + Number(r.failed)} reader={r} />
-        </div>
-        <div className="paneTabs">
-          <Segments
-            label="阅读面板"
-            items={["阅读设置", "章节目录"]}
-            value={tab}
-            change={switchTab}
-            icons={["tune", "menu"]}
-          />
-          {tab === 1 && !r.directoryError && (
-            <small className="directoryCount">共 {r.count} 章</small>
-          )}
-        </div>
-        <div className="pane" key={tab}>
-          {tab && r.directoryError ? (
-            <button className="action" onClick={retry}>
-              重试加载目录
-            </button>
-          ) : tab ? (
-            <div className="directory">
-              {Array.from({ length: r.count }, (_, c) => (
-                <div className="indexrow" key={c}>
-                  <button
-                    aria-current={c === r.current ? "page" : undefined}
-                    onClick={() => r.goChapter(c)}
-                  >
-                    <span className="grow ellipsis">{chapterTitle(r.id, c)}</span>
-                    <small>{r.size} 张</small>
-                    {c === r.current && <Icon name="check" />}
-                  </button>
-                </div>
-              ))}
+      {(dismiss) => (
+        <>
+          <div className="panehead">
+            <h2 className="ellipsis">{displayName(r.id)}</h2>
+            {!mobile && (
+              <Tool
+                label={fullscreen ? "退出全屏" : "全屏"}
+                icon={fullscreen ? "fullscreen_exit" : "fullscreen"}
+                onClick={() => setFullscreen(!fullscreen)}
+              />
+            )}
+            <Tool
+              label={tab ? "关闭目录" : "关闭阅读设置"}
+              icon="close"
+              onClick={() => dismiss()}
+            />
+          </div>
+          <div className="panelScroll" ref={scroll}>
+            <div className="panelProgress" ref={progress}>
+              <Progress key={r.id + "-" + r.current + "-" + Number(r.failed)} reader={r} />
             </div>
-          ) : (
-            <>
-              <ReadingChoices zoom={r.zoom} setZoom={r.setZoom} />
-              {r.fallbackOnly && !r.failed && (
-                <button className="minor" onClick={r.confirmPosition}>
-                  使用当前页替换原断点
-                </button>
+            <div className="paneTabs">
+              <Segments
+                label="阅读面板"
+                items={["阅读设置", "章节目录"]}
+                value={tab}
+                change={switchTab}
+                icons={["tune", "menu"]}
+              />
+              {tab === 1 && !r.directoryError && (
+                <small className="directoryCount">共 {r.count} 章</small>
               )}
-              {r.directoryError && (
-                <button className="minor" onClick={retry}>
+            </div>
+            <div className="pane" key={tab} data-tab={selectedTab}>
+              {tab && r.directoryError ? (
+                <button className="action" onClick={retry}>
                   重试加载目录
                 </button>
-              )}
-              {scenario === "sync" && (
-                <div className="wrap">
-                  进度同步失败
-                  <button className="minor" onClick={retry}>
-                    <Icon name="refresh" />
-                    重试
-                  </button>
+              ) : tab ? (
+                <div className="directory">
+                  {Array.from({ length: r.count }, (_, c) => (
+                    <div className="indexrow" key={c}>
+                      <button
+                        aria-current={c === r.current ? "page" : undefined}
+                        onClick={() => r.goChapter(c)}
+                      >
+                        <span className="grow ellipsis">{chapterTitle(r.id, c)}</span>
+                        <small>{r.size} 张</small>
+                        {c === r.current && <Icon name="check" />}
+                      </button>
+                    </div>
+                  ))}
                 </div>
+              ) : (
+                <>
+                  <ReadingChoices zoom={r.zoom} setZoom={r.setZoom} />
+                  {r.fallbackOnly && !r.failed && (
+                    <button className="minor" onClick={r.confirmPosition}>
+                      使用当前页替换原断点
+                    </button>
+                  )}
+                  {r.directoryError && (
+                    <button className="minor" onClick={retry}>
+                      重试加载目录
+                    </button>
+                  )}
+                  {scenario === "sync" && (
+                    <div className="wrap">
+                      进度同步失败
+                      <button className="minor" onClick={retry}>
+                        <Icon name="refresh" />
+                        重试
+                      </button>
+                    </div>
+                  )}
+                  {r.atEnd && (
+                    <div className="wrap">
+                      <button className="minor" onClick={r.finish}>
+                        标记已读
+                      </button>
+                      <button className="minor" onClick={r.toLibrary}>
+                        返回书库
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
-              {r.atEnd && (
-                <div className="wrap">
-                  <button className="minor" onClick={r.finish}>
-                    标记已读
-                  </button>
-                  <button className="minor" onClick={r.toLibrary}>
-                    返回书库
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-      {r.saveError && (
-        <div role="alert" className="wrap saveError">
-          阅读进度无法保存在本机，请重试
-          <button className="minor" onClick={() => r.save()}>
-            重试
-          </button>
-        </div>
-      )}
-      <div className={"footbar" + (route.sequence.length ? " sequence" : "")}>
-        <button className="action" data-do="back" onClick={back}>
-          <Icon name="arrow_back" />
-          <span>退出阅读</span>
-        </button>
-        {!!route.sequence.length && (
-          <div className="bookNav">
-            <button
-              className="action"
-              disabled={r.prev === undefined}
-              onClick={() => r.switchBook(r.prev)}
-            >
-              <Icon name="skip_previous_outlined" />
-              上一本
-            </button>
-            <button
-              className="action"
-              disabled={r.next === undefined}
-              onClick={() => r.switchBook(r.next)}
-            >
-              下一本
-              <Icon name="skip_next_outlined" />
-            </button>
+            </div>
           </div>
-        )}
-      </div>
+          {r.saveError && (
+            <div role="alert" className="wrap saveError">
+              阅读进度无法保存在本机，请重试
+              <button className="minor" onClick={() => r.save()}>
+                重试
+              </button>
+            </div>
+          )}
+          <div className={"footbar" + (route.sequence.length ? " sequence" : "")}>
+            <button className="action" data-do="back" onClick={back}>
+              <Icon name="arrow_back" />
+              <span>退出阅读</span>
+            </button>
+            {!!route.sequence.length && (
+              <div className="bookNav">
+                <button
+                  className="action"
+                  disabled={r.prev === undefined}
+                  onClick={() => r.switchBook(r.prev)}
+                >
+                  <Icon name="skip_previous_outlined" />
+                  上一本
+                </button>
+                <button
+                  className="action"
+                  disabled={r.next === undefined}
+                  onClick={() => r.switchBook(r.next)}
+                >
+                  下一本
+                  <Icon name="skip_next_outlined" />
+                </button>
+              </div>
+            )}
+          </div>
+        </>
+      )}
     </Modal>
   );
 }

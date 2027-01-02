@@ -170,6 +170,7 @@ void main() {
     int pageCount = 10,
     double pixelRatio = 1,
     double textScale = 1,
+    bool reduceMotion = false,
     MemoryProgressStorage? progressStorage,
     bool routed = false,
     bool viaDetail = false,
@@ -227,8 +228,10 @@ void main() {
         child: MaterialApp(
           theme: buildAppTheme(Brightness.dark),
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              disableAnimations: reduceMotion,
+            ),
             child: child!,
           ),
           home: routed
@@ -1002,6 +1005,73 @@ void main() {
       expect(tester.takeException(), isNull);
     }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
   }
+
+  for (final mobile in [true, false]) {
+    testWidgets(
+      '阅读面板沿贴边方向进出，退场期间连续返回不穿透',
+      (tester) async {
+        await pumpReader(tester, width: mobile ? 390 : 1100, initialPage: 2);
+        if (mobile) {
+          await tester.tapAt(const Offset(160, 260));
+          await tester.pump(const Duration(milliseconds: 80));
+          await tester.tapAt(const Offset(160, 260));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('菜单'));
+        } else {
+          await tester.tapAt(
+            const Offset(200, 200),
+            buttons: kSecondaryMouseButton,
+          );
+        }
+        final panel = find.byType(SidePanel);
+        double position() {
+          final origin = tester.getTopLeft(panel);
+          return mobile ? origin.dy : origin.dx;
+        }
+
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        final entering = position();
+        await tester.pumpAndSettle();
+        final resting = position();
+        expect(entering, greaterThan(resting));
+        await tester.tap(find.text('章节目录'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        final chapter = find.text('共 1 章');
+        final from = tester.getTopLeft(chapter).dx;
+        expect(position(), resting);
+        await tester.pumpAndSettle();
+        expect(from, greaterThan(tester.getTopLeft(chapter).dx));
+        await tester.tap(find.byTooltip('关闭目录'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 90));
+        expect(position(), greaterThan(resting));
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(panel, findsNothing);
+        expect(find.byType(ReaderScreen), findsOneWidget);
+        expectPage(tester, 3);
+      },
+      variant: TargetPlatformVariant.only(
+        mobile ? TargetPlatform.android : TargetPlatform.windows,
+      ),
+    );
+  }
+
+  testWidgets('减少动画时阅读面板立即定位和关闭', (tester) async {
+    await pumpReader(tester, width: 1100, reduceMotion: true);
+    await tester.tapAt(const Offset(200, 200), buttons: kSecondaryMouseButton);
+    await tester.pump();
+    expect(
+      tester.getTopLeft(find.byType(SidePanel)).dx,
+      1100 - SidePanel.width,
+    );
+    await tester.tap(find.byTooltip('关闭阅读设置'));
+    await tester.pump();
+    expect(find.byType(SidePanel), findsNothing);
+    await tester.pumpAndSettle();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('手机系统返回先关闭设置，全部分组展开且关闭入口固定', (tester) async {
     await pumpReader(tester, width: 320, textScale: 2);

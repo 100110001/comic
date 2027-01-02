@@ -54,7 +54,7 @@ export function Modal({ className, label, mode = "dialog", onClose, children }: 
     }
     // 保持模态直到退场完成，快速重复返回不会误退下一层。
     const animations = node.getAnimations();
-    if (mode === "overlay" || reduceMotion.matches || !animations.length) finish();
+    if (reduceMotion.matches || !animations.length) finish();
     else void Promise.allSettled(animations.map((animation) => animation.finished)).then(finish);
   }
 
