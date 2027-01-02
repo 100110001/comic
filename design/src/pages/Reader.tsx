@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { backgrounds, useApp } from "../model/state";
-import { chapterTitle } from "../model/catalog";
+import { chapterTitle, displayName } from "../model/catalog";
 import { useReader, type ReaderState } from "../model/reader";
 import { useReaderGestures } from "../model/useReaderGestures";
 import { Art, ratio, sourceWidth } from "../components/Art";
@@ -135,7 +135,9 @@ export function Reader() {
         <>
           <div className="readbar row">
             <Tool label="返回上一页" icon="arrow_back" onClick={back} />
-            <span className="grow ellipsis">{chapterTitle(r.id, r.current)}</span>
+            <span className="grow ellipsis">
+              {r.directoryError ? displayName(r.id) : chapterTitle(r.id, r.current)}
+            </span>
             <Tool label="菜单" icon="more_horiz" onClick={open} />
             <Tool label="关闭控制层" icon="close" onClick={() => r.setBar(false)} />
           </div>

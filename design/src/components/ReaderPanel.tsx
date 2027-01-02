@@ -1,5 +1,5 @@
 import { Modal } from "./Modal";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { chapterTitle, displayName } from "../model/catalog";
 import { useApp } from "../model/state";
 import type { ReaderState } from "../model/reader";
@@ -23,7 +23,9 @@ function Progress({ reader: r }: { reader: ReaderState }) {
     <>
       <div className="wrap spread">
         <div className="grow">
-          <b className="chapterLabel">{chapterTitle(id, current)}</b>
+          <b className="chapterLabel">
+            {r.directoryError ? "本话进度" : chapterTitle(id, current)}
+          </b>
           {multi && (
             <small className="bookProgress">
               全书 {r.failed ? current * r.size : page + 1} / {total} 页
@@ -89,6 +91,15 @@ function Progress({ reader: r }: { reader: ReaderState }) {
 export function ReaderPanel({ reader: r }: { reader: ReaderState }) {
   const { mobile, route, back, fullscreen, setFullscreen, scenario, retry } = useApp();
   const [tab, setTab] = useState(0);
+  const scroll = useRef<HTMLDivElement>(null);
+  const progress = useRef<HTMLDivElement>(null);
+  function switchTab(next: number) {
+    if (tab === next) return;
+    // 保留已折叠的进度区，避免把长目录的滚动距离带入阅读设置。
+    if (scroll.current && progress.current)
+      scroll.current.scrollTop = Math.min(scroll.current.scrollTop, progress.current.offsetHeight);
+    setTab(next);
+  }
   const close = () => r.setPanel(false);
   return (
     <Modal mode="overlay" className="drawer controls" label="阅读面板" onClose={close}>
@@ -103,8 +114,8 @@ export function ReaderPanel({ reader: r }: { reader: ReaderState }) {
         )}
         <Tool label={tab ? "关闭目录" : "关闭阅读设置"} icon="close" onClick={close} />
       </div>
-      <div className="panelScroll">
-        <div className="panelProgress">
+      <div className="panelScroll" ref={scroll}>
+        <div className="panelProgress" ref={progress}>
           <Progress key={r.id + "-" + r.current + "-" + Number(r.failed)} reader={r} />
         </div>
         <div className="paneTabs">
@@ -112,9 +123,12 @@ export function ReaderPanel({ reader: r }: { reader: ReaderState }) {
             label="阅读面板"
             items={["阅读设置", "章节目录"]}
             value={tab}
-            change={setTab}
+            change={switchTab}
             icons={["tune", "menu"]}
           />
+          {tab === 1 && !r.directoryError && (
+            <small className="directoryCount">共 {r.count} 章</small>
+          )}
         </div>
         <div className="pane" key={tab}>
           {tab && r.directoryError ? (
@@ -122,26 +136,28 @@ export function ReaderPanel({ reader: r }: { reader: ReaderState }) {
               重试加载目录
             </button>
           ) : tab ? (
-            <>
-              <small className="directoryCount">共 {r.count} 章</small>
-              <div className="directory">
-                {Array.from({ length: r.count }, (_, c) => (
-                  <div className="indexrow" key={c}>
-                    <button
-                      aria-current={c === r.current ? "page" : undefined}
-                      onClick={() => r.goChapter(c)}
-                    >
-                      <span className="grow ellipsis">{chapterTitle(r.id, c)}</span>
-                      <small>{r.size} 张</small>
-                      {c === r.current && <Icon name="check" />}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </>
+            <div className="directory">
+              {Array.from({ length: r.count }, (_, c) => (
+                <div className="indexrow" key={c}>
+                  <button
+                    aria-current={c === r.current ? "page" : undefined}
+                    onClick={() => r.goChapter(c)}
+                  >
+                    <span className="grow ellipsis">{chapterTitle(r.id, c)}</span>
+                    <small>{r.size} 张</small>
+                    {c === r.current && <Icon name="check" />}
+                  </button>
+                </div>
+              ))}
+            </div>
           ) : (
             <>
               <ReadingChoices zoom={r.zoom} setZoom={r.setZoom} />
+              {r.fallbackOnly && !r.failed && (
+                <button className="minor" onClick={r.confirmPosition}>
+                  使用当前页替换原断点
+                </button>
+              )}
               {r.directoryError && (
                 <button className="minor" onClick={retry}>
                   重试加载目录

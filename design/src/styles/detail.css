@@ -3,9 +3,22 @@
   max-width: 1008px;
   margin: 16px auto 0;
 }
+.detailLoading .summary {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+}
+.detailLoading > .skeletonBlock {
+  margin-bottom: 12px;
+}
+.detailLoading > .skeletonBlock:first-of-type {
+  margin-block: 16px 24px;
+}
 .workIntro {
   display: grid;
-  grid-template-columns: 132px 1fr;
+  grid-template-columns: 132px minmax(0, 1fr);
   grid-template-rows: 1fr auto;
   gap: 20px;
   padding: 16px;
@@ -160,7 +173,7 @@ h1 .copyName:not(.expanded) {
 }
 :root:is(.android, .largeType) {
   .workIntro {
-    grid-template-columns: 96px 1fr;
+    grid-template-columns: 96px minmax(0, 1fr);
     gap: 12px;
     grid-template-rows: auto;
     background: none;
@@ -174,7 +187,7 @@ h1 .copyName:not(.expanded) {
   .quickread {
     grid-column: 1/-1;
   }
-  .quickread button {
+  .quickread :is(button, .skeletonBlock) {
     flex: 1;
     align-self: stretch;
   }

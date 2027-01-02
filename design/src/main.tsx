@@ -8,7 +8,7 @@ import { ContinueBar } from "./components/Catalog";
 import { Home } from "./pages/Home";
 import { Library, Works } from "./pages/Library";
 import { Detail } from "./pages/Detail";
-import { Settings, UpdateGate } from "./pages/Settings";
+import { Settings, UpdateGate, useSettingsSession } from "./pages/Settings";
 import { Reader } from "./pages/Reader";
 import { reduceMotion } from "./model/motion";
 import "./styles/index.css";
@@ -95,14 +95,26 @@ const pages = {
   recent: Library,
   fav: Library,
   follows: Library,
-  settings: Settings,
+  settings: null,
   detail: Detail,
   reader: Reader,
 };
 function Shell() {
-  const { route, mobile, scrollKey, scroll, main, canBack, back, tray, setTray, scenario } =
-    useApp();
+  const {
+    route,
+    mobile,
+    scrollKey,
+    scroll,
+    main,
+    canBack,
+    back,
+    tray,
+    setTray,
+    scenario,
+    setColumns,
+  } = useApp();
   const Page = pages[route.view];
+  const session = useSettingsSession();
   const gate = scenario === "required" || scenario === "update";
   const nav = !canBack && !gate;
   const desktopPage = nav && !mobile ? route.view : null;
@@ -128,16 +140,14 @@ function Shell() {
     const header = node.querySelector("header");
     function measure() {
       const width = node.offsetWidth;
-      document.documentElement.classList.toggle(
-        "largeType",
-        parseFloat(getComputedStyle(document.documentElement).fontSize) > 20,
-      );
+      const root = document.documentElement;
+      const font = parseFloat(getComputedStyle(root).fontSize);
+      root.classList.toggle("largeType", font > 20);
+      root.classList.toggle("scaledLabels", (font * 14) / 16 > 16);
+      root.classList.toggle("scaledFields", font > 18);
       const cols = 2 + [480, 600, 900, 1200, 1600].filter((n) => width >= n).length;
       node.style.setProperty("--cols", String(cols));
-      node.style.setProperty(
-        "--skeleton-height",
-        "calc((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols) * 4 / 3 + 3rem + 12px)",
-      );
+      setColumns(cols);
       node.style.setProperty("--gap", width < 600 ? "10px" : "20px");
       node.style.setProperty("--header-height", (header?.offsetHeight ?? 0) + "px");
     }
@@ -152,7 +162,7 @@ function Shell() {
     observer.observe(node);
     if (header) observer.observe(header);
     return () => observer.disconnect();
-  }, [main, scroll, scrollKey, mobile, gate, mobileTabs]);
+  }, [main, scroll, scrollKey, mobile, gate, mobileTabs, setColumns]);
   useEffect(() => {
     if (gate) return;
     // 系统返回键优先交给最上层的原生对话框，其次退出当前页面。
@@ -220,7 +230,13 @@ function Shell() {
           key={mobileTabs ? "mine" : scrollKey}
           onScroll={(e) => !mobileTabs && scroll.current.set(scrollKey, e.currentTarget.scrollTop)}
         >
-          {gate ? <UpdateGate /> : <Page />}
+          {gate ? (
+            <UpdateGate update={session.update} />
+          ) : Page ? (
+            <Page />
+          ) : (
+            <Settings session={session} />
+          )}
         </main>
         {nav && mobile && <Navigation />}
         {!gate && <ContinueBar />}

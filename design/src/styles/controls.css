@@ -24,8 +24,24 @@
 .box .sub + .serverRow {
   margin-top: -4px;
 }
-.box :is(#testResult, #updateResult):empty {
-  display: none;
+.serverRow + .sub {
+  margin-top: -4px;
+}
+#testResult {
+  color: var(--ink);
+}
+#testResult[data-success="false"] {
+  color: light-dark(#b3261e, #ffb4ab);
+}
+#testResult + .sub {
+  margin-top: -8px;
+}
+.action.tonal {
+  background: var(--surface);
+  border-color: transparent;
+}
+.updateNotes .action {
+  margin-top: 12px;
 }
 @container (width < 560px) {
   .serverRow {
@@ -113,7 +129,8 @@
 }
 @container (min-width: 540px) {
   .optionRow {
-    grid-template-columns: 88px 1fr;
+    grid-template-columns: 96px 1fr;
+    column-gap: 0;
     align-items: center;
   }
 }
@@ -121,10 +138,10 @@
 .item {
   font-size: 0.875rem;
 }
-.largeType .optionRow {
+.scaledLabels .optionRow {
   grid-template-columns: 1fr;
 }
-.largeType .serverRow {
+.scaledFields .serverRow {
   flex-direction: column;
 }
 .largeType .box h2 {
@@ -400,7 +417,7 @@ dialog.drawer {
   background: var(--panel);
 }
 .directoryCount {
-  padding: 4px 0 8px;
+  padding-top: 12px;
 }
 .directory {
   margin-inline: -12px;

@@ -85,13 +85,25 @@ export function ReadingChoices({
   );
 }
 
-function Server() {
+function useServer() {
   const { settings, configure, serverDraft, setServerDraft, scenario } = useApp();
   const [result, setResult] = useState("");
+  const [saved, setSaved] = useState("");
   const [tested, setTested] = useState("");
   const [busy, setBusy] = useState("");
   const task = useRef(0);
+  function edit(value: string) {
+    task.current++;
+    setBusy("");
+    setResult("");
+    setSaved("");
+    setTested("");
+    setServerDraft(value);
+  }
   async function run(save: boolean) {
+    if (busy) return;
+    if (!save) setResult("");
+    setSaved("");
     let url: URL;
     try {
       const input = serverDraft.trim();
@@ -107,17 +119,22 @@ function Server() {
       )
         throw Error();
     } catch {
-      setResult("请输入完整的 http:// 或 https:// 服务器地址");
+      const report = save ? setSaved : setResult;
+      report("请输入完整的 http:// 或 https:// 服务器地址");
       return;
     }
     const current = ++task.current;
     setBusy(save ? "save" : "test");
-    setResult("");
     await wait();
     if (current !== task.current) return;
     setBusy("");
     if (save) {
-      setResult(
+      if (!configure({ server: url.origin })) {
+        setSaved("服务器地址保存失败");
+        return;
+      }
+      if (serverDraft !== url.origin) setResult("");
+      setSaved(
         url.origin === settings.server
           ? "服务器地址未变化"
           : tested === url.origin
@@ -125,12 +142,17 @@ function Server() {
             : "服务器地址已保存，尚未验证连接",
       );
       setServerDraft(url.origin);
-      configure({ server: url.origin });
     } else {
       setTested(scenario === "offline" ? "" : url.origin);
       setResult(scenario === "offline" ? "连接测试失败" : "连接成功");
     }
   }
+  return { busy, result, saved, tested, run, edit };
+}
+
+function Server({ server }: { server: ReturnType<typeof useServer> }) {
+  const { settings, serverDraft } = useApp();
+  const { busy, result, saved, tested, run, edit } = server;
   return (
     <section className="box">
       <h2>
@@ -153,13 +175,7 @@ function Server() {
           aria-label="服务器地址"
           value={serverDraft}
           placeholder="http://192.168.1.100:8888"
-          onChange={(e) => {
-            task.current++;
-            setBusy("");
-            setResult("");
-            setTested("");
-            setServerDraft(e.target.value);
-          }}
+          onChange={(e) => edit(e.target.value)}
         />
         <div className="wrap">
           <button className="action" type="button" disabled={!!busy} onClick={() => run(false)}>
@@ -172,34 +188,48 @@ function Server() {
           </button>
         </div>
       </form>
-      <p className="sub" id="testResult" role="status">
-        {result}
-      </p>
+      {result && (
+        <p className="sub" id="testResult" data-success={!!tested} role="status">
+          {result}
+        </p>
+      )}
+      {saved && (
+        <p className="sub" role="status">
+          {saved}
+        </p>
+      )}
     </section>
   );
 }
 
+// 设置页和启动提示共用同一次模拟检查结果。
+const notes = "优化阅读器缩放、章节切换和进度恢复。";
 function useUpdate() {
   const [busy, setBusy] = useState("");
   const [result, setResult] = useState("");
-  const [available, setAvailable] = useState(params.get("state") === "update");
+  const [available, setAvailable] = useState(
+    ["update", "required"].includes(params.get("state") ?? ""),
+  );
   async function check(install = false) {
+    if (busy) return;
+    setResult("");
     setBusy(install ? "正在下载并准备安装…" : "正在检查更新…");
     await wait();
     setBusy("");
     if (install) setAvailable(false);
-    setResult(install ? "已完成模拟更新" : available ? "发现新版本 v" + latest : "已是最新版本");
+    setResult(install ? "已完成模拟更新" : available ? "" : "已是最新版本");
   }
-  const download = (
-    <button className="action solid" disabled={!!busy} onClick={() => check(true)}>
-      <Icon name="download" />
-      下载并更新
-    </button>
-  );
-  return { busy, result, available, check, download };
+  return { busy, result, available, check };
 }
-function About() {
-  const { busy, result, available, check, download } = useUpdate();
+
+// 主导航换页时保留测试结果、进行中的保存和更新状态。
+export function useSettingsSession() {
+  return { server: useServer(), update: useUpdate() };
+}
+type Session = ReturnType<typeof useSettingsSession>;
+
+function About({ update }: { update: Session["update"] }) {
+  const { busy, result, available, check } = update;
   return (
     <section className="box">
       <h2>
@@ -209,8 +239,8 @@ function About() {
       <div className="wrap spread">
         <small>Comic v{version}</small>
         <div className="wrap">
-          <button className="action solid" disabled={!!busy} onClick={() => check()}>
-            {busy ? "检查中…" : "检查更新"}
+          <button className="action tonal" disabled={!!busy} onClick={() => check()}>
+            {busy === "正在检查更新…" ? "检查中…" : "检查更新"}
           </button>
           <a
             className="minor"
@@ -222,22 +252,26 @@ function About() {
           </a>
         </div>
       </div>
-      {busy ? (
-        <progress />
-      ) : (
-        <p id="updateResult" role="status">
-          {result || (available ? "发现新版本 v" + latest : "")}
-        </p>
+      {busy && <progress aria-label={busy} />}
+      {result && <p role="status">{result}</p>}
+      {available && (
+        <div className="updateNotes">
+          <p>发现新版本 v{latest}</p>
+          <p>{notes}</p>
+          <button className="action solid" disabled={!!busy} onClick={() => check(true)}>
+            <Icon name="download" />
+            下载并更新
+          </button>
+        </div>
       )}
-      {available && <div>{download}</div>}
     </section>
   );
 }
 
-export function UpdateGate() {
+export function UpdateGate({ update }: { update: Session["update"] }) {
   const { scenario, retry, setTray } = useApp();
   const required = scenario === "required";
-  const { busy, check } = useUpdate();
+  const { busy, check } = update;
   return (
     <section className="gate stack">
       <Icon name="system_update" />
@@ -246,6 +280,7 @@ export function UpdateGate() {
         当前版本 v{version} · 最新版本 v{latest}
       </p>
       {required && <p>最低支持版本 v{latest}</p>}
+      <p>{notes}</p>
       {busy && (
         <>
           {busy}
@@ -280,7 +315,7 @@ export function UpdateGate() {
   );
 }
 
-export function Settings() {
+export function Settings({ session }: { session: Session }) {
   const { settings, mobile, configure } = useApp();
   const drag = useRef(0);
   return (
@@ -333,8 +368,8 @@ export function Settings() {
           </h2>
           <ReadingChoices />
         </section>
-        <Server />
-        <About />
+        <Server server={session.server} />
+        <About update={session.update} />
       </div>
     </>
   );

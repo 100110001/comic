@@ -105,5 +105,10 @@ export function cardTitle(id: number) {
 export const age = (id: number) => (id * 11 + 4) % 120;
 export const newChapters = new Set([3, 17, 40, 52, 84, 104]);
 export const authorId = (id: number) => authors.indexOf(authors[id]);
-export const booksByAuthor = (id: number) => order.filter((book) => authors[book] === authors[id]);
+// 示例标题按原字符串排序，同名以漫画编号决胜，和服务端的默认顺序一致。
+export function compareTitles(a: number, b: number) {
+  return titles[a] === titles[b] ? a - b : titles[a] < titles[b] ? -1 : 1;
+}
+export const booksByAuthor = (id: number) =>
+  order.filter((book) => authors[book] === authors[id]).sort(compareTitles);
 export const order = titles.map((_, i) => i);

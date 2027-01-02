@@ -37,6 +37,10 @@ export function Tool({
     </button>
   );
 }
+export function SkeletonBlock({ width, height }: { width?: number; height: number }) {
+  return <span className="skeletonBlock" style={{ width, height }} />;
+}
+
 export function Status({
   message,
   retry,

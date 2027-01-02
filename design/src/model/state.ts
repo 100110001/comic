@@ -121,9 +121,9 @@ export function useController() {
       }),
     [settings.server, example],
   );
-  // 换书或离开阅读器前，先确认当前模拟服务器的断点已写入本机。
+  // 断点和搜索历史只有在写入本机成功后才更新界面。
   const checkpoint = useRef<(() => boolean) | null>(null);
-  function saveReading(change: Partial<Library>) {
+  function saveLocal(change: Partial<Library>) {
     const next = { ...books, [settings.server]: { ...library, ...change } };
     try {
       localStorage.setItem("design.books", JSON.stringify(next));
@@ -133,12 +133,19 @@ export function useController() {
     setBooks(next);
     return true;
   }
+  function saveHistory(history: string[], searching = false) {
+    if (!saveLocal({ history }))
+      notify(searching ? "搜索历史保存失败，搜索仍可继续" : "搜索历史保存失败，请重试");
+  }
   const [scenario, setScenario] = useState(params.get("state"));
   const [stack, setStack] = useState<Route[]>([home]);
   const route = stack[stack.length - 1];
   const [tab, setTab] = useState<Tab>("recent");
   const [filters, setFilters] = useState(defaults);
   const [shuffled, setOrder] = useState(order);
+  const [columns, setColumns] = useState(5);
+  // 返回列表时先恢复已加载数量，再由页面外壳恢复滚动位置。
+  const [loaded, setLoaded] = useState({ home: 0, search: 0 });
   const [searches, setSearches] = useState({
     home: { draft: "", query: "" },
     search: { draft: "", query: "" },
@@ -159,11 +166,10 @@ export function useController() {
   useEffect(() => {
     try {
       localStorage.setItem("design.books", JSON.stringify(books));
-      localStorage.setItem("design.settings", JSON.stringify(settings));
     } catch {
       notify("本机保存失败，请重试");
     }
-  }, [books, settings]);
+  }, [books]);
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("android", mobile);
@@ -179,6 +185,7 @@ export function useController() {
       if (view === "recent" || view === "fav" || view === "follows") setTab(view);
       if (clear) {
         setSearches((prev) => ({ ...prev, home: { draft: "", query: "" } }));
+        setLoaded((old) => ({ ...old, home: 0 }));
         scroll.current.delete("home");
       }
       setStack([{ ...home, view }]);
@@ -196,7 +203,10 @@ export function useController() {
     resume = page !== undefined,
   ) {
     transitionTo("push", () => {
-      if (view === "search") setSearches((prev) => ({ ...prev, search: { draft: "", query: "" } }));
+      if (view === "search") {
+        setSearches((prev) => ({ ...prev, search: { draft: "", query: "" } }));
+        setLoaded((old) => ({ ...old, search: 0 }));
+      }
       scroll.current.delete(String(stack.length + 1));
       setStack((old) => [...old, { view, id, sequence, page: page ?? 0, resume }]);
     });
@@ -208,17 +218,33 @@ export function useController() {
       setFullscreen(false);
     });
   }, [canBack]);
+  const preferences = useRef(settings);
   function configure(change: Partial<Settings>) {
-    if (change.server && change.server !== settings.server) {
+    // 测试或保存地址期间仍可切换主题，合并到最近一次写入成功的偏好上。
+    const previous = preferences.current;
+    const next = { ...previous, ...change };
+    try {
+      localStorage.setItem("design.settings", JSON.stringify(next));
+    } catch {
+      if (!change.server) notify("设置保存失败，请重试");
+      return false;
+    }
+    preferences.current = next;
+    if (change.server && change.server !== previous.server) {
       setFilters(defaults);
+      setOrder(order);
+      setLoaded({ home: 0, search: 0 });
+      setExpanded([]);
+      setReverse([]);
       setSearches({ home: { draft: "", query: "" }, search: { draft: "", query: "" } });
       setToast(undefined);
       scroll.current.clear();
     }
-    const apply = () => setSettings((old) => ({ ...old, ...change }));
-    const nextTheme = change.theme ?? settings.theme;
-    if (dark !== (nextTheme === 2 || (!nextTheme && systemDark))) transitionTo("theme", apply);
+    const apply = () => setSettings(preferences.current);
+    if (change.theme !== undefined && dark !== (next.theme === 2 || (!next.theme && systemDark)))
+      transitionTo("theme", apply);
     else apply();
+    return true;
   }
   const retry = () => setScenario(null);
   return {
@@ -230,7 +256,8 @@ export function useController() {
     library,
     update,
     checkpoint,
-    saveReading,
+    saveHistory,
+    saveReading: saveLocal,
     route,
     root,
     push,
@@ -240,6 +267,10 @@ export function useController() {
     setFilters,
     shuffled,
     setOrder,
+    columns,
+    setColumns,
+    loaded,
+    setLoaded,
     searches,
     setSearches,
     toast,

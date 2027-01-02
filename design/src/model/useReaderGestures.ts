@@ -2,18 +2,29 @@ import { useEffect, useRef, type PointerEvent as ReactPointer } from "react";
 import type { ReaderState } from "./reader";
 import { useApp } from "./state";
 
-type Drag = {
-  pointer: number;
-  node: HTMLElement;
+type Pan = {
   x: number;
   y: number;
   left: number;
   top: number;
+  axis?: "x" | "y";
+};
+type Drag = Pan & {
+  pointer: number;
+  node: HTMLElement;
   lastX: number;
   lastTime: number;
   velocity: number;
-  axis?: "x" | "y";
 };
+
+// 锁定首次拖动方向，避免横向看图时的轻微抖动触发续章。
+function panDelta(start: Pan, point: Touch | ReactPointer) {
+  const dx = start.x - point.clientX,
+    dy = start.y - point.clientY;
+  if (!start.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 6)
+    start.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+  return { dx, dy };
+}
 
 export function useReaderGestures(r: ReaderState) {
   const { mobile } = useApp();
@@ -22,6 +33,7 @@ export function useReaderGestures(r: ReaderState) {
   const pointer = useRef("");
   const pinch = useRef(0);
   const beyondEnd = useRef(false);
+  const afterPinch = useRef<Pan | null>(null);
   const touch = useRef<{ x: number; y: number; atEnd: boolean } | null>(null);
 
   useEffect(() => {
@@ -47,7 +59,10 @@ export function useReaderGestures(r: ReaderState) {
       if (!e.deltaY) return;
       if (e.ctrlKey) {
         e.preventDefault();
-        if (r.stream) r.setZoom(r.zoom * Math.exp(-e.deltaY / 600));
+        if (r.stream) {
+          const factor = Math.exp(-e.deltaY / 600);
+          r.setZoom((current) => current * factor);
+        }
         return;
       }
       const slot = (e.target as Element).closest<HTMLElement>(".pageSlot") ?? node;
@@ -63,6 +78,7 @@ export function useReaderGestures(r: ReaderState) {
     }
     function start(e: TouchEvent) {
       const t = e.touches;
+      afterPinch.current = null;
       beyondEnd.current = false;
       touch.current =
         t.length === 1
@@ -83,6 +99,16 @@ export function useReaderGestures(r: ReaderState) {
       if (t.length >= 2) {
         if (e.cancelable) e.preventDefault();
         if (t.length === 2 && pinch.current) r.setZoom(distance(t) / pinch.current);
+        return;
+      }
+      // 双指期间已阻止浏览器默认滚动。抬起一指后，接续剩余手指的拖动，直到全部松开。
+      const pan = afterPinch.current;
+      if (pan && t.length === 1) {
+        if (!e.cancelable) return;
+        e.preventDefault();
+        const { dx, dy } = panDelta(pan, t[0]);
+        if (pan.axis === "x") node.scrollLeft = pan.left + dx;
+        if (pan.axis === "y") node.scrollTop = pan.top + dy;
         return;
       }
       const origin = touch.current;
@@ -106,6 +132,16 @@ export function useReaderGestures(r: ReaderState) {
       }
     }
     function end(event: TouchEvent) {
+      const remaining = event.touches;
+      afterPinch.current =
+        event.type === "touchend" && pinch.current && remaining.length === 1
+          ? {
+              x: remaining[0].clientX,
+              y: remaining[0].clientY,
+              left: node.scrollLeft,
+              top: node.scrollTop,
+            }
+          : null;
       // 等该次手势结束再换书，防止惯性把新书第一页推走。
       if (
         event.type === "touchend" &&
@@ -153,16 +189,12 @@ export function useReaderGestures(r: ReaderState) {
   function onPointerMove(e: ReactPointer<HTMLDivElement>) {
     const d = drag.current;
     if (!d || d.pointer !== e.pointerId) return;
-    const dx = d.x - e.clientX,
-      dy = d.y - e.clientY;
-    if (!d.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 6)
-      d.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    const { dx, dy } = panDelta(d, e);
     if (!d.axis) return;
     const dt = e.timeStamp - d.lastTime;
     if (dt > 0) d.velocity = (1000 * (d.lastX - e.clientX)) / dt;
     d.lastX = e.clientX;
     d.lastTime = e.timeStamp;
-    // 纵向阅读和横向平移分开识别，避免横拖时的细小抖动触发续章。
     if (e.pointerType === "touch" && (r.stream || d.axis === "y")) return;
     if (d.axis === "x") d.node.scrollLeft = d.left + dx;
     else d.node.scrollTop = d.top + dy;

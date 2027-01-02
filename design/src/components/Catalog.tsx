@@ -82,30 +82,40 @@ export function Tile({
   );
 }
 
+function LoadingTiles({ count }: { count: number }) {
+  return Array.from({ length: count }, (_, i) => (
+    <div className="tile skeleton" key={i} aria-label={i === 0 ? "正在加载漫画" : undefined}>
+      <span className="cover" />
+      <span className="metadata">
+        <span className="caption" />
+        <span />
+        <span className="count" />
+      </span>
+    </div>
+  ));
+}
+
 export function Grid({
   ids,
   empty = "书库里还没有漫画",
   sequence = false,
+  limit = ids.length,
+  loadingMore = false,
 }: {
   ids: number[];
   empty?: string;
   sequence?: boolean;
+  limit?: number;
+  loadingMore?: boolean;
 }) {
-  const { scenario, retry, route } = useApp();
-  if (scenario === "error") return <Status message="加载失败，请检查服务器连接" retry={retry} />;
+  const { scenario, retry, route, searches, columns } = useApp();
+  const searching = route.view === "search" || (route.view === "home" && !!searches.home.query);
+  if (scenario === "error" || (scenario === "search-error" && searching))
+    return <Status message={searching ? "搜索失败" : "加载失败"} retry={retry} />;
   if (scenario === "loading")
     return (
       <section className="grid" aria-label="正在加载漫画">
-        {Array.from({ length: 21 }, (_, i) => (
-          <div className="tile skeleton" key={i}>
-            <span className="cover" />
-            <span className="metadata">
-              <span className="caption" />
-              <span />
-              <span className="count" />
-            </span>
-          </div>
-        ))}
+        <LoadingTiles count={columns * 3} />
       </section>
     );
   if (!ids.length || scenario === "empty")
@@ -121,9 +131,10 @@ export function Grid({
     );
   return (
     <section className="grid">
-      {ids.map((id) => (
+      {ids.slice(0, limit).map((id) => (
         <Tile key={id} id={id} sequence={sequence ? ids : undefined} />
       ))}
+      {loadingMore && <LoadingTiles count={columns} />}
     </section>
   );
 }
