@@ -103,6 +103,38 @@ test("从前两次迁移升级时保留断点原值及时间，重复执行不�
   }
 });
 
+test("原图删除后快照保留阅读断点，恢复后同章新增图片不复用原图 ID", async (t) => {
+  const file = isolated(t);
+  initializeStorage(file);
+  const { sqlite } = openStorage(file, false);
+  try {
+    sqlite.exec(`INSERT INTO comics(title) VALUES('书');
+      INSERT INTO chapters(comic_id,title) VALUES(1,'章');
+      INSERT INTO images(id,chapter_id,filename,path) VALUES(11,1,'旧.jpg','旧.jpg');
+      INSERT INTO reading_progress(comic_id,chapter_id,image_id,page_number,revision)
+      VALUES(1,1,11,0,99);
+      DELETE FROM images WHERE id=11`);
+  } finally {
+    sqlite.close();
+  }
+  await backupStorage(file, file + ".bak");
+  await backupStorage(file + ".bak", file + ".restore");
+  const restored = openStorage(file + ".restore", false).sqlite;
+  try {
+    const inserted = restored
+      .prepare("INSERT INTO images(chapter_id,filename,path) VALUES(1,'新.jpg','新.jpg')")
+      .run();
+    assert.ok(inserted.lastInsertRowid > 11);
+    const progress = restored
+      .prepare("SELECT image_id,page_number,revision FROM reading_progress WHERE comic_id=1")
+      .get();
+    assert.deepEqual({ ...progress }, { image_id: 11, page_number: 0, revision: 99 });
+    assert.deepEqual(restored.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally {
+    restored.close();
+  }
+});
+
 test("漫画目录的链接别名不能用于建库或备份", async (t) => {
   const file = isolated(t);
   const alias = path.join(path.dirname(file), "alias");
