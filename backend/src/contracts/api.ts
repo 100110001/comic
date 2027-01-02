@@ -140,7 +140,7 @@ export interface ApiEndpoints {
   "GET /api/admin/maintenance/jobs": JsonEndpoint<
     MaintenanceSummary[],
     never,
-    { imports?: "1" }
+    { imports?: "1"; tools?: "1" }
   > & {
     headers: MaintenanceHeaders;
   };

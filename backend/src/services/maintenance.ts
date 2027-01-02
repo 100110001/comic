@@ -41,7 +41,11 @@ let stopping = false;
 function serializeJob(job: Job) {
   const data = maintenanceJobSchema.parse(job);
   if (data.status !== "succeeded" && data.status !== "failed") return data;
-  if (data.operation === "import-selected" && data.result) {
+  if (
+    (data.operation === "import-selected" ||
+      data.operation === "apply-review") &&
+    data.result
+  ) {
     const { items } = data.result;
     const succeeded = items.filter((item) => item.ok).length;
     data.counts = { succeeded, failed: items.length - succeeded };
@@ -82,7 +86,24 @@ export function startMaintenance(
       "已有维护任务运行、正在收尾或服务正在停止，请稍后再试",
     );
   let workerInput: WorkerMaintenanceInput;
-  if (input.operation === "sync") {
+  if (input.operation === "review") workerInput = input;
+  else if (input.operation === "apply-review") {
+    const source = jobs.get(input.previewId);
+    const preview = source && maintenanceJobSchema.parse(source);
+    if (
+      !preview ||
+      preview.operation !== "review" ||
+      preview.status !== "succeeded" ||
+      !preview.result?.stamp ||
+      !reportAvailable(preview.id)
+    )
+      throw new ServiceError("conflict", "预览无效或已使用，请重新核对");
+    workerInput = {
+      operation: "apply-review",
+      scope: preview.result.scope,
+      stamp: preview.result.stamp,
+    };
+  } else if (input.operation === "sync") {
     const preview = jobs.get(input.previewId);
     if (
       !preview ||
@@ -150,6 +171,7 @@ export function startMaintenance(
   else workerInput = { operation: input.operation };
   const writes =
     input.operation === "sync" ||
+    input.operation === "apply-review" ||
     input.operation === "fix-chapter-order" ||
     input.operation === "import-selected";
   const job: Job = {
@@ -172,6 +194,7 @@ export function startMaintenance(
     env: {
       ...process.env,
       COMIC_JOB_REPORT:
+        input.operation === "review" ||
         input.operation === "library-health" ||
         input.operation === "preview-missing"
           ? allocateReport(job.id)
@@ -189,6 +212,7 @@ export function startMaintenance(
       ),
     },
   });
+  if (input.operation === "apply-review") expireReport(input.previewId);
   active = child;
   // worker必须收到IPC才执行；先暂停主进程缓存，再发送写操作。
   const finishCache = writes ? beginMaintenanceCache() : undefined;

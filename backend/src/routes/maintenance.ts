@@ -1,3 +1,4 @@
+import { maintenanceInput } from "../contracts/maintenance-input.ts";
 import { workspaceAuth } from "../middleware/maintenance-auth.ts";
 import {
   workspaceController,
@@ -42,7 +43,18 @@ maintenanceRouter.use(maintenanceAuth);
 maintenanceRouter.post(
   "/jobs",
   captureRoute,
-  requireWritable,
+  (c, next) => {
+    const p = maintenanceInput.safeParse(c.get("body"));
+    return p.success &&
+      [
+        "review",
+        "library-health",
+        "preview-missing",
+        "preview-organize",
+      ].includes(p.data.operation)
+      ? next()
+      : requireWritable(c, next);
+  },
   createMaintenanceController,
 );
 maintenanceRouter.get("/jobs", captureRoute, listMaintenanceController);

@@ -79,7 +79,10 @@ export function listMaintenanceController(c: HttpContext) {
   // 旧管理端遇到未知任务类型会拒绝整份列表，只有新管理端主动请求导入记录。
   const scope = c.get("importScope");
   const jobs = listMaintenanceJobs().filter(
-    (job) => !scope || scope.jobs.has(job.id),
+    (job) =>
+      (!scope || scope.jobs.has(job.id)) &&
+      (c.req.query("tools") === "1" ||
+        !["review", "apply-review"].includes(job.operation)),
   );
   return apiOk(
     "GET /api/admin/maintenance/jobs",

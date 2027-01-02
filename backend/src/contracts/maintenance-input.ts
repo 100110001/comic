@@ -1,3 +1,4 @@
+import { reviewInput, applyReview, applyWorker } from "./review.ts";
 import {
   previewImportInput,
   selectImportInput,
@@ -20,6 +21,8 @@ const preview = z
 export const maintenanceInput = z.discriminatedUnion("operation", [
   previewImportInput,
   selectImportInput,
+  reviewInput,
+  applyReview,
   preview,
   z
     .object({
@@ -39,6 +42,8 @@ export type MaintenanceInput = z.infer<typeof maintenanceInput>;
 export const workerMaintenanceInput = z.discriminatedUnion("operation", [
   previewImportInput,
   workerImportInput,
+  reviewInput,
+  applyWorker,
   preview,
   z
     .object({

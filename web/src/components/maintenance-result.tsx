@@ -26,7 +26,7 @@ const cacheLabels = {
   skipped: "已跳过，请检查写权限和数据库状态",
 };
 export function MaintenanceResult({ job }: { job: Job }) {
-  if (!job.result) return null;
+  if (!job.result || job.operation === "review" || job.operation === "apply-review") return null;
   if (job.operation === "preview-import")
     return (
       <p className="mt-3">

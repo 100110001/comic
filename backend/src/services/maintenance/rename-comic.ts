@@ -1,3 +1,4 @@
+import type { AddRow } from "./report.ts";
 import { prepareRows } from "../../db/sqlite.ts";
 import fs from "node:fs";
 import path from "node:path";
@@ -152,6 +153,7 @@ export async function renameComic(
   id: number,
   folder?: string,
   confirm?: string,
+  review?: { add?: AddRow },
 ) {
   return withImportLock(confirm ? "write" : "read", async (sqlite) => {
     const readBook = prepareRows<[number], Book>(
@@ -179,7 +181,7 @@ export async function renameComic(
         "仅核对相对文件名，无法证明内容相同。请在各设备的详情 → 书库管理 → 改名影响中核对本机记录。",
     };
     if (folder === undefined) {
-      if (confirm) throw Error("需要明确指定新目录");
+      if (confirm && !review) throw Error("需要明确指定新目录");
       const others = prepareRows<[number], { cover_path: string | null }>(
         sqlite,
         "SELECT cover_path FROM comics WHERE id<>?",
@@ -192,7 +194,15 @@ export async function renameComic(
         if (name) known.add(name);
       }
       const options = renameCandidates(config.library, book, pages, known);
-      return { kind: "candidates" as const, data: { ...context, ...options } };
+      if (review && options.candidates.length === 1)
+        folder = options.candidates[0]!;
+      else {
+        if (confirm) throw Error("候选变化");
+        return {
+          kind: "candidates" as const,
+          data: { ...context, ...options },
+        };
+      }
     }
     const target = parseFolderName(folder);
     const findCollision = sqlite.prepare(
@@ -212,6 +222,20 @@ export async function renameComic(
       identity,
     );
     if (!confirm) {
+      if (review?.add)
+        for (const [index, page] of pages.entries()) {
+          const before = config.library.resolve(page.path)!.relative,
+            after = config.library.resolve(plan.updates[index]!.path)!.relative;
+          review.add({
+            book: book.title,
+            kind: "改名关联",
+            comicId: id,
+            file: before.split("/").slice(2).join("/"),
+            before,
+            after,
+            advice: "仅更改索引，图片 ID " + page.id + " 保持不变",
+          });
+        }
       return {
         kind: "preview" as const,
         data: {
