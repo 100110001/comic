@@ -383,6 +383,7 @@ export type HealthResult = {
 };
 
 export type MaintenanceJobBase = {
+  counts: { succeeded: number; failed: number } | null;
   progress: { current: number; total: number; bytes: number; totalBytes: number } | null;
   id: string;
   status: "failed" | "finalizing" | "interrupted" | "running" | "succeeded";

@@ -1,4 +1,6 @@
-import { Link } from "react-router-dom";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { displayStatus, duration } from "@/lib/maintenance-status";
+import { Link, useSearchParams } from "react-router-dom";
 import { bytes as formatBytes } from "@/lib/browser-import";
 import { MaintenanceResult } from "@/components/maintenance-result";
 import {
@@ -37,6 +39,11 @@ import {
 type WriteInput = Extract<MaintenanceInput, { confirmed: true }>;
 
 export function MaintenancePage() {
+  const [search, setSearch] = useSearchParams();
+  const tab = search.get("tab") === "sync" ? "sync" : "health";
+  const [login, setLogin] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  const pending = useRef<AbortController | null>(null);
   const [input, setInput] = useState("");
   const [token, setAdmin] = useState("");
   const [jobs, setJobs] = useState<MaintenanceSummary[]>([]);
@@ -54,19 +61,36 @@ export function MaintenancePage() {
   const isActive = (job: MaintenanceSummary) =>
     job.status === "running" || job.status === "finalizing" || job.terminationPending;
   const active = jobs.some(isActive);
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [active]);
+  useEffect(
+    () => () => {
+      revision.current++;
+      pending.current?.abort();
+    },
+    [],
+  );
   const visible = jobs.filter(
     (job) =>
       filter === "all" ||
       (isActive(job)
         ? filter === "active"
         : filter === "failed"
-          ? job.status === "failed" || job.status === "interrupted"
-          : job.status === filter),
+          ? displayStatus(job) === "failed" || job.status === "interrupted"
+          : displayStatus(job) === filter),
   );
   const selectedJob = jobs.find((job) => job.id === selected);
 
   const resetConnection = useCallback(() => {
     revision.current++;
+    pending.current?.abort();
+    pending.current = null;
+    setSubmitting(false);
+    setLogin(false);
+    setAdmin("");
     setInput("");
     setJobs([]);
     setDetail(null);
@@ -78,10 +102,13 @@ export function MaintenancePage() {
     setDetailError("");
     setFilter("all");
   }, []);
+  useEffect(() => {
+    window.addEventListener("pagehide", resetConnection);
+    return () => window.removeEventListener("pagehide", resetConnection);
+  }, [resetConnection]);
   const disconnectUnauthorized = useCallback(
     (cause: MaintenanceUnauthorized) => {
       resetConnection();
-      setAdmin("");
       setError(cause.message + "。请核对维护凭据后重新连接。");
     },
     [resetConnection],
@@ -100,6 +127,7 @@ export function MaintenancePage() {
       try {
         const data = await listJobs(token, controller.signal);
         if (!stopped && started === revision.current) {
+          setNow(Date.now());
           setJobs(data);
           setUpdated(new Date().toLocaleTimeString());
           setConnectionError("");
@@ -176,6 +204,7 @@ export function MaintenancePage() {
     setError("");
     const started = revision.current;
     const controller = new AbortController();
+    pending.current = controller;
     const timer = setTimeout(() => controller.abort(), 10000);
     try {
       const data = await submitJob(operation, token, controller.signal);
@@ -184,6 +213,7 @@ export function MaintenancePage() {
       revision.current++;
       setDetail(null);
       setDetailError("");
+      setNow(Date.now());
       setJobs((previous) => [data, ...previous.filter((job) => job.id !== data.id)].slice(0, 20));
       setSelected(data.id);
     } catch (cause) {
@@ -196,7 +226,10 @@ export function MaintenancePage() {
       );
     } finally {
       clearTimeout(timer);
-      setSubmitting(false);
+      if (pending.current === controller) {
+        pending.current = null;
+        setSubmitting(false);
+      }
     }
   }
 
@@ -207,139 +240,194 @@ export function MaintenancePage() {
       panel?.scrollIntoView({ block: "start" });
     }
   }, [selected, detailAttempt]);
-  const disabled = !token || !updated || !!connectionError || submitting || active;
+  const busy = !!token && (!updated || !!connectionError || submitting || active);
+  const disabled = !token || busy;
+  const withConnection = (action: () => void) => {
+    if (!token) setLogin(true);
+    else if (!busy) action();
+  };
+  const statusLabels = { ...states, waiting: "等待启动", partial: "部分完成" };
   return (
     <div className="space-y-4">
-      <Panel
-        title="维护连接"
-        action={
-          <output className="muted">
-            {!token
-              ? "尚未连接"
-              : connectionError
-                ? "连接异常"
-                : !updated
-                  ? "正在连接"
-                  : submitting
-                    ? "正在提交"
-                    : active
-                      ? "维护任务进行中"
-                      : "已连接"}
-            {updated && " · 更新于 " + updated}
-          </output>
-        }
+      <Tabs
+        value={tab}
+        onValueChange={(value) => {
+          const next = new URLSearchParams(search);
+          if (value === "sync") next.set("tab", "sync");
+          else next.delete("tab");
+          setSearch(next);
+        }}
       >
-        {token ? (
-          <div className="tool-row">
-            <p className="muted">
-              {connectionError
-                ? "列表可能已过时，请等待连接恢复。"
-                : active
-                  ? "运行、缓存收尾或待终止期间不能启动新任务。"
-                  : "凭据仅在当前页面有效，断开或离开页面后清除。"}
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <TabsList variant="line" aria-label="维护操作">
+            <TabsTrigger value="health">书库体检</TabsTrigger>
+            <TabsTrigger value="sync">全库同步</TabsTrigger>
+          </TabsList>
+          <div className="flex flex-wrap items-center gap-2">
+            {token && (
+              <output className="muted">
+                {connectionError
+                  ? "连接异常"
+                  : !updated
+                    ? "正在连接"
+                    : submitting
+                      ? "正在提交"
+                      : active
+                        ? "任务进行中"
+                        : "已连接"}
+                {updated && <span className="hidden sm:inline"> · {updated}</span>}
+              </output>
+            )}
             <Button
               variant="outline"
-              disabled={submitting}
-              onClick={() => {
-                resetConnection();
-                setAdmin("");
-              }}
+              size="sm"
+              onClick={() => (token ? resetConnection() : setLogin(true))}
             >
-              断开
+              {token ? "断开" : "连接维护"}
             </Button>
           </div>
-        ) : (
-          <form
-            className="filters"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (input.trim().length >= 32) {
-                setError("");
-                setAdmin(input.trim());
-              }
-            }}
-          >
-            <Label htmlFor="maintenance-token">维护凭据</Label>
-            <Input
-              id="maintenance-token"
-              type="password"
-              autoComplete="off"
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              placeholder="服务端 MAINTENANCE_TOKEN"
-            />
-            <Button type="submit" disabled={input.trim().length < 32}>
-              连接
-            </Button>
-          </form>
-        )}
+        </div>
         {(error || connectionError) && (
-          <p role="alert" className="mt-3 text-destructive">
+          <p role="alert" className="text-destructive">
             {error || connectionError}
           </p>
         )}
-      </Panel>
-      <Panel
-        title="书库健康检查"
-        action={
-          <Button disabled={disabled} onClick={() => void submit({ operation: "library-health" })}>
-            检查书库
-          </Button>
-        }
-      >
-        <p>检查空章节、未入库图片、失效索引、疑似重复目录和文件名跳号。只读检查，不会自动修复。</p>
-        <Link to="/import" className="quick-action mt-2">
-          添加新书或章节请前往「导入漫画」
-        </Link>
-      </Panel>
-      <Panel
-        title="同步书库"
-        action={
-          <Button disabled={disabled} onClick={() => void submit({ operation: "preview-missing" })}>
-            预览缺失漫画
-          </Button>
-        }
-      >
-        <p>先预览缺失漫画，再从结果中确认同步。仅接受「漫画 / original / 章节 / 图片」。</p>
-        <p className="muted mt-2">
-          同步和排序修复会更新数据库，关闭页面不会取消任务。同步受 10 本或 20% 的数量保护限制。
-        </p>
-        <details className="maintenance-tools">
-          <summary>
-            其他维护工具 <span className="muted">目录整理预览、章节排序修复</span>
-          </summary>
-          <div className="tool-list">
-            <div className="tool-row">
-              <div>
-                <h3>目录整理预览</h3>
-                <p className="muted">查看迁入 original 的建议，不移动文件。</p>
+        <Dialog
+          open={login}
+          onOpenChange={(open) => {
+            setLogin(open);
+            if (!open) setInput("");
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>连接书库维护</DialogTitle>
+              <DialogDescription>
+                输入服务端 MAINTENANCE_TOKEN。切换标签保持连接，离开书库维护后清除凭据。
+              </DialogDescription>
+            </DialogHeader>
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const value = input.trim();
+                if (value.length < 32 || value.length > 256) return;
+                setInput("");
+                setLogin(false);
+                setError("");
+                setAdmin(value);
+              }}
+            >
+              <div className="space-y-2">
+                <Label htmlFor="maintenance-token">维护凭据</Label>
+                <Input
+                  id="maintenance-token"
+                  type="password"
+                  autoComplete="off"
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                  placeholder="32 至 256 个字符"
+                />
               </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setInput("");
+                    setLogin(false);
+                  }}
+                >
+                  取消
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={input.trim().length < 32 || input.trim().length > 256}
+                >
+                  连接
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+        <TabsContent value="health">
+          <Panel
+            title="检查书库"
+            action={
               <Button
-                variant="outline"
-                disabled={disabled}
-                onClick={() => void submit({ operation: "preview-organize" })}
+                disabled={busy}
+                onClick={() => withConnection(() => void submit({ operation: "library-health" }))}
               >
-                预览目录整理
+                开始检查
               </Button>
-            </div>
-            <div className="tool-row">
-              <div>
-                <h3>章节排序修复</h3>
-                <p className="muted">按现有规则重算章节顺序，更新数据库；不移动原文件。</p>
+            }
+          >
+            <p>
+              检查空章节、未入库图片、失效索引、疑似重复目录和文件名跳号。只读检查，不会自动修复。
+            </p>
+            <Link to="/import" className="quick-action mt-2">
+              添加新书或章节请前往「导入漫画」
+            </Link>
+            <details className="maintenance-tools">
+              <summary>
+                其他维护工具 <span className="muted">目录整理预览、章节排序修复</span>
+              </summary>
+              <div className="tool-list">
+                <div className="tool-row">
+                  <div>
+                    <h3>目录整理预览</h3>
+                    <p className="muted">查看迁入 original 的建议，不移动文件。</p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      withConnection(() => void submit({ operation: "preview-organize" }))
+                    }
+                  >
+                    预览目录整理
+                  </Button>
+                </div>
+                <div className="tool-row">
+                  <div>
+                    <h3>章节排序修复</h3>
+                    <p className="muted">按现有规则重算章节顺序，更新数据库；不移动原文件。</p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      withConnection(() =>
+                        setConfirmation({ operation: "fix-chapter-order", confirmed: true }),
+                      )
+                    }
+                  >
+                    修复章节排序
+                  </Button>
+                </div>
               </div>
+            </details>
+          </Panel>
+        </TabsContent>
+        <TabsContent value="sync">
+          <Panel
+            title="同步前预览"
+            action={
               <Button
-                variant="outline"
-                disabled={disabled}
-                onClick={() => setConfirmation({ operation: "fix-chapter-order", confirmed: true })}
+                disabled={busy}
+                onClick={() => withConnection(() => void submit({ operation: "preview-missing" }))}
               >
-                修复章节排序
+                预览缺失漫画
               </Button>
-            </div>
-          </div>
-        </details>
-      </Panel>
-
+            }
+          >
+            <p>先预览缺失漫画，再从结果中确认同步。仅接受「漫画 / original / 章节 / 图片」。</p>
+            <p className="muted mt-2">
+              缺失超过 10 本或原可见漫画的 20% 时，系统会阻止同步。关闭页面不会取消已提交的任务。
+            </p>
+          </Panel>
+        </TabsContent>
+      </Tabs>
       {selected && (
         <Panel
           id="job-result"
@@ -357,6 +445,13 @@ export function MaintenancePage() {
           }
           title={selectedJob ? `${labels[selectedJob.operation]}结果` : "任务结果"}
         >
+          {selectedJob && (
+            <p>
+              {statusLabels[displayStatus(selectedJob)]} · {duration(selectedJob, now)}
+              {selectedJob.counts &&
+                ` · 成功 ${selectedJob.counts.succeeded} 本 · 失败 ${selectedJob.counts.failed} 本`}
+            </p>
+          )}
           <p className="muted break-all">任务编号：{selected}</p>
           {detailError && (
             <div className="mt-3 flex items-center gap-3">
@@ -377,28 +472,30 @@ export function MaintenancePage() {
               已请求终止，尚未确认维护进程退出；暂不能启动新任务。
             </p>
           )}
-          {selectedJob?.status === "running" && (
+          {selectedJob?.status === "running" && selectedJob.stage !== "starting" && (
             <p className="mt-3">
               正在执行：{stages[selectedJob.stage ?? "starting"] ?? "处理中"}。
             </p>
           )}
-          {selectedJob?.status === "running" && selectedJob.progress && (
-            <output>
-              {selectedJob.progress.current > 0
-                ? "第 " +
-                  selectedJob.progress.current +
-                  " / " +
-                  selectedJob.progress.total +
-                  " 本 · 已复制并校验 "
-                : "正在复核所选 " + selectedJob.progress.total + " 本 "}
-              {selectedJob.progress.totalBytes > 0 && (
-                <>
-                  {formatBytes(selectedJob.progress.bytes)} /{" "}
-                  {formatBytes(selectedJob.progress.totalBytes)}
-                </>
-              )}
-            </output>
-          )}
+          {selectedJob?.status === "running" &&
+            selectedJob.progress &&
+            (selectedJob.operation !== "sync" || selectedJob.stage === "import") && (
+              <output>
+                {selectedJob.progress.current > 0
+                  ? "第 " +
+                    selectedJob.progress.current +
+                    " / " +
+                    selectedJob.progress.total +
+                    " 本"
+                  : "正在复核所选 " + selectedJob.progress.total + " 本 "}
+                {selectedJob.progress.totalBytes > 0 && (
+                  <>
+                    · 已复制并校验 {formatBytes(selectedJob.progress.bytes)} /{" "}
+                    {formatBytes(selectedJob.progress.totalBytes)}
+                  </>
+                )}
+              </output>
+            )}
           {selectedJob?.status === "finalizing" && (
             <p className="mt-3">正在处理主服务缓存，完成前不能启动新任务。</p>
           )}
@@ -452,31 +549,44 @@ export function MaintenancePage() {
               all: "全部状态",
               active: "进行中",
               succeeded: "已完成",
+              partial: "部分完成",
               failed: "失败 / 中断",
             }}
           />
         }
         note="保留最近 20 条记录，服务重启后清空，任务不会自动重放。"
       >
-        <Table>
+        <Table className="maintenance-history">
           <TableHeader>
             <TableRow>
               <TableHead>操作</TableHead>
               <TableHead>开始时间</TableHead>
+              <TableHead>耗时</TableHead>
               <TableHead>状态</TableHead>
               <TableHead>结果</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {visible.map((job) => (
-              <TableRow key={job.id}>
+              <TableRow className="maintenance-row" key={job.id}>
                 <TableCell>{labels[job.operation]}</TableCell>
                 <TableCell>{new Date(job.startedAt).toLocaleString()}</TableCell>
                 <TableCell>
+                  <span className="xl:hidden">耗时 </span>
+                  {duration(job, now)}
+                </TableCell>
+                <TableCell>
                   <Badge variant="secondary" className="text-sm">
-                    {states[job.status]}
+                    {statusLabels[displayStatus(job)]}
                   </Badge>
-                  {job.stage && <span className="ml-2">{stages[job.stage] ?? job.stage}</span>}
+                  {job.stage && job.stage !== "starting" && (
+                    <span className="ml-2">{stages[job.stage] ?? job.stage}</span>
+                  )}
+                  {job.counts && (
+                    <span className="muted block">
+                      成功 {job.counts.succeeded} 本 · 失败 {job.counts.failed} 本
+                    </span>
+                  )}
                 </TableCell>
                 <TableCell>
                   <Button
@@ -496,7 +606,7 @@ export function MaintenancePage() {
             ))}
             {!visible.length && (
               <TableRow>
-                <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">
+                <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
                   {!updated
                     ? "连接后查看任务记录"
                     : jobs.length

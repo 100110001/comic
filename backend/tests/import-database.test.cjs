@@ -20,14 +20,14 @@ const {
   closeStorage,
   backupStorage,
 } = require("../dist/db/storage");
-const { seed, syncComics } = require("../dist/scripts/seed");
-const { scanComics } = require("../dist/scripts/scan");
-const { previewMissing } = require("../dist/scripts/preview-missing");
+const { seed, syncComics } = require("../dist/services/maintenance/seed");
+const { scanComics } = require("../dist/services/maintenance/scan");
+const { previewMissing } = require("../dist/services/maintenance/preview-missing");
 const {
   acquireLocalMaintenanceLock,
 } = require("../dist/utils/local-maintenance-lock");
-const { fixChapterOrder } = require("../dist/scripts/fix-chapter-order");
-const { renameComic } = require("../dist/scripts/rename-comic");
+const { fixChapterOrder } = require("../dist/services/maintenance/fix-chapter-order");
+const { renameComic } = require("../dist/services/maintenance/rename-comic");
 after(() => {
   closeStorage();
   process.chdir(cwd);
@@ -94,6 +94,48 @@ function isolatedCli() {
   );
   return dir;
 }
+
+test("工作进程直接同步并仅记录一次历史，无效命令在校验阶段停止", async (t) => {
+  library(t);
+  const { one } = fixture(t);
+  diskBook("样本");
+  const { confirmation } = await previewMissing();
+  const dir = isolatedCli();
+  const history = path.join(dir, "data", "sync-history");
+  const records = () => fs.readdirSync(history).map((name) =>
+    JSON.parse(fs.readFileSync(path.join(history, name), "utf8")),
+  );
+  const bad = spawnSync(process.execPath, ["dist/scripts/sync.js", "--confirm-missing", "bad"], {
+    cwd: dir, encoding: "utf8", timeout: 10000,
+  });
+  assert.equal(bad.status, 1, bad.stderr);
+  assert.deepEqual(records().map((r) => r.stage), ["validate"]);
+  assert.equal(one("SELECT count(*) AS n FROM comics").n, 0);
+
+  const child = require("node:child_process").fork("dist/scripts/maintenance-worker.js", [], {
+    cwd: dir, timeout: 15000, silent: true, execArgv: [],
+  });
+  child.stderr.resume();
+  const messages = [];
+  let stdout = "";
+  child.stdout.on("data", (chunk) => { stdout += chunk; });
+  child.on("message", (message) => messages.push(message));
+  const exit = require("node:events").once(child, "close");
+  child.send({ operation: "sync", confirmation });
+  assert.equal((await exit)[0], 0);
+  assert.equal(stdout, "");
+  const result = messages.at(-1);
+  assert.equal(result.type, "result");
+  assert.equal(result.ok, true);
+  assert.equal(result.data.database, "completed");
+  assert.equal(result.data.scannedComics, 1);
+  assert.equal(messages.some((m) => m.stage === "import" && m.progress?.current === 1 && m.progress.total === 1), true);
+  assert.equal(JSON.stringify(messages).includes(root), false);
+  assert.equal(records().length, 2);
+  assert.deepEqual(records().find((r) => r.runId === result.data.runId), result.data);
+  assert.equal(one("SELECT count(*) AS n FROM comics").n, 1);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, "data", "scan.json"))).length, 1);
+});
 
 test("独立排序命令加载 .env 的库路径、只读开关与锁目录", (t) => {
   const dir = isolatedCli();
@@ -689,7 +731,7 @@ test("只读模式允许健康检查和预览，禁止扫描写入和修复", as
   diskBook("书");
   process.env.COMIC_DB_READ_ONLY = "1";
   const health =
-    await require("../dist/scripts/library-health").libraryHealth();
+    await require("../dist/services/maintenance/library-health").libraryHealth();
   assert.equal(health.images, 1);
   assert.equal((await previewMissing()).scannedComics, 1);
   await assert.rejects(
@@ -702,7 +744,7 @@ test("只读模式允许健康检查和预览，禁止扫描写入和修复", as
   );
   await assert.rejects(fixChapterOrder(), /只读/);
   await assert.rejects(renameComic(1, "新目录", "a".repeat(64)), /只读/);
-  const { organizeComic } = require("../dist/scripts/organize");
+  const { organizeComic } = require("../dist/services/maintenance/organize");
   const dir = path.join(root, "待整理");
   fs.mkdirSync(dir);
   const image = path.join(dir, "001.jpg");
@@ -776,25 +818,23 @@ test("改名保留收藏、进度和原 ID，换库拒绝旧确认，图片更�
   await seed(scanComics(root), root);
   assert.equal(one("SELECT path FROM images WHERE id=1").path, "");
   assert.equal(
-    (await require("../dist/scripts/library-health").libraryHealth()).total,
+    (await require("../dist/services/maintenance/library-health").libraryHealth()).total,
     0,
   );
   db.exec(`INSERT INTO favorites(comic_id) VALUES(1);
     INSERT INTO reading_progress(comic_id,chapter_id,page_number,revision,image_id) VALUES(1,1,0,8,1);
     UPDATE images SET width=200,height=300;`);
   fs.renameSync(path.join(root, "旧书"), path.join(root, "新书"));
-  let confirmation;
-  t.mock.method(console, "log", (line) => {
-    if (line.startsWith("{")) confirmation = JSON.parse(line).confirmation;
-  });
-  await renameComic(1, "新书");
+  const preview = await renameComic(1, "新书");
+  assert.equal(preview.kind, "preview");
+  let confirmation = preview.data.confirmation;
   assert.match(confirmation, /^[0-9a-f]{64}$/);
   await withRestoredCopy(async () => {
     await assert.rejects(renameComic(1, "新书", confirmation), /预览已变化/);
   });
   db.exec("UPDATE library_state SET identity='new-library'");
   await assert.rejects(renameComic(1, "新书", confirmation), /预览已变化/);
-  await renameComic(1, "新书");
+  confirmation = (await renameComic(1, "新书")).data.confirmation;
   const v = generation();
   // 模拟逐图核对期间另一连接提交了新的进度，不能长时间挡住写入或按旧状态确认。
   const stat = fs.statSync;
@@ -808,7 +848,7 @@ test("改名保留收藏、进度和原 ID，换库拒绝旧确认，图片更�
   assert.equal(one("SELECT revision FROM reading_progress").revision, 9);
   assert.equal(one("SELECT title FROM comics WHERE id=1").title, "旧书");
   assert.equal(generation(), v);
-  await renameComic(1, "新书");
+  confirmation = (await renameComic(1, "新书")).data.confirmation;
   db.exec(
     "CREATE TRIGGER fail_rename BEFORE UPDATE ON images BEGIN SELECT RAISE(ABORT,'改名失败'); END",
   );
@@ -816,7 +856,7 @@ test("改名保留收藏、进度和原 ID，换库拒绝旧确认，图片更�
   assert.equal(one("SELECT cover_path FROM comics WHERE id=1").cover_path, old);
   assert.equal(generation(), v);
   db.exec("DROP TRIGGER fail_rename");
-  await renameComic(1, "新书", confirmation);
+  assert.equal((await renameComic(1, "新书", confirmation)).kind, "applied");
   assert.equal(one("SELECT title FROM comics WHERE id=1").title, "新书");
   assert.equal(one("SELECT path FROM images WHERE id=1").path, "");
   assert.deepEqual(one("SELECT width,path FROM image_paths WHERE id=1"), {
@@ -835,7 +875,7 @@ test("改名保留收藏、进度和原 ID，换库拒绝旧确认，图片更�
 test("混合书库先拒绝写入，显式整理后沿用原索引、收藏和断点", async (t) => {
   library(t);
   const { db, one, generation } = fixture(t);
-  const { organizeComic } = require("../dist/scripts/organize");
+  const { organizeComic } = require("../dist/services/maintenance/organize");
   const previous = rootedBook("原书", 2);
   const chapter = previous.chapters[0];
   fs.mkdirSync(chapter.path, { recursive: true });
@@ -865,5 +905,5 @@ test("混合书库先拒绝写入，显式整理后沿用原索引、收藏和�
     JOIN favorites f ON f.comic_id=r.comic_id WHERE f.comic_id=1`), {
     id: 2, path: path.join(dir, "1.jpg"), chapter_id: 1, revision: 8,
   });
-  assert.equal((await require("../dist/scripts/library-health").libraryHealth()).total, 0);
+  assert.equal((await require("../dist/services/maintenance/library-health").libraryHealth()).total, 0);
 });

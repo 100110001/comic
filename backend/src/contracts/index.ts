@@ -3,7 +3,7 @@ export type {
   SelectedImport,
   ImportLocation,
 } from "./comic-import.ts";
-export type { MaintenanceIdParams } from "../utils/maintenance-input.ts";
+export type { MaintenanceIdParams } from "./maintenance-input.ts";
 export type { ApiResponse } from "../utils/response.ts";
 export type * from "./api.ts";
 export type * from "./catalog.ts";

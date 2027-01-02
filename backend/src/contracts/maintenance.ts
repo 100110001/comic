@@ -1,5 +1,5 @@
 import type { ImportPreview, SelectedImport } from "./comic-import.ts";
-import type { MaintenanceInput } from "../utils/maintenance-input.ts";
+import type { MaintenanceInput } from "./maintenance-input.ts";
 import type { ApiResponse } from "../utils/response.ts";
 import type {
   HealthResult,

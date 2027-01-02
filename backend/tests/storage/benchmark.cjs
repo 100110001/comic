@@ -71,8 +71,8 @@ async function concurrent(db, sync, books) {
 }
 
 async function benchmark(root, db) {
-  const { scanComics } = require("../../dist/scripts/scan");
-  const { seed } = require("../../dist/scripts/seed");
+  const { scanComics } = require("../../dist/services/maintenance/scan");
+  const { seed } = require("../../dist/services/maintenance/seed");
   const sync = (books) => seed(books, root);
   smallBooks(root);
   await sync(scanComics(root));

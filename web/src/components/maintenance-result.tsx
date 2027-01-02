@@ -14,9 +14,35 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+const databaseLabels = {
+  "not-started": "未开始",
+  "partial-or-unknown": "可能已有部分写入，范围待核对",
+  completed: "已完成",
+};
+const cacheLabels = {
+  "not-started": "未开始",
+  unknown: "结果待核对",
+  cleared: "已失效",
+  skipped: "已跳过，请检查写权限和数据库状态",
+};
 export function MaintenanceResult({ job }: { job: Job }) {
-  if (!job.result || job.operation === "preview-import" || job.operation === "import-selected")
-    return null;
+  if (!job.result) return null;
+  if (job.operation === "preview-import")
+    return (
+      <p className="mt-3">
+        共 {job.result.total} 项，当前预览 {job.result.items.length} 项。
+      </p>
+    );
+  if (job.operation === "import-selected")
+    return (
+      <ul className="mt-3 space-y-1">
+        {job.result.items.map((item, index) => (
+          <li key={index} className="break-all">
+            {item.name} · {item.ok ? "成功" : item.reason || "失败，请重新扫描"}
+          </li>
+        ))}
+      </ul>
+    );
   if (job.operation === "library-health") return <HealthReport key={job.id} result={job.result} />;
   if (job.operation === "sync")
     return (
@@ -26,8 +52,9 @@ export function MaintenanceResult({ job }: { job: Job }) {
           {stages[job.result.stage]}。
         </p>
         <p>
-          数据库：{job.result.database}；子进程缓存：{job.result.cache}；扫描漫画：
-          {job.result.scannedComics ?? "未完成"}；耗时：{job.result.durationMs} ms。
+          数据库：{databaseLabels[job.result.database]}；子进程缓存：{cacheLabels[job.result.cache]}
+          ；扫描漫画：
+          {job.result.scannedComics ?? "未完成"}。
         </p>
         <p className="muted">失败时已提交的更新不会自动回滚，主服务缓存状态单独显示。</p>
       </div>
@@ -38,7 +65,7 @@ export function MaintenanceResult({ job }: { job: Job }) {
         <p>
           修复封面的漫画：{job.result.comicsFixed}；修复章节：{job.result.chaptersFixed}。
         </p>
-        <p>数据库已完成；子进程缓存：{job.result.cache}。</p>
+        <p>数据库已完成；子进程缓存：{cacheLabels[job.result.cache]}。</p>
       </div>
     );
   const actions = {

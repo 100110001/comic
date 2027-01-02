@@ -3,15 +3,13 @@ import path from "node:path";
 import { z } from "zod";
 import type { planComicPresence } from "./import-presence.ts";
 
+export const confirmationSchema = z
+  .string()
+  .length(64)
+  .regex(/^[a-f0-9]{64}$/);
 const argumentsSchema = z.union([
   z.tuple([]),
-  z.tuple([
-    z.literal("--confirm-missing"),
-    z
-      .string()
-      .length(64)
-      .regex(/^[a-f0-9]{64}$/),
-  ]),
+  z.tuple([z.literal("--confirm-missing"), confirmationSchema]),
 ]);
 
 export function parseMissingConfirmation(args: string[]) {

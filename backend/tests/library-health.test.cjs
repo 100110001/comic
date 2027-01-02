@@ -5,7 +5,7 @@ const fs = require("node:fs"),
   os = require("node:os");
 // 入口导入配置时不读取开发机的 .env。
 mock.method(process, "loadEnvFile", () => {});
-const { auditLibrary } = require("../dist/scripts/library-health");
+const { auditLibrary } = require("../dist/services/maintenance/library-health");
 const { LibraryPaths } = require("../dist/utils/library-paths");
 test("只读核对嵌套目录、空章节、跳号、缺失、截断与无法检查", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "comic-audit-"));

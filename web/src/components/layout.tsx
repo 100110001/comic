@@ -60,6 +60,7 @@ function PageLayout() {
     return () => window.removeEventListener("keydown", escape);
   }, []);
   const page = routes.find((route) => matchPath(route.path, location.pathname));
+  const maintenance = page?.path === "/maintenance";
   useEffect(() => {
     document.title = `${page?.title ?? "页面不存在"} · Comic`;
     window.scrollTo(0, 0);
@@ -111,7 +112,8 @@ function PageLayout() {
         </div>
       </aside>
       <main id="main-content" tabIndex={-1} className="main-content">
-        {!page?.polling && (
+        {maintenance && <h1 className="sr-only">{page.title}</h1>}
+        {!maintenance && !page?.polling && (
           <header className="page-heading">
             <div>
               <h1>{page?.title ?? "页面不存在"}</h1>
@@ -120,7 +122,10 @@ function PageLayout() {
           </header>
         )}
         <Suspense fallback={<output>加载页面…</output>}>
-          <Outlet key={location.search} context={{ page, wall, setFocused }} />
+          <Outlet
+            key={maintenance ? page.path : location.search}
+            context={{ page, wall, setFocused }}
+          />
         </Suspense>
       </main>
     </div>

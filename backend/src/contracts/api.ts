@@ -1,5 +1,5 @@
 import type { WorkCommand, WorkspaceData, TransferJob } from "./workbench.ts";
-import type { MaintenanceIdParams } from "../utils/maintenance-input.ts";
+import type { MaintenanceIdParams } from "./maintenance-input.ts";
 import type { ApiResponse } from "../utils/response.ts";
 import type {
   Comic,

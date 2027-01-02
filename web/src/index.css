@@ -487,6 +487,41 @@
   padding-right: 24px;
   line-height: 1.4;
 }
+@media (width < 80rem) {
+  .maintenance-history,
+  .maintenance-history tbody {
+    display: block;
+  }
+  .maintenance-history thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .maintenance-history tr {
+    display: grid;
+  }
+  .maintenance-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding-block: 10px;
+    gap: 4px 8px;
+  }
+  .maintenance-history .maintenance-row td {
+    padding: 0;
+    white-space: normal;
+  }
+  .maintenance-row td:nth-child(2),
+  .maintenance-row td:nth-child(3) {
+    color: var(--muted-foreground);
+  }
+  .maintenance-row td:nth-child(4) {
+    grid-column: 1 / -1;
+  }
+  .maintenance-row td:last-child {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+}
 .maintenance-tools {
   margin-top: 16px;
   padding-top: 12px;

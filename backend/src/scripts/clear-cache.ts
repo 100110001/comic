@@ -1,7 +1,6 @@
 import "../load-env.ts";
-import { logFailure } from "../utils/failure-log.ts";
+import { clearCache } from "../services/maintenance/clear-cache.ts";
 import { localLog } from "../utils/local-log.ts";
-import { invalidateProjectCache } from "../db/cache.ts";
 import { closeStorage } from "../db/storage.ts";
 
 function printResult(message: string, warning = false) {
@@ -13,24 +12,6 @@ function printResult(message: string, warning = false) {
   }
 }
 
-export async function clearCache(
-  optional = false,
-): Promise<"cleared" | "skipped"> {
-  try {
-    await invalidateProjectCache();
-    printResult("缓存代际已更新，后续查询将重新加载。");
-    return "cleared";
-  } catch (err) {
-    logFailure("maintenance.clear-cache", err);
-    printResult(
-      `缓存清理${optional ? "已跳过" : "失败"}，请检查 SQLite 写权限和数据库状态`,
-      true,
-    );
-    if (!optional) throw err;
-    return "skipped";
-  }
-}
-
 if (import.meta.main) {
   const args = process.argv.slice(2);
   if (args.some((arg) => arg !== "--optional")) {
@@ -38,7 +19,14 @@ if (import.meta.main) {
     process.exitCode = 1;
   } else {
     void clearCache(args.includes("--optional"))
+      .then((status) => {
+        if (status === "cleared")
+          printResult("缓存代际已更新，后续查询将重新加载。");
+        else
+          printResult("缓存清理已跳过，请检查 SQLite 写权限和数据库状态", true);
+      })
       .catch(() => {
+        printResult("缓存清理失败，请检查 SQLite 写权限和数据库状态", true);
         process.exitCode = 1;
       })
       .finally(async () => {

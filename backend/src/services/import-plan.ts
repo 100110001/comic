@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { ImportPreview } from "../contracts/comic-import.ts";
 import { config } from "../config.ts";
-import { parseFolderName, scanBook } from "../scripts/scan.ts";
+import { parseFolderName, scanBook } from "./maintenance/scan.ts";
 import { readEntries, ORIGINAL } from "../utils/comic-layout.ts";
 import {
   comicFinder,

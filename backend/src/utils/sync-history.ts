@@ -82,14 +82,9 @@ export async function saveSyncHistory(record: SyncResult, directory = OUTPUT) {
     await fs.unlink(candidate);
     temporary = undefined;
     await prune(directory);
+    return true;
   } catch {
-    try {
-      console.warn(
-        "同步历史写入或清理未完整完成；业务结果不变，请检查本地历史目录及磁盘状态",
-      );
-    } catch {
-      // 警告输出故障也不能改变业务结果。
-    }
+    return false;
   } finally {
     if (temporary) {
       try {
