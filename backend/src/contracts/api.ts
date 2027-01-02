@@ -119,7 +119,11 @@ export interface ApiEndpoints {
     never,
     MaintenanceInput
   > & { headers: MaintenanceHeaders };
-  "GET /api/admin/maintenance/jobs": JsonEndpoint<MaintenanceSummary[]> & {
+  "GET /api/admin/maintenance/jobs": JsonEndpoint<
+    MaintenanceSummary[],
+    never,
+    { imports?: "1" }
+  > & {
     headers: MaintenanceHeaders;
   };
   "GET /api/admin/maintenance/jobs/:id": JsonEndpoint<

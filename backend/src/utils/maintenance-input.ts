@@ -1,3 +1,9 @@
+import {
+  previewImportInput,
+  selectImportInput,
+  workerImportInput,
+  importProgressSchema,
+} from "../contracts/comic-import.ts";
 import { z } from "zod";
 export const maintenanceIdSchema = z.uuid();
 export type MaintenanceIdParams = { id: z.input<typeof maintenanceIdSchema> };
@@ -12,6 +18,8 @@ const preview = z
   })
   .strict();
 export const maintenanceInput = z.discriminatedUnion("operation", [
+  previewImportInput,
+  selectImportInput,
   preview,
   z
     .object({
@@ -29,6 +37,8 @@ export const maintenanceInput = z.discriminatedUnion("operation", [
 ]);
 export type MaintenanceInput = z.infer<typeof maintenanceInput>;
 export const workerMaintenanceInput = z.discriminatedUnion("operation", [
+  previewImportInput,
+  workerImportInput,
   preview,
   z
     .object({
@@ -51,10 +61,18 @@ export const maintenanceStage = z.enum([
   "cache",
   "close",
   "repair",
+  "copy",
+  "verify",
 ]);
 
 export const maintenanceMessage = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("progress"), stage: maintenanceStage }).strict(),
+  z
+    .object({
+      type: z.literal("progress"),
+      stage: maintenanceStage,
+      progress: importProgressSchema.optional(),
+    })
+    .strict(),
   z
     .object({
       type: z.literal("result"),

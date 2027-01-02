@@ -35,7 +35,19 @@ export function createMaintenanceController(c: HttpContext) {
   }
 }
 export function listMaintenanceController(c: HttpContext) {
-  return apiOk("GET /api/admin/maintenance/jobs", c, listMaintenanceJobs());
+  // 旧管理端遇到未知任务类型会拒绝整份列表，只有新管理端主动请求导入记录。
+  const jobs = listMaintenanceJobs();
+  return apiOk(
+    "GET /api/admin/maintenance/jobs",
+    c,
+    c.req.query("imports") === "1"
+      ? jobs
+      : jobs.filter(
+          (j) =>
+            j.operation !== "preview-import" &&
+            j.operation !== "import-selected",
+        ),
+  );
 }
 export function getMaintenanceController(c: HttpContext) {
   const id = maintenanceIdSchema.safeParse(c.req.param("id"));

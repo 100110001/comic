@@ -1,3 +1,4 @@
+import type { ImportPreview, SelectedImport } from "./comic-import.ts";
 import type { MaintenanceInput } from "../utils/maintenance-input.ts";
 import type { ApiResponse } from "../utils/response.ts";
 import type {
@@ -19,6 +20,8 @@ export type {
   ChapterOrderResult,
 };
 export interface MaintenanceResults {
+  "preview-import": ImportPreview;
+  "import-selected": SelectedImport;
   "library-health": HealthResult;
   "preview-missing": MissingPreviewResult;
   "preview-organize": OrganizePreviewResult;

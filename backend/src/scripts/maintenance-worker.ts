@@ -7,6 +7,8 @@ import { maintenanceResultSchemas } from "../contracts/maintenance-result.ts";
 import { logFailure } from "../utils/failure-log.ts";
 import { localLog } from "../utils/local-log.ts";
 
+import { importSelected, previewImport } from "../services/selected-import.ts";
+import type { ImportProgress } from "../contracts/comic-import.ts";
 import { libraryHealth } from "./library-health.ts";
 import { previewMissing } from "./preview-missing.ts";
 import { previewOrganize } from "../services/organize-preview.ts";
@@ -25,15 +27,28 @@ async function run(input: unknown) {
   try {
     const parsed = workerMaintenanceInput.parse(input);
     const { operation } = parsed;
-    writeOperation = operation === "sync" || operation === "fix-chapter-order";
-    const report = (stage: z.infer<typeof maintenanceStage>) => {
-      process.send?.({ type: "progress", stage }, () => {});
+    writeOperation =
+      operation === "sync" ||
+      operation === "fix-chapter-order" ||
+      operation === "import-selected";
+    const report = (
+      stage: z.infer<typeof maintenanceStage>,
+      progress?: ImportProgress,
+    ) => {
+      process.send?.({ type: "progress", stage, progress }, () => {});
     };
     let data: z.input<
       (typeof maintenanceResultSchemas)[keyof typeof maintenanceResultSchemas]
     >;
     let ok = true;
-    if (operation === "library-health") {
+    if (parsed.operation === "preview-import") {
+      report("scan");
+      data = await previewImport(parsed);
+    } else if (parsed.operation === "import-selected") {
+      const result = await importSelected(parsed, report);
+      data = result;
+      ok = result.items.every((i) => i.ok);
+    } else if (operation === "library-health") {
       report("scan");
       data = await libraryHealth();
     } else if (operation === "preview-missing") {
