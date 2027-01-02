@@ -12,12 +12,15 @@ scope: feature
 ## 接口与访问
 
 - `POST /api/admin/maintenance/jobs` 接受严格正文：预览 `{ operation: "preview-missing" | "preview-organize" | "library-health" }`；同步 `{ operation: "sync", previewId: UUID, confirmed: true }`；排序修复 `{ operation: "fix-chapter-order", confirmed: true }`，不接受路径、命令、环境或其他字段；成功202，data为任务快照。`GET .../jobs` 返回最多20条摘要（无result），`GET .../jobs/:id` 返回单个任务详情。未知或淘汰任务404，非法UUID/正文400，本实例忙或停机409，未知故障固定500。
-- 三入口均no-store。MAINTENANCE_TOKEN需32至256字符，否则503；Authorization使用Bearer凭据，固定长度摘要比较，不接受URL凭据。缺失或错误401；有Origin时必须等于请求协议与Host组成的源，否则403，无Origin的持有凭据客户端可调用。不是完整账号或网络隔离机制，反向代理需保持同源判定一致；旧Flutter接口不新增凭据要求。
+- 所有入口均为 no-store。除下述本机导入授权外，MAINTENANCE_TOKEN 需 32 至 256 字符，否则 503；Authorization使用Bearer凭据，固定长度摘要比较，不接受URL凭据。缺失或错误401；有Origin时必须等于请求协议与Host组成的源，否则403，无Origin的持有凭据客户端可调用。不是完整账号或网络隔离机制，反向代理需保持同源判定一致；旧Flutter接口不新增凭据要求。
 - 管理凭据不进入响应、请求路径或日志。页面不能读取服务端凭据，需要用户输入，组件卸载或断开后清除，不写浏览器持久存储。
 
 ## 选中导入
 
-- 同一任务接口接受严格正文 `{ operation: "preview-import", mode: "browse" | "batch" | "book", trail, offset }`。空 `trail` 用于列出可选来源，下钻传最多 12 个由服务端生成的目录标识。标识为 64 位小写十六进制字符串。每页 40 项，`offset` 从 0 起按 40 递增。普通浏览只列目录，不读业务表。单本及批量扫描在维护锁内只读预览。
+- 本机页面可无正文调用 `POST /api/admin/maintenance/pick`。仅接受回环 TCP 对端、回环 Host、同源浏览器请求，拒绝常见转发地址头；POST 必须有匹配的 Origin。开启维护凭据时仍要求管理认证。只读模式拒绝弹窗。父进程以固定参数调用 Windows PowerShell 打开文件夹选择框，不执行请求指定的脚本、命令或路径。每次只显示一个选择框，限时两分钟。
+- 桌面取消返回 `data: null`，不提交任务。选中目录后只返回目录标识 `rootId` 和随机临时凭据 `session`。该凭据以 Bearer 方式使用，绑定本机同源页面、单个来源和本次任务，最多一小时有效，再次成功选择或重启服务即失效。仅可浏览、预览该目录及子目录、确认导入本次预览和查看本次任务，不能访问预设目录列表或执行其他维护。页面仅在内存保存授权，离开后必须重新选择。
+
+- 同一任务接口接受严格正文 `{ operation: "preview-import", mode: "browse" | "batch" | "book", trail, offset }`。管理员可用空 `trail` 列出预设来源，下钻传最多 12 个由服务端生成的目录标识。标识为 64 位小写十六进制字符串。每页 40 项，`offset` 从 0 起按 40 递增。普通浏览只列目录，不读业务表。单本及批量扫描在维护锁内只读预览。
 - 结果展示当前目录名和分页，或逐本返回新书、追加、恢复、补录、已入库和需核对状态，以及数量、大小、整理标志、前六个待复制章名与冲突原因。执行正文为 `{ operation: "import-selected", previewId, selected, confirmed: true }`。只接受本实例已成功的导入预览页上 1 至 40 个有效、不重复的可选标识。父进程从保留的预览取目录及文件状态校验值，不采信浏览器传来的校验值或路径。
 - 子进程报告复核、复制、校验及入库阶段。可空的 `progress` 报告当前本数、总本数、已校验和计划复制字节数。逐本结果含目标中实际新增的字节数、成功状态和原因。只要有一本失败，整批任务标为失败并保留逐本结果。文件与索引处理见[选中漫画导入](import-pipeline.spec.md#选中漫画导入)。
 - 任务列表带 `?imports=1` 时包含两种新任务，不带时过滤掉两种新类型以兼容旧管理端。互斥仍对所有任务生效。导入与其他写任务共用主服务缓存收尾和只读限制。

@@ -48,7 +48,10 @@ export function getMaintenanceJob(id: string) {
     );
   return maintenanceJobSchema.parse(job);
 }
-export function startMaintenance(input: MaintenanceInput) {
+export function startMaintenance(
+  input: MaintenanceInput,
+  selectedDirectory?: string,
+) {
   if (stopping || active)
     throw new ServiceError(
       "conflict",
@@ -134,6 +137,10 @@ export function startMaintenance(input: MaintenanceInput) {
     windowsHide: true,
     env: {
       ...process.env,
+      // 桌面授权只覆盖这一次子进程的来源，不改服务环境和配置文件。
+      ...(selectedDirectory
+        ? { COMIC_IMPORT_ROOTS: JSON.stringify([selectedDirectory]) }
+        : {}),
       // node --watch 的模块上报也走 IPC，不能混入维护任务的消息通道。
       WATCH_REPORT_DEPENDENCIES: undefined,
       COMIC_LOG_DIR: path.join(

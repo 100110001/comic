@@ -1,5 +1,32 @@
 import { apiFetch } from "@/lib/api-fetch";
-import type { MaintenanceInput, MaintenanceJob as Job, MaintenanceSummary } from "../../types";
+import type {
+  ApiEndpoints,
+  MaintenanceInput,
+  MaintenanceJob as Job,
+  MaintenanceSummary,
+} from "../../types";
+
+type PickResult = ApiEndpoints["POST /api/admin/maintenance/pick"]["data"];
+export async function pickDirectory(token: string, signal: AbortSignal): Promise<PickResult> {
+  const response = await apiFetch("/api/admin/maintenance/pick", {
+    method: "POST",
+    cache: "no-store",
+    signal,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (response.status === 404)
+    throw new Error("后端尚未提供目录选择功能，请重启更新后的后端服务。");
+  if (response.status === 401) throw new Error("后端已启用维护凭据，请先在「维护连接」中连接。");
+  const body = await response.json();
+  if (!response.ok || body.code !== 0) throw new Error(body.message || "选择目录失败");
+  if (body.data === null) return null;
+  if (
+    !/^local-import-[0-9a-f]{64}$/.test(body.data?.session) ||
+    !/^[0-9a-f]{64}$/.test(body.data?.rootId)
+  )
+    throw new Error("目录选择响应无效");
+  return body.data;
+}
 
 export const labels = {
   "preview-import": "选择目录与预览",

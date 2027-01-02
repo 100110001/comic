@@ -1,6 +1,7 @@
 import type { Context, MiddlewareHandler } from "hono";
 import type { HttpBindings } from "@hono/node-server";
 import type { ComicListOptions } from "../services/comics.ts";
+import type { ImportScope } from "../services/import-picker.ts";
 
 export type HttpEnv = {
   Bindings: HttpBindings;
@@ -10,6 +11,7 @@ export type HttpEnv = {
     cacheOutcome?: "hit" | "miss" | "unavailable";
     comicList: ComicListOptions;
     body: unknown;
+    importScope?: ImportScope;
     cacheBody?: unknown;
   };
 };

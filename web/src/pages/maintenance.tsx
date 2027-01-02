@@ -6,7 +6,15 @@ import {
   formatBytes,
 } from "@/components/comic-import";
 import { MaintenanceResult } from "@/components/maintenance-result";
-import { labels, states, stages, listJobs, getJob, submitJob } from "@/lib/maintenance";
+import {
+  labels,
+  states,
+  stages,
+  listJobs,
+  getJob,
+  submitJob,
+  pickDirectory,
+} from "@/lib/maintenance";
 import { useEffect, useRef, useState } from "react";
 import { Choice, Panel } from "@/components/workbench";
 import { Button } from "@/components/ui/button";
@@ -38,7 +46,13 @@ export function MaintenancePage() {
   const { rememberScan } = preference;
   const pendingScan = useRef("");
   const [input, setInput] = useState("");
-  const [token, setToken] = useState("");
+  const [admin, setAdmin] = useState("");
+  const [local, setLocal] = useState<Awaited<ReturnType<typeof pickDirectory>>>(null);
+  const token = local?.session ?? admin;
+  const picker = useRef<AbortController | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [pickMessage, setPickMessage] = useState("");
+  useEffect(() => () => picker.current?.abort(), []);
   const [jobs, setJobs] = useState<MaintenanceSummary[]>([]);
   const [selected, setSelected] = useState("");
   const [detail, setDetail] = useState<Job | null>(null);
@@ -154,17 +168,19 @@ export function MaintenancePage() {
     rememberScan,
   ]);
 
-  async function submit(operation: MaintenanceInput) {
-    if (submitting || active || connectionError || !token || !updated) return;
+  async function submit(operation: MaintenanceInput, newSession?: string) {
+    if (submitting || active || (!newSession && (picking || connectionError || !token || !updated)))
+      return;
     setSubmitting(true);
     setError("");
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
     try {
-      const data = await submitJob(operation, token, controller.signal);
+      const data = await submitJob(operation, newSession ?? token, controller.signal);
       pendingScan.current = operation.operation === "preview-import" ? data.id : "";
       // 提交前发出的轮询可能稍后才返回，不能覆盖刚创建的任务。
       revision.current++;
+      if (newSession) setUpdated(new Date().toLocaleTimeString());
       setDetail(null);
       setDetailError("");
       setJobs((previous) => [data, ...previous.filter((job) => job.id !== data.id)].slice(0, 20));
@@ -181,6 +197,58 @@ export function MaintenancePage() {
     }
   }
 
+  function resetConnection() {
+    revision.current++;
+    pendingScan.current = "";
+    setInput("");
+    setJobs([]);
+    setDetail(null);
+    setSelected("");
+    setUpdated("");
+    setConfirmation(null);
+    setConnectionError("");
+    setError("");
+    setDetailError("");
+    setFilter("all");
+    setPickMessage("");
+    setLocal(null);
+  }
+
+  async function choose() {
+    if (picker.current || submitting || active) return;
+    const controller = new AbortController();
+    picker.current = controller;
+    setPicking(true);
+    setPickMessage("");
+    const timeout = setTimeout(() => controller.abort("timeout"), 125000);
+    try {
+      const result = await pickDirectory(admin, controller.signal);
+      if (controller.signal.aborted) return;
+      if (!result) {
+        setPickMessage("已取消选择，未扫描或导入。");
+        return;
+      }
+      resetConnection();
+      setLocal(result);
+      await submit(
+        { operation: "preview-import", mode: "browse", trail: [result.rootId], offset: 0 },
+        result.session,
+      );
+    } catch (cause) {
+      setPickMessage(
+        controller.signal.aborted
+          ? "选择超时，请重试。"
+          : cause instanceof Error
+            ? cause.message
+            : "无法连接后端，请检查后端服务。",
+      );
+    } finally {
+      clearTimeout(timeout);
+      picker.current = null;
+      setPicking(false);
+    }
+  }
+
   useEffect(() => {
     if (selected) {
       const panel = document.getElementById("job-result");
@@ -188,7 +256,8 @@ export function MaintenancePage() {
       panel?.scrollIntoView({ block: "start" });
     }
   }, [selected, detailAttempt]);
-  const disabled = !token || !updated || !!connectionError || submitting || active;
+  const importDisabled = !token || !updated || !!connectionError || submitting || active || picking;
+  const disabled = importDisabled || !!local;
   return (
     <div className="space-y-4">
       <Panel
@@ -205,7 +274,9 @@ export function MaintenancePage() {
                     ? "正在提交"
                     : active
                       ? "维护任务进行中"
-                      : "已连接"}
+                      : local
+                        ? "仅本机导入"
+                        : "已连接"}
             {updated && " · 更新于 " + updated}
           </output>
         }
@@ -217,27 +288,19 @@ export function MaintenancePage() {
                 ? "列表可能已过时，请等待连接恢复。"
                 : active
                   ? "运行、缓存收尾或待终止期间不能启动新任务。"
-                  : "凭据仅在当前页面有效，断开或离开页面后清除。"}
+                  : local
+                    ? "当前只允许导入所选目录。授权一小时内有效，刷新页面后请重新选择。"
+                    : "凭据仅在当前页面有效，断开或离开页面后清除。"}
             </p>
             <Button
               variant="outline"
-              disabled={submitting}
+              disabled={submitting || picking}
               onClick={() => {
-                pendingScan.current = "";
-                setToken("");
-                setInput("");
-                setJobs([]);
-                setDetail(null);
-                setSelected("");
-                setUpdated("");
-                setConfirmation(null);
-                setConnectionError("");
-                setError("");
-                setDetailError("");
-                setFilter("all");
+                resetConnection();
+                if (!local) setAdmin("");
               }}
             >
-              断开
+              {local && admin ? "返回维护连接" : "断开"}
             </Button>
           </div>
         ) : (
@@ -245,7 +308,10 @@ export function MaintenancePage() {
             className="filters"
             onSubmit={(e) => {
               e.preventDefault();
-              if (input.trim().length >= 32) setToken(input.trim());
+              if (!picking && input.trim().length >= 32) {
+                setPickMessage("");
+                setAdmin(input.trim());
+              }
             }}
           >
             <Label htmlFor="maintenance-token">维护凭据</Label>
@@ -257,14 +323,14 @@ export function MaintenancePage() {
               onChange={(event) => setInput(event.target.value)}
               placeholder="服务端 MAINTENANCE_TOKEN"
             />
-            <Button type="submit" disabled={input.trim().length < 32}>
+            <Button type="submit" disabled={picking || input.trim().length < 32}>
               连接
             </Button>
           </form>
         )}
         {!token && (
           <p className="muted">
-            凭据只保存在当前页面内存中，离开后需重新输入。服务端未配置时维护接口关闭。
+            本机未设置维护凭据时，可直接在下方选择目录导入。其他维护操作需要连接，凭据仅保存在当前页面。
           </p>
         )}
         {(error || connectionError) && (
@@ -273,7 +339,17 @@ export function MaintenancePage() {
           </p>
         )}
       </Panel>
-      <ImportPanel preference={preference} disabled={disabled} submit={submit} />
+      <ImportPanel
+        preference={preference}
+        disabled={importDisabled}
+        submit={submit}
+        pick={choose}
+        picking={picking}
+        busy={picking || submitting || active}
+        message={pickMessage}
+        rootId={local?.rootId}
+        connected={!!token}
+      />
       <Panel
         title="同步书库"
         action={
@@ -422,13 +498,14 @@ export function MaintenancePage() {
                 key={detail.id}
                 previewId={detail.id}
                 data={detail.result}
-                disabled={disabled}
+                local={!!local}
+                disabled={importDisabled}
                 submit={submit}
                 confirm={setConfirmation}
               />
             )}
           {detail?.id === selected && detail.operation === "import-selected" && detail.result && (
-            <ImportedBooks data={detail.result} disabled={disabled} submit={submit} />
+            <ImportedBooks data={detail.result} disabled={importDisabled} submit={submit} />
           )}
           {detail?.id === selected &&
             detail.operation === "import-selected" &&
@@ -558,7 +635,7 @@ export function MaintenancePage() {
               取消
             </Button>
             <Button
-              disabled={disabled}
+              disabled={confirmation?.operation === "import-selected" ? importDisabled : disabled}
               onClick={() => {
                 if (confirmation) {
                   const input = confirmation;

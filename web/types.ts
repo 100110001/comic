@@ -260,6 +260,10 @@ export interface ApiEndpoints {
     never,
     FavoriteAuthorBody
   >;
+  "POST /api/admin/maintenance/pick": JsonEndpoint<{
+    session: string;
+    rootId: string;
+  } | null> & { headers: Partial<MaintenanceHeaders> };
   "POST /api/admin/maintenance/jobs": JsonEndpoint<
     MaintenanceJob,
     never,

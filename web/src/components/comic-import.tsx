@@ -77,23 +77,45 @@ export function ImportPanel({
   disabled,
   submit,
   preference,
-}: Props & { preference: ReturnType<typeof useImportPreference> }) {
+  pick,
+  picking,
+  message,
+  busy,
+  rootId,
+  connected,
+}: Props & {
+  preference: ReturnType<typeof useImportPreference>;
+  pick: () => void;
+  picking: boolean;
+  message: string;
+  busy: boolean;
+  rootId?: string;
+  connected: boolean;
+}) {
   const { last, localError, remember, toggle } = preference;
+  const canPick = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
   return (
     <Panel
       title="导入漫画"
       action={
         <div className="flex flex-wrap gap-2">
-          <Button
-            disabled={disabled}
-            variant={last ? "outline" : "default"}
-            onClick={() =>
-              submit({ operation: "preview-import", mode: "browse", trail: [], offset: 0 })
-            }
-          >
-            选择目录
-          </Button>
-          {last && (
+          {canPick && (
+            <Button disabled={busy} onClick={pick}>
+              {picking ? "等待选择…" : "选择目录"}
+            </Button>
+          )}
+          {connected && !rootId && (
+            <Button
+              disabled={disabled}
+              variant={canPick ? "outline" : "default"}
+              onClick={() =>
+                submit({ operation: "preview-import", mode: "browse", trail: [], offset: 0 })
+              }
+            >
+              预设目录
+            </Button>
+          )}
+          {last && connected && (!rootId || last.trail[0] === rootId) && (
             <Button
               disabled={disabled}
               onClick={() => submit({ ...last, operation: "preview-import" })}
@@ -104,7 +126,14 @@ export function ImportPanel({
         </div>
       }
     >
-      <p>从后端电脑的下载目录复制到正式书库，保留原文件。先预览，再勾选导入。</p>
+      <p>
+        {canPick
+          ? "在 Windows 弹窗中选择下载目录或单本漫画目录。"
+          : "请先连接维护服务使用预设目录，或在后端电脑通过 localhost 打开此页手动选择。"}
+        先预览，再勾选确认复制到正式书库，保留原文件。
+      </p>
+      {picking && <output className="block">请在后端电脑弹出的窗口中选择目录，或取消返回。</output>}
+      {message && <output className="block">{message}</output>}
       <Label className="mt-3">
         <Checkbox checked={remember} onCheckedChange={(v) => toggle(v === true)} />
         记住上次扫描的目录
@@ -120,7 +149,13 @@ export function ImportPreviewList({
   disabled,
   submit,
   confirm,
-}: Props & { data: ImportPreview; previewId: string; confirm: (input: ImportInput) => void }) {
+  local,
+}: Props & {
+  data: ImportPreview;
+  previewId: string;
+  confirm: (input: ImportInput) => void;
+  local: boolean;
+}) {
   const [selection, setSelection] = useState<string[]>([]);
   const { mode, trail, offset, folders, items, total } = data;
   const available = items.filter(selectable);
@@ -134,7 +169,7 @@ export function ImportPreviewList({
   return (
     <div className="mt-4 space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        {trail.length > 0 && (
+        {trail.length > 0 && !(local && mode === "browse" && trail.length === 1) && (
           <Button
             disabled={disabled}
             variant="outline"
@@ -188,7 +223,7 @@ export function ImportPreviewList({
             <p>
               {trail.length
                 ? "没有其他可浏览的子目录。"
-                : "尚未配置来源。请在后端设置 COMIC_IMPORT_ROOTS 并重启服务。"}
+                : "没有预设目录。可在后端电脑通过 localhost 打开此页手动选择，或配置 COMIC_IMPORT_ROOTS 后重启。"}
             </p>
           )}
         </>

@@ -1,15 +1,23 @@
 import { requireWritable } from "../middleware/read-only.ts";
 import { Hono } from "hono";
 import type { HttpEnv } from "../utils/http.ts";
-import { maintenanceAuth } from "../middleware/maintenance-auth.ts";
+import { maintenanceAuth, pickerAuth } from "../middleware/maintenance-auth.ts";
 import { captureRoute } from "../middleware/request-route.ts";
 import {
   createMaintenanceController,
   getMaintenanceController,
   listMaintenanceController,
+  pickImportController,
 } from "../controllers/maintenance.ts";
 
 export const maintenanceRouter = new Hono<HttpEnv>();
+maintenanceRouter.post(
+  "/pick",
+  captureRoute,
+  pickerAuth,
+  requireWritable,
+  pickImportController,
+);
 maintenanceRouter.use(maintenanceAuth);
 maintenanceRouter.post(
   "/jobs",

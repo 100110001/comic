@@ -22,6 +22,8 @@ async function exercise() {
     await until(() => button("检查书库"), "加载页面");
     document.querySelector(".maintenance-tools summary").click();
     if (!button("检查书库").disabled) throw Error("未授权可提交");
+    await press("选择目录");
+    await until(() => document.body.innerText.includes("已取消选择"), "取消系统选择");
     async function connect(token) {
       const input = document.getElementById("maintenance-token");
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, token);
@@ -47,9 +49,14 @@ async function exercise() {
       await until(() => button(label) && !button(label).disabled, label);
       button(label).click();
     }
+    await press("预设目录");
+    await until(() => button("下载样本"), "预设目录可用");
+    await press("断开");
+    await until(() => button("连接"), "断开维护凭据");
     await press("选择目录");
-    await press("下载样本");
     await press("批量扫描子目录");
+    if (!button("检查书库").disabled || !button("预览缺失漫画").disabled)
+      throw Error("本机导入开放了其他维护权限");
     await until(() => button("导入选中漫画"), "展示预览");
     if (!button("导入选中漫画").disabled) throw Error("未选中仍可提交");
     if (!document.querySelector('[aria-label="选择 冲突"]').disabled) throw Error("允许覆盖冲突");
@@ -89,6 +96,8 @@ test("维护页授权、健康检查、选择来源、排除冲突、取消及�
   );
   const jobs = [];
   const operations = [];
+  let picks = 0;
+  const session = "local-import-" + "d".repeat(64);
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, "http://localhost").pathname;
     if (path === "/version.json" || path === "/api/health") {
@@ -121,12 +130,26 @@ test("维护页授权、健康检查、选择来源、排除冲突、取消及�
       return;
     }
     const api = "/api/admin/maintenance/jobs";
+    if (
+      path === "/api/admin/maintenance/pick" &&
+      req.method === "POST" &&
+      !req.headers.authorization
+    ) {
+      res.setHeader("content-type", "application/json");
+      res.end(
+        JSON.stringify({
+          code: 0,
+          data: ++picks === 1 ? null : { session, rootId: "a".repeat(64) },
+        }),
+      );
+      return;
+    }
     if (!path.startsWith(api)) {
       res.writeHead(404).end();
       return;
     }
     res.setHeader("content-type", "application/json");
-    if (req.headers.authorization !== "Bearer " + "y".repeat(32)) {
+    if (req.headers.authorization !== "Bearer " + (picks === 2 ? session : "y".repeat(32))) {
       res.writeHead(401).end(JSON.stringify({ code: 1, message: "测试拒绝" }));
       return;
     }
@@ -230,6 +253,7 @@ test("维护页授权、健康检查、选择来源、排除冲突、取消及�
     { windowsHide: true, timeout: 30000 },
   );
   assert.equal(stdout.match(/data-result="([^"]+)"/)?.[1], "pass");
+  assert.equal(picks, 2);
   assert.deepEqual(operations, [
     ...Array.from({ length: 3 }, () => ({ operation: "library-health" })),
     { operation: "preview-import", mode: "browse", trail: [], offset: 0 },

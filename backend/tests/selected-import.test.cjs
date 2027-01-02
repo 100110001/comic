@@ -302,16 +302,16 @@ test("分章发布中断后只补余下章节，已发布章节不覆盖", async
   assert.equal((await book(dir)).items[0].status, "same");
 });
 
+async function wait(job) {
+  for (let i = 0; i < 300; i++) {
+    const state = getMaintenanceJob(job.id);
+    if (!["running", "finalizing"].includes(state.status)) return state;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw Error("维护任务未完成");
+}
 test("真实维护子进程绑定预览、校验选择、拒绝重复并完成缓存收尾", async () => {
   create("任务/01/1.jpg");
-  async function wait(job) {
-    for (let i = 0; i < 300; i++) {
-      const state = getMaintenanceJob(job.id);
-      if (!["running", "finalizing"].includes(state.status)) return state;
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-    throw Error("维护任务未完成");
-  }
   const preview = await wait(
     startMaintenance({ operation: "preview-import", ...location }),
   );
@@ -392,4 +392,144 @@ test("导入受维护鉴权保护，旧管理端保持原任务类型", async ()
   const jobs = (await list.json()).data;
   assert.ok(jobs.some((j) => j.operation === "preview-import" && j.id === id));
   assert.ok(jobs.every((j) => !("result" in j)));
+});
+
+test("本机桌面选择独立授权，只能对本次选择预览和确认导入", async (t) => {
+  const { Hono } = require("hono");
+  const { desktopPicker } = require("../dist/services/import-picker");
+  const chosen = path.join(source, "手选 [目录] + 作品");
+  const original = create("手选 [目录] + 作品/01/1.jpg");
+  let selected = null;
+  const dialog = t.mock.method(desktopPicker, "choose", async () => selected);
+  const app = new Hono();
+  app.use(require("../dist/middleware/reading-progress-json").parseBody);
+  app.route("/admin", require("../dist/routes/maintenance").maintenanceRouter);
+  const origin = "http://localhost:5173";
+  const env = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
+  const headers = {
+    origin,
+    host: "localhost:5173",
+    "sec-fetch-site": "same-origin",
+  };
+  const pick = (extra = {}, body, bindings = env) =>
+    app.request(
+      origin + "/admin/pick",
+      { method: "POST", headers: { ...headers, ...extra }, body },
+      bindings,
+    );
+  const saved = {
+    MAINTENANCE_TOKEN: process.env.MAINTENANCE_TOKEN,
+    COMIC_IMPORT_ROOTS: process.env.COMIC_IMPORT_ROOTS,
+    COMIC_DB_READ_ONLY: "0",
+  };
+  t.after(() => Object.assign(process.env, saved));
+  assert.equal((await pick()).status, 401);
+  assert.equal(
+    (await pick({ authorization: "Bearer " + saved.MAINTENANCE_TOKEN })).status,
+    200,
+  );
+  delete process.env.MAINTENANCE_TOKEN;
+  process.env.COMIC_IMPORT_ROOTS = "[]";
+  process.env.COMIC_DB_READ_ONLY = "1";
+  assert.equal((await pick()).status, 503);
+  process.env.COMIC_DB_READ_ONLY = "0";
+  assert.equal((await pick({ origin: "https://foreign.invalid" })).status, 403);
+  assert.equal((await pick({ "sec-fetch-site": "cross-site" })).status, 403);
+  assert.equal((await pick({ "x-forwarded-for": "127.0.0.1" })).status, 403);
+  assert.equal(
+    (
+      await pick({}, undefined, {
+        incoming: { socket: { remoteAddress: "192.0.2.1" } },
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await pick(
+        { "content-type": "application/json" },
+        JSON.stringify({ path: source }),
+      )
+    ).status,
+    400,
+  );
+  assert.equal(dialog.mock.callCount(), 1);
+  assert.equal((await (await pick()).json()).data, null);
+  selected = path.parse(chosen).root;
+  assert.equal((await pick()).status, 409);
+  selected = chosen;
+  const response = await pick();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const { data } = await response.json();
+  assert.deepEqual(Object.keys(data).sort(), ["rootId", "session"]);
+  assert.equal(data.rootId, digest(chosen));
+  const job = (body, suffix = "") =>
+    app.request(
+      origin + "/admin/jobs" + suffix,
+      {
+        method: body ? "POST" : "GET",
+        headers: {
+          ...headers,
+          authorization: "Bearer " + data.session,
+          "content-type": "application/json",
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      },
+      env,
+    );
+  const other =
+    require("../dist/services/maintenance").listMaintenanceJobs()[0]?.id ??
+    require("node:crypto").randomUUID();
+  assert.equal((await job(undefined, "/" + other)).status, 404);
+  assert.deepEqual(
+    (await (await job(undefined, "?imports=1")).json()).data,
+    [],
+  );
+  assert.equal(
+    (await job({ operation: "fix-chapter-order", confirmed: true })).status,
+    403,
+  );
+  assert.equal((await job({ operation: "library-health" })).status, 403);
+  const scan = {
+    operation: "preview-import",
+    trail: [data.rootId],
+    mode: "book",
+    offset: 0,
+  };
+  assert.equal((await job({ ...scan, trail: [] })).status, 403);
+  assert.equal((await job({ ...scan, trail: location.trail })).status, 403);
+  assert.equal((await job({ ...scan, manualRoot: source })).status, 400);
+  async function runJob(body) {
+    const res = await job(body);
+    assert.equal(res.status, 202);
+    const task = await wait((await res.json()).data);
+    assert.equal(task.status, "succeeded", task.message);
+    assert.equal((await job(undefined, "/" + task.id)).status, 200);
+    return task;
+  }
+  const browse = await runJob({ ...scan, mode: "browse" });
+  assert.equal(browse.result.label, path.basename(chosen));
+  const preview = await runJob(scan);
+  const confirm = {
+    operation: "import-selected",
+    selected: [preview.result.items[0].id],
+    previewId: preview.id,
+    confirmed: true,
+  };
+  assert.equal((await job({ ...confirm, previewId: other })).status, 403);
+  assert.equal((await job({ ...confirm, confirmed: false })).status, 400);
+  const destination = path.join(
+    root,
+    path.basename(chosen),
+    "original",
+    "01",
+    "1.jpg",
+  );
+  assert.equal(fs.existsSync(destination), false);
+  await runJob(confirm);
+  assert.deepEqual(fs.readFileSync(destination), fs.readFileSync(original));
+  assert.equal(process.env.COMIC_IMPORT_ROOTS, "[]");
+  await pick();
+  assert.equal((await job(scan)).status, 401);
 });
