@@ -85,6 +85,8 @@
 
 Android 仅默认的 debug 模式使用独立应用 ID。`--profile` 和 `--release` 仍使用正式版 ID，保留正式版数据时请勿用这两种模式调试。
 
+真机上的 `127.0.0.1` 指向设备自身。要让 `Comic Dev` 默认连接开发电脑，在 `app/android/app/src/debug/assets/flutter_assets/comic-debug-server.txt` 中写一行设备能访问的地址，例如 `http://192.168.1.10:8888`。这个文件由 Git 忽略，只打进调试包，请勿写入凭据。电脑 IP 变化后修改文件，停止调试再执行 `flutter run`。设置页已保存的地址优先。
+
 Windows 上可直接使用默认 Pub 缓存。Android 工程与插件源码不在同一盘时，Gradle 只对跨盘插件关闭 Kotlin 增量编译，无需设置 `PUB_CACHE` 或添加 `--no-pub`。
 
 Windows 首次调试需要编译窗口和托盘原生库。建议在同一终端运行测试和调试，避免同时构建

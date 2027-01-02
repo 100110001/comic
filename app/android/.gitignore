@@ -4,6 +4,7 @@ gradle-wrapper.jar
 /gradlew
 /gradlew.bat
 /local.properties
+/app/src/debug/assets/flutter_assets/comic-debug-server.txt
 GeneratedPluginRegistrant.java
 .cxx/
 
