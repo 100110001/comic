@@ -266,7 +266,7 @@
   min-width: 0;
 }
 .main-content {
-  padding: 24px;
+  padding: 16px;
   width: 100%;
   margin-inline: auto;
   outline: none;
@@ -303,12 +303,35 @@
   margin-bottom: 4px;
   gap: 12px;
 }
-.page-heading h1 {
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 32px;
-  margin-bottom: 4px;
+.mobile-caption {
+  display: none;
 }
+@media (width <= 800px) {
+  .desktop-caption {
+    display: none;
+  }
+  .mobile-caption {
+    display: inline;
+  }
+}
+.import-grid.no-preview {
+  grid-template-areas: none;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto;
+}
+.import-grid.no-preview > :is(#books, #tasks, #backups) {
+  grid-area: auto;
+}
+@media (width >= 961px) {
+  .import-grid.no-preview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+  }
+  .import-grid.no-preview #books {
+    grid-column: 1/-1;
+  }
+}
+
 .is-focused {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -645,6 +668,9 @@ textarea.response-body,
   .debug-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  .debug-grid > div:nth-child(2) {
+    grid-row: 1;
+  }
   .endpoint-list {
     max-height: 224px;
   }
@@ -773,12 +799,6 @@ textarea.response-body,
   }
 }
 @media (min-width: 1140px) and (max-height: 690px) {
-  .main-content:has(.transfer-shell) .page-heading p {
-    display: none;
-  }
-  .main-content:has(.transfer-shell) .page-heading {
-    margin-bottom: 0;
-  }
   .import-grid {
     min-height: 345px;
     grid-template-rows: minmax(160px, 1.35fr) minmax(86px, 1fr) auto;

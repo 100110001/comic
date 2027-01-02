@@ -60,7 +60,7 @@ function PageLayout() {
     return () => window.removeEventListener("keydown", escape);
   }, []);
   const page = routes.find((route) => matchPath(route.path, location.pathname));
-  const maintenance = page?.path === "/maintenance";
+  const resetQuery = page?.path === "/requests" || page?.path === "/library";
   useEffect(() => {
     document.title = `${page?.title ?? "页面不存在"} · Comic`;
     window.scrollTo(0, 0);
@@ -82,7 +82,11 @@ function PageLayout() {
           <Link to="/" className="brand" onClick={() => setOpen(false)}>
             <img src="/comic.png" width={40} height={40} alt="" />
             <span>
-              Comic<span className="brand-caption">管理工作台</span>
+              Comic
+              <span className="brand-caption">
+                <span className="desktop-caption">管理工作台</span>
+                <span className="mobile-caption">{page?.title ?? "页面不存在"}</span>
+              </span>
             </span>
           </Link>
           <Button
@@ -112,18 +116,10 @@ function PageLayout() {
         </div>
       </aside>
       <main id="main-content" tabIndex={-1} className="main-content">
-        {maintenance && <h1 className="sr-only">{page.title}</h1>}
-        {!maintenance && !page?.polling && (
-          <header className="page-heading">
-            <div>
-              <h1>{page?.title ?? "页面不存在"}</h1>
-              {page && <p className="muted">{page.description}</p>}
-            </div>
-          </header>
-        )}
+        <h1 className="sr-only">{page?.title ?? "页面不存在"}</h1>
         <Suspense fallback={<output>加载页面…</output>}>
           <Outlet
-            key={maintenance ? page.path : location.search}
+            key={resetQuery ? location.search : location.pathname}
             context={{ page, wall, setFocused }}
           />
         </Suspense>

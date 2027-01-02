@@ -538,86 +538,94 @@ export function MaintenancePage() {
             )}
         </Panel>
       )}
-      <Panel
-        title="任务记录"
-        action={
-          <Choice
-            label="任务状态"
-            value={filter}
-            onChange={setFilter}
-            options={{
-              all: "全部状态",
-              active: "进行中",
-              succeeded: "已完成",
-              partial: "部分完成",
-              failed: "失败 / 中断",
-            }}
-          />
-        }
-        note="保留最近 20 条记录，服务重启后清空，任务不会自动重放。"
-      >
-        <Table className="maintenance-history">
-          <TableHeader>
-            <TableRow>
-              <TableHead>操作</TableHead>
-              <TableHead>开始时间</TableHead>
-              <TableHead>耗时</TableHead>
-              <TableHead>状态</TableHead>
-              <TableHead>结果</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {visible.map((job) => (
-              <TableRow className="maintenance-row" key={job.id}>
-                <TableCell>{labels[job.operation]}</TableCell>
-                <TableCell>{new Date(job.startedAt).toLocaleString()}</TableCell>
-                <TableCell>
-                  <span className="xl:hidden">耗时 </span>
-                  {duration(job, now)}
-                </TableCell>
-                <TableCell>
-                  <Badge variant="secondary" className="text-sm">
-                    {statusLabels[displayStatus(job)]}
-                  </Badge>
-                  {job.stage && job.stage !== "starting" && (
-                    <span className="ml-2">{stages[job.stage] ?? job.stage}</span>
-                  )}
-                  {job.counts && (
-                    <span className="muted block">
-                      成功 {job.counts.succeeded} 本 · 失败 {job.counts.failed} 本
-                    </span>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setSelected(job.id);
-                      setDetail(null);
-                      setDetailError("");
-                      setDetailAttempt((value) => value + 1);
-                    }}
-                  >
-                    查看
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-            {!visible.length && (
-              <TableRow>
-                <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
-                  {!updated
-                    ? "连接后查看任务记录"
-                    : jobs.length
-                      ? "没有符合筛选条件的任务"
-                      : "暂无任务"}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </Panel>
+      {token && (
+        <details open={active || !!selected || undefined} className="maintenance-tools">
+          <summary>
+            任务记录 · {jobs.length}
+            {active ? " · 运行中" : ""}
+          </summary>
+          <Panel
+            title="最近任务"
+            action={
+              <Choice
+                label="任务状态"
+                value={filter}
+                onChange={setFilter}
+                options={{
+                  all: "全部状态",
+                  active: "进行中",
+                  succeeded: "已完成",
+                  partial: "部分完成",
+                  failed: "失败 / 中断",
+                }}
+              />
+            }
+            note="保留最近 20 条记录，服务重启后清空，任务不会自动重放。"
+          >
+            <Table className="maintenance-history">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>操作</TableHead>
+                  <TableHead>开始时间</TableHead>
+                  <TableHead>耗时</TableHead>
+                  <TableHead>状态</TableHead>
+                  <TableHead>结果</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visible.map((job) => (
+                  <TableRow className="maintenance-row" key={job.id}>
+                    <TableCell>{labels[job.operation]}</TableCell>
+                    <TableCell>{new Date(job.startedAt).toLocaleString()}</TableCell>
+                    <TableCell>
+                      <span className="xl:hidden">耗时 </span>
+                      {duration(job, now)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="secondary" className="text-sm">
+                        {statusLabels[displayStatus(job)]}
+                      </Badge>
+                      {job.stage && job.stage !== "starting" && (
+                        <span className="ml-2">{stages[job.stage] ?? job.stage}</span>
+                      )}
+                      {job.counts && (
+                        <span className="muted block">
+                          成功 {job.counts.succeeded} 本 · 失败 {job.counts.failed} 本
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSelected(job.id);
+                          setDetail(null);
+                          setDetailError("");
+                          setDetailAttempt((value) => value + 1);
+                        }}
+                      >
+                        查看
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {!visible.length && (
+                  <TableRow>
+                    <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
+                      {!updated
+                        ? "连接后查看任务记录"
+                        : jobs.length
+                          ? "没有符合筛选条件的任务"
+                          : "暂无任务"}
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </Panel>
+        </details>
+      )}
       <Dialog
         open={!!confirmation}
         onOpenChange={(open) => {

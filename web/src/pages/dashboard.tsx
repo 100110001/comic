@@ -79,22 +79,6 @@ export function DashboardPage({ requests = false }: { requests?: boolean }) {
   return (
     <>
       <MonitorHeader poll={poll} />
-      {!requests && (
-        <div className="flex flex-wrap items-center gap-4">
-          <Link className="quick-action" to="/library">
-            <Library size={18} />
-            漫画列表
-          </Link>
-          <Link className="quick-action" to="/import">
-            <HardDriveDownload size={18} />
-            导入漫画
-          </Link>
-          <Link className="quick-action" to="/import#tasks">
-            任务队列
-            <ArrowUpRight size={16} />
-          </Link>
-        </div>
-      )}
       {data ? (
         <>
           {requests ? <Requests data={data} /> : <Overview data={data} />}

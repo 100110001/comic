@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+
 import { BookOpen, FolderOpen, LayoutGrid, List, Search } from "lucide-react";
 import type { Comic, ComicDetail, ChapterImage, Pagination } from "../../types";
 import { apiFetch } from "@/lib/api-fetch";
@@ -221,19 +221,7 @@ export function LibraryPage() {
     }
   }
   return (
-    <Panel
-      title={total === undefined ? "全部漫画" : "共 " + total + " 本"}
-      action={
-        <div className="flex flex-wrap gap-4">
-          <Link className="quick-action" to="/import">
-            导入漫画
-          </Link>
-          <Link className="quick-action" to="/maintenance">
-            书库维护
-          </Link>
-        </div>
-      }
-    >
+    <Panel title={total === undefined ? "全部漫画" : "共 " + total + " 本"}>
       <form
         className="mb-4 flex flex-wrap items-center gap-2"
         onSubmit={(e) => {
