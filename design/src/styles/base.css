@@ -1,0 +1,331 @@
+/* 与 app/lib/theme.dart 共用配色、字号和控件尺寸。 */
+@font-face {
+  font-family: ComicNotoSansSC;
+  src: url("../../../app/assets/fonts/NotoSansSC-Regular.ttf");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: ComicNotoSansSC;
+  src: url("../../../app/assets/fonts/NotoSansSC-Medium.ttf");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: ComicNotoSansSC;
+  src: url("../../../app/assets/fonts/NotoSansSC-SemiBold.ttf");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: MaterialIcons;
+  src: url("../assets/MaterialIcons.otf") format("opentype");
+  font-weight: 400;
+  font-display: block;
+}
+:root {
+  color-scheme: light;
+  --nav: #e1e3e6;
+  --paper: #edeef0;
+  --panel: #f5f6f7;
+  --surface: #d0d4d9;
+  --selected: #f5f6f7;
+  --line: #c9cdd2;
+  --strong: #acb1b8;
+  --ink: #292b2f;
+  --muted: #565b63;
+  --pink: #e11d48;
+  --star: #a16207;
+  --reader: #f6f5f2;
+  --contrast: #f5f6f7;
+  --bar: white;
+  --title-height: 32px;
+  --pad: 24px;
+  --control: 32px;
+  --hover: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+:root.dark {
+  color-scheme: dark;
+  --nav: #191a1c;
+  --paper: #202123;
+  --panel: #28292c;
+  --surface: #343539;
+  --selected: #494b50;
+  --line: #3d3f43;
+  --strong: #56595f;
+  --ink: #e6e7e9;
+  --muted: #aeb1b7;
+  --pink: #fb7185;
+  --star: #facc15;
+  --reader: black;
+  --contrast: #28292c;
+  --bar: #18181b;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: var(--nav);
+  color: var(--ink);
+  font:
+    400 1rem/1.5 ComicNotoSansSC,
+    "Microsoft YaHei",
+    "PingFang SC",
+    "Noto Sans CJK SC",
+    "Source Han Sans SC",
+    "Yu Gothic UI",
+    "Hiragino Sans",
+    "Noto Sans CJK JP",
+    sans-serif;
+  font-synthesis: none;
+  letter-spacing: 0.25px;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--strong);
+  border-radius: 8px;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.27;
+  letter-spacing: normal;
+}
+h2 {
+  letter-spacing: 0.15px;
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+h3,
+b {
+  font-size: inherit;
+  font-weight: 500;
+}
+small,
+.sub {
+  letter-spacing: 0.4px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+input,
+button,
+a {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+button,
+a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background-color 150ms,
+    transform 120ms;
+  -webkit-tap-highlight-color: transparent;
+}
+button:disabled {
+  color: var(--ink);
+  opacity: 0.38;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.icon {
+  display: inline-grid;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  font: 400 20px/1 MaterialIcons;
+  letter-spacing: normal;
+  direction: ltr;
+  user-select: none;
+  pointer-events: none;
+}
+.icon::before {
+  content: attr(data-glyph);
+}
+.round {
+  color: var(--muted);
+  width: var(--control);
+  height: var(--control);
+  flex: none;
+  border-radius: 50%;
+}
+.action,
+.minor {
+  letter-spacing: normal;
+  min-width: 48px;
+  min-height: var(--control);
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 4px 12px;
+}
+.action {
+  background: var(--surface);
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+.action.solid {
+  background: var(--ink);
+  color: var(--contrast);
+  outline-color: transparent;
+}
+:is(.action, .minor, .seg button, .bookStats, .authorWorks) .icon {
+  font-size: 16px;
+}
+:is(.round, .minor, .indexrow button, .copyName):hover:not(:disabled) {
+  background: var(--hover);
+}
+.action:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+.dark .action:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+.row,
+.wrap,
+.tools,
+.head,
+.panehead,
+.item,
+.topline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wrap,
+.head {
+  flex-wrap: wrap;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.spread,
+.panehead,
+.item {
+  justify-content: space-between;
+}
+.grow {
+  flex: 1;
+}
+.ellipsis {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.empty {
+  min-height: max(180px, calc(100dvh - var(--header-height, 0px) - var(--title-height) - 80px));
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  color: var(--muted);
+}
+.empty > .icon {
+  font-size: 32px;
+  width: 80px;
+  height: 80px;
+  padding: 24px;
+  border-radius: 50%;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.empty p {
+  font-size: 0.875rem;
+}
+.library .empty {
+  min-height: 0;
+  padding-top: 88px;
+}
+.action:focus-visible {
+  outline-offset: 2px;
+  outline: 2px solid var(--ink);
+}
+#toast {
+  touch-action: none;
+  user-select: none;
+  position: fixed;
+  bottom: 10px;
+  left: 15px;
+  right: 15px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  box-shadow: 0 3px 8px #0003;
+  padding: 12px 16px;
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 0.875rem;
+}
+#toast button {
+  margin-left: 20px;
+  font-weight: 500;
+}
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: rotate 0.75s linear infinite;
+}
+.overflowTip {
+  transition:
+    opacity 75ms linear,
+    display 75ms allow-discrete,
+    overlay 75ms allow-discrete;
+  opacity: 0;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: min(92vw, 420px);
+  padding: 8px 12px;
+  background: var(--ink);
+  color: var(--paper);
+  border: none;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.overflowTip:popover-open {
+  opacity: 1;
+  transition-duration: 150ms;
+}
+@starting-style {
+  .overflowTip:popover-open {
+    opacity: 0;
+  }
+}

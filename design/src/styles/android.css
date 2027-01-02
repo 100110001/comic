@@ -1,0 +1,228 @@
+/* Android 设备横屏保留底栏。电脑缩窄窗口时也可预览手机布局。 */
+:root.android {
+  --pad: 16px;
+  --control: 48px;
+  --title-height: 0px;
+  main,
+  .pages,
+  .historyItems,
+  .panelScroll {
+    scrollbar-width: none;
+  }
+  .windowBar {
+    display: none;
+  }
+  #shell {
+    flex-direction: column;
+  }
+  .desktop {
+    display: none;
+  }
+  .seg button {
+    min-height: 48px;
+  }
+  .action {
+    min-height: 32px;
+    padding-block: 4px;
+    position: relative;
+    margin-block: 8px;
+  }
+  .action::after {
+    content: "";
+    position: absolute;
+    inset: -8px 0;
+  }
+  .footnav {
+    background: var(--nav);
+    display: flex;
+    flex: none;
+    height: 80px;
+  }
+  .footnav button {
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .footnav .icon {
+    position: relative;
+    isolation: isolate;
+    font-size: 24px;
+    width: 64px;
+    height: 32px;
+    padding: 4px 20px;
+    border-radius: 16px;
+  }
+  .footnav .current {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .footnav .icon::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--surface);
+    opacity: 0;
+    transform: scaleX(0.4);
+    transition:
+      opacity 100ms linear,
+      transform 500ms var(--emphasized-end);
+  }
+  .footnav .current .icon::after {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  .tabs {
+    position: relative;
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 0 8px;
+  }
+  .tabs button {
+    letter-spacing: 0.1px;
+    flex: none;
+    font-weight: 500;
+    min-height: 48px;
+    padding: 0 16px;
+    color: var(--muted);
+    border-radius: 0;
+    position: relative;
+  }
+  .tabs .current {
+    line-height: 1.43;
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .tabs[data-panning]::after {
+    transition: none;
+  }
+  .tabs::after {
+    content: "";
+    position: absolute;
+    inset: auto auto 0 var(--indicator-left);
+    width: var(--indicator-width);
+    transition:
+      left 300ms ease,
+      width 300ms ease;
+    height: 3px;
+    background: currentColor;
+    border-radius: 3px 3px 0 0;
+  }
+  main.mine {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+    overflow: clip;
+    min-height: 0;
+  }
+  .mine .pageHeader {
+    flex: none;
+  }
+  .libraryTrack {
+    margin-inline: calc(-1 * var(--pad));
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    transition: translate 300ms ease;
+  }
+  .libraryPage {
+    flex: 0 0 100%;
+    padding: 0 var(--pad) 32px;
+    overflow: auto;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+  }
+  .libraryPage .refreshList {
+    min-height: 100%;
+  }
+  .library,
+  .library:has(.profile) {
+    padding-top: 0;
+  }
+  .route .row > .round {
+    width: 48px;
+  }
+  .route .row > .round:first-child {
+    width: 56px;
+  }
+  .homeBar .tools {
+    flex-basis: auto;
+  }
+  .homeBar:has(.search) {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .homeBar .search {
+    width: 100%;
+    order: 0;
+  }
+  .tools .round {
+    border-radius: 50%;
+  }
+  .topline .search {
+    min-height: 32px;
+    align-self: flex-start;
+    margin-top: 4px;
+    border-radius: 0;
+    padding-left: 6px;
+    flex: 1;
+    width: auto;
+  }
+  .stream {
+    width: calc(100% * var(--zoom));
+  }
+  .readbar .round {
+    flex: none;
+  }
+  .continue {
+    left: 50%;
+    bottom: 96px;
+    width: min(520px, 100% - 32px);
+  }
+  #shell:has(.footnav) ~ #toast {
+    bottom: 90px;
+  }
+  dialog.drawer {
+    width: min(640px, 100%);
+    height: 88dvh;
+    max-height: 88dvh;
+    margin: auto auto 0;
+    border-radius: 12px 12px 0 0;
+  }
+  dialog.drawer .footbar,
+  dialog.drawer .filterActions {
+    padding-bottom: calc(var(--safe-pad, 16px) + env(safe-area-inset-bottom, 0px));
+  }
+  .footbar {
+    --safe-pad: 12px;
+  }
+  .footbar .action {
+    margin-block: 5px;
+  }
+  .directory .indexrow button {
+    min-height: 48px;
+  }
+}
+@media (max-width: 375px) {
+  .sequence button .icon {
+    display: none;
+  }
+}
+@media (max-width: 279px) {
+  .sequence [data-do="back"] span {
+    display: none;
+  }
+  .sequence [data-do="back"] .icon {
+    display: block;
+  }
+  .zoomrow {
+    flex-wrap: wrap;
+  }
+  .zoomrow h3 {
+    flex-basis: 100%;
+  }
+}
