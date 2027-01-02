@@ -1,3 +1,4 @@
+import { bookPath } from "@/lib/browser-import";
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import type { ReportPage, ReportRow } from "../../types";
@@ -5,6 +6,53 @@ import { loadReport, MaintenanceUnauthorized } from "@/lib/maintenance";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Choice } from "./workbench";
+function Neighbors({ row }: { row: ReportRow }) {
+  const [open, show] = useState(false);
+  const [book, folder, chapter, ...extra] = row.file.split("/");
+  if (
+    folder !== "original" ||
+    extra.length ||
+    book !== row.book ||
+    !chapter ||
+    !row.before ||
+    !row.after ||
+    [book, chapter, row.before, row.after].some(
+      (value) => !value || value === "." || value === ".." || /[\\/]/.test(value),
+    )
+  )
+    return null;
+  return (
+    <div>
+      <Button variant="outline" size="sm" aria-expanded={open} onClick={() => show(!open)}>
+        {open ? "收起相邻图片" : "核对相邻图片"}
+      </Button>
+      {open && (
+        <div className="grid grid-cols-2 gap-2 mt-2">
+          {[row.before, row.after].map((file) => {
+            const url = bookPath(book, chapter, file);
+            return (
+              <a
+                key={file}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-w-0 text-sm underline"
+              >
+                <img
+                  className="w-full max-h-96 object-contain bg-muted"
+                  src={url}
+                  alt={"相邻图片 " + file}
+                />
+                {file}
+              </a>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export interface Session {
   token: string;
   unauthorized: (error: MaintenanceUnauthorized) => void;
@@ -137,6 +185,9 @@ export function Report({
                   </p>
                 )}
                 <p className="muted">{row.advice}</p>
+                {row.kind === "疑似缺页" && (
+                  <Neighbors row={row} key={JSON.stringify([row.file, row.before, row.after])} />
+                )}
                 {actions?.(row)}
               </div>
             ))}
